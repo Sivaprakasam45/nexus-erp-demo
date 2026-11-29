@@ -32,7 +32,7 @@ function checkAuthAndInitialize() {
   } else {
     if (authContainer) authContainer.style.display = 'none';
     if (appContainer) appContainer.style.display = 'flex';
-    
+
     // Ensure currentUser is valid
     if (!erpState.currentUser || !erpState.currentUser.roleKey) {
       erpState.currentUser = erpState.users[0];
@@ -42,13 +42,13 @@ function checkAuthAndInitialize() {
     renderSidebarForActiveRole();
     initTopSearchBar();
     updateUserHeader();
-    
+
     // Valid module check for common navigation
     const validTabs = ['dashboard', 'sales', 'operations', 'inventory', 'purchase', 'technician', 'reports', 'assets', 'settings', 'executive_dashboard'];
     if (!validTabs.includes(currentTab)) {
       currentTab = roleConfig.defaultTab || 'dashboard';
     }
-    
+
     renderCurrentTab();
     updateTopbarNotifications();
   }
@@ -66,9 +66,9 @@ function renderSidebarForActiveRole() {
   navContainer.innerHTML = `
     <div class="nav-section-label">Enterprise Navigation</div>
     ${modules.map(mod => {
-      const isPrimary = mod.primaryRoles && mod.primaryRoles.includes(roleKey);
-      const isActive = mod.id === currentTab;
-      return `
+    const isPrimary = mod.primaryRoles && mod.primaryRoles.includes(roleKey);
+    const isActive = mod.id === currentTab;
+    return `
         <a class="nav-item ${isActive ? 'active' : ''} ${isPrimary ? 'nav-item-assigned' : ''}" 
            data-tab="${mod.id}" 
            onclick="switchTab('${mod.id}')"
@@ -79,7 +79,7 @@ function renderSidebarForActiveRole() {
           ${mod.badge && !isPrimary ? `<span class="nav-badge">${mod.badge}</span>` : ''}
         </a>
       `;
-    }).join('')}
+  }).join('')}
   `;
 
   // Update mobile bottom nav with quick common modules
@@ -119,7 +119,7 @@ function initRoleSwitcher() {
   const roleSelect = document.getElementById('roleSelect');
   if (!roleSelect) return;
 
-  roleSelect.innerHTML = Object.values(erpState.rbac).map(r => 
+  roleSelect.innerHTML = Object.values(erpState.rbac).map(r =>
     `<option value="${r.key}" ${r.key === erpState.currentUser.roleKey ? 'selected' : ''}>${r.title} - ${r.name}</option>`
   ).join('');
 
@@ -152,7 +152,7 @@ function switchPersona(roleKey) {
   renderSidebarForActiveRole();
   updateUserHeader();
   closeMobileSidebar();
-  
+
   showToast(`Active persona changed to: ${roleConfig.title} (${roleConfig.name}). Navigation updated.`, 'info');
   renderCurrentTab();
 }
@@ -633,18 +633,18 @@ function getExecutiveDashboardHTML() {
           </thead>
           <tbody>
             ${erpState.jobs.filter(j => j.costing).map(j => {
-              const subTotal = (j.costing && typeof j.costing.subTotalCost === 'number') ? j.costing.subTotalCost : (j.costing && j.costing.finalQuotationPrice ? j.costing.finalQuotationPrice * 0.72 : 3500);
-              const overhead = (j.costing && typeof j.costing.overheadAmount === 'number') ? j.costing.overheadAmount : (subTotal * 0.10);
-              const profit = (j.costing && typeof j.costing.profitMarginAmount === 'number') ? j.costing.profitMarginAmount : (subTotal * 0.18);
-              const finalPrice = (j.costing && typeof j.costing.finalQuotationPrice === 'number') ? j.costing.finalQuotationPrice : (subTotal + overhead + profit);
-              const isApproved = j.costing && j.costing.status && j.costing.status.includes('Approved');
+    const subTotal = (j.costing && typeof j.costing.subTotalCost === 'number') ? j.costing.subTotalCost : (j.costing && j.costing.finalQuotationPrice ? j.costing.finalQuotationPrice * 0.72 : 3500);
+    const overhead = (j.costing && typeof j.costing.overheadAmount === 'number') ? j.costing.overheadAmount : (subTotal * 0.10);
+    const profit = (j.costing && typeof j.costing.profitMarginAmount === 'number') ? j.costing.profitMarginAmount : (subTotal * 0.18);
+    const finalPrice = (j.costing && typeof j.costing.finalQuotationPrice === 'number') ? j.costing.finalQuotationPrice : (subTotal + overhead + profit);
+    const isApproved = j.costing && j.costing.status && j.costing.status.includes('Approved');
 
-              return `
+    return `
               <tr>
                 <td style="font-weight: 700; color: #38bdf8;">${j.id}</td>
                 <td><strong>${j.customer}</strong></td>
                 <td>${j.equipment}</td>
-                <td>$${Number(subTotal).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                <td>$${Number(subTotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                 <td>$${Number(overhead).toFixed(2)}</td>
                 <td style="color: #34d399; font-weight: 700;">$${Number(profit).toFixed(2)}</td>
                 <td style="font-size: 14px; font-weight: 800; color: #fbbf24;">$${Number(finalPrice).toLocaleString()} USD</td>
@@ -829,7 +829,7 @@ function getSalesDashboardHTML() {
             <tr>
               <th>Enquiry Ref</th>
               <th>Customer</th>
-              <th>Contact Person</th>
+              <th>Sales Person</th>
               <th>Equipment</th>
               <th>Serial Number</th>
               <th>Status</th>
@@ -882,7 +882,7 @@ function getSalesDashboardHTML() {
           </thead>
           <tbody>
             ${erpState.jobs.filter(j => j.quotations && j.quotations.length > 0).map(j => {
-              return j.quotations.map(q => `
+    return j.quotations.map(q => `
                 <tr>
                   <td style="font-weight: 700; color: #38bdf8;">${q.quoteNo}</td>
                   <td><strong>${q.version}</strong></td>
@@ -902,7 +902,7 @@ function getSalesDashboardHTML() {
                   </td>
                 </tr>
               `).join('');
-            }).join('')}
+  }).join('')}
           </tbody>
         </table>
       </div>
@@ -992,7 +992,7 @@ function getInventoryPurchasingHTML() {
               <th>Current Stock</th>
               <th>Min Stock</th>
               <th>Unit Cost ($)</th>
-              <th>Warehouse Bin</th>
+              <th>Location</th>
               <th>Action</th>
             </tr>
           </thead>
@@ -1039,7 +1039,7 @@ function getInventoryPurchasingHTML() {
           </thead>
           <tbody>
             ${erpState.jobs.filter(j => j.materialRequest && j.materialRequest.items).map(j => {
-              return j.materialRequest.items.map(it => `
+    return j.materialRequest.items.map(it => `
                 <tr>
                   <td style="font-weight: 700; color: #38bdf8;">${j.id}</td>
                   <td><strong>${it.desc}</strong></td>
@@ -1051,7 +1051,7 @@ function getInventoryPurchasingHTML() {
                   <td><span class="status-pill ${getStatusClass(it.status)}">${it.status}</span></td>
                 </tr>
               `).join('');
-            }).join('')}
+  }).join('')}
           </tbody>
         </table>
       </div>
@@ -1416,7 +1416,7 @@ function renderTodoList() {
   const allCount = allList.filter(t => !t.completed).length;
   const countSpan = document.getElementById('todoCountAll');
   if (countSpan) countSpan.textContent = allCount;
-  
+
   const badge = document.getElementById('topbarTodoBadge');
   if (badge) {
     badge.textContent = allCount;
@@ -1464,7 +1464,7 @@ function renderTodoList() {
 function filterTodoList(filterType) {
   currentTodoFilter = filterType;
   document.querySelectorAll('.todo-filter-chip').forEach(c => c.classList.remove('active'));
-  
+
   if (filterType === 'all') {
     const chip = document.getElementById('chipTodoAll');
     if (chip) chip.classList.add('active');
@@ -1497,7 +1497,7 @@ function jumpToTodoStep(jobRef, stepKey) {
   selectedOpJobId = jobRef;
   currentOpStep = stepKey;
   closeTodoPanel();
-  
+
   // Re-render sidebar to highlight Operations
   renderSidebarForActiveRole();
   renderCurrentTab();

@@ -194,16 +194,18 @@ flowchart LR
   - Dynamic **Gross Margin (%)** input field.
   - Automated calculation of **Total Selling Price ($)**.
   - Prominent **"Click here for send mail to Sales person"** action button simulating direct commercial notification.
+  - **Approval Sign-off Blocks:**
+    - **Prepared By:** `Service Manager` (`Service Manager (S. Patel)`).
+    - **Approved By:** `Manager` (`Manager (Marcus Sterling)`).
 
 #### Step 3: Assign Job
 - **Key Actions:** Lead technician allocation, bay assignment (e.g., Bay Lathe #3, Honing Station), target completion dates, customer PO status tracking.
 
 #### Step 4: Assembly Checklist
-- **Key Actions:** Step-by-step quality milestones during rebuild:
-  - Barrel interior wash & solvent rinse.
-  - Piston seal energizer pre-heating & seating.
-  - Piston lock-nut torque specification verification (650 Nm).
-  - Rod wiper gland installation & seal orientation audit.
+- **Key Actions:** Step-by-step quality milestones during rebuild formatted in an ERP table:
+  - **Ordered List (Points 1 to 6):** Point-by-point progression (`1. Internal Barrel Degreasing`, `2. Viton Rod Seals`, `3. Piston Rod Torque`, `4. End Gland Bushing`, `5. Tie Rod Nuts`, `6. Manual Stroke Smoothness`).
+  - **Interactive Selectable Checkboxes:** Custom emerald checkboxes (`.erp-checkbox-custom`) that can be freely toggled/filled.
+  - **Dynamic Status Updates:** Toggling a checkbox dynamically switches status between `✓ PASS` and `⏳ PENDING`.
 
 #### Step 5: Test Report
 - **Key Actions:** Hydrostatic & functional proof pressure certification:
@@ -216,10 +218,16 @@ flowchart LR
 - **Key Actions:** Marine and heavy industrial regulatory audit attachment (Lloyd’s Register, DNV, Bureau Veritas), surveyor sign-off, certificate upload.
 
 #### Step 6: Pre-dispatch Inspection Report
-- **Key Actions:** Final visual & protective check:
-  - Industrial 2-pack polyurethane paint finish check.
-  - Port blanking plugs & hydraulic thread protectors fitted.
-  - Chrome rod protective wrapping & wooden transport cradle tie-down.
+- **Key Actions:** Final visual & protective audit formatted identically to the Assembly Checklist table:
+  - **Standardized Table Layout:** Identical columns (`Check`, `S.No`, `Pre-dispatch Inspection Activity & Criteria`, `Specification & Acceptance Standard`, `Actual Observed`, `Status`).
+  - **Ordered List (Points 1 to 6):** Point-by-point criteria:
+    1. Surface Cleaning & Degreasing (Ultrasonic wash & solvent wipe).
+    2. Industrial Polyurethane Paint Application (RAL 5015 Sky Blue, 120 ± 10 µm DFT).
+    3. Hydraulic Port Blanking Plugs Installation (Threaded polymer plugs on all ports).
+    4. QA Passed & Warranty Metal Tag Affixation (Permanently riveted serial & warranty tag).
+    5. Chrome Rod Protective Wrapping & Impact Sleeve (VCI wax film & corrugated sleeve).
+    6. Wooden Transport Cradle & High-Tensile Strapping (ISPM-15 treated timber pallet).
+  - **Selectable Checkboxes:** Interactive filling with dynamic status badges.
 
 #### Step 7: Delivery Note & Invoicing
 - **Key Actions:** Outward Delivery Note (DN) generation, commercial invoice preparation, client sign-off collection, job archiving.
