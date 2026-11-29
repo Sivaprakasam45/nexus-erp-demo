@@ -1456,6 +1456,25 @@ code, .mono {
   padding: 8px 12px;
 }
 
+/* Styled Selectable Checkboxes */
+.erp-checkbox-custom {
+  cursor: pointer;
+  width: 18px;
+  height: 18px;
+  accent-color: #10b981;
+  background: #080d1a;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  transition: all 0.2s ease;
+  vertical-align: middle;
+}
+
+.erp-checkbox-custom:hover {
+  filter: brightness(1.2);
+  transform: scale(1.1);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.4);
+}
+
 /* Printable Document Preview */
 .printable-doc {
   background: #0b1120;

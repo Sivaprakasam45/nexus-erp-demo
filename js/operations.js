@@ -255,6 +255,23 @@ window.scrollStepperRight = scrollStepperRight;
 window.scrollStageStripLeft = scrollStageStripLeft;
 window.scrollStageStripRight = scrollStageStripRight;
 
+// Interactive Checklist Row Toggle for Assembly & Pre-Dispatch Checklists
+function toggleChecklistRow(checkbox) {
+  const tr = checkbox.closest('tr');
+  if (!tr) return;
+  const statusCell = tr.querySelector('.status-cell');
+  if (statusCell) {
+    if (checkbox.checked) {
+      statusCell.innerHTML = '<span class="badge badge-success">✓ PASS</span>';
+      tr.style.opacity = '1';
+    } else {
+      statusCell.innerHTML = '<span class="badge badge-warning" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4);">⏳ PENDING</span>';
+      tr.style.opacity = '0.7';
+    }
+  }
+}
+window.toggleChecklistRow = toggleChecklistRow;
+
 // Auto-attach wheel horizontal scroll on render
 function attachHorizontalWheelListeners() {
   ['opStepperContainer', 'stageStripContainer'].forEach(id => {
@@ -1171,15 +1188,15 @@ function getOpStepCostingHTML(job) {
       <!-- Prepared By / Approved By & Tax Note matching Excel Sheet -->
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 12px;">
         <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); padding: 12px 16px; border-radius: 8px;">
-          <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Prepared By:</span>
-          <div style="font-size: 14px; font-weight: 700; color: #f8fafc; margin-top: 4px;">Raj Kumar (Lead Technician)</div>
+          <span style="font-size: 11px; color: #38bdf8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Prepared By:</span>
+          <div style="font-size: 14px; font-weight: 700; color: #f8fafc; margin-top: 4px;">Service Manager (S. Patel)</div>
           <div style="font-size: 11px; color: #94a3b8;">Costing Formulated: 25-Nov-2026 15:45</div>
         </div>
 
         <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); padding: 12px 16px; border-radius: 8px;">
-          <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Approved By (Workshop Manager):</span>
-          <div style="font-size: 14px; font-weight: 700; color: #f8fafc; margin-top: 4px;">David Miller (Workshop Manager)</div>
-          <div style="font-size: 11px; color: #34d399; font-weight: 700;">✓ Approved & Submitted to Country Manager</div>
+          <span style="font-size: 11px; color: #34d399; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Approved By:</span>
+          <div style="font-size: 14px; font-weight: 700; color: #f8fafc; margin-top: 4px;">Manager (Marcus Sterling)</div>
+          <div style="font-size: 11px; color: #34d399; font-weight: 700;">✓ Approved & Submitted to Country Management</div>
         </div>
       </div>
 
@@ -1352,60 +1369,79 @@ function getOpStepAssemblyHTML(job) {
         </div>
       </div>
 
-      <!-- Checklist Items Table -->
+      <!-- Checklist Items Table (Ordered List & Selectable Checkboxes) -->
       <div style="overflow-x: auto; margin-bottom: 20px;">
         <table class="erp-table">
           <thead>
             <tr>
-              <th style="width: 50px;">Check</th>
+              <th style="width: 55px; text-align: center;">Check</th>
+              <th style="width: 60px; text-align: center;">S.No</th>
               <th>Assembly Activity & Inspection Criteria</th>
               <th>Specification</th>
               <th>Actual Observed</th>
-              <th style="text-align: center;">Status</th>
+              <th style="text-align: center; width: 110px;">Status</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td style="text-align: center;"><input type="checkbox" checked disabled /></td>
-              <td><strong>Internal Barrel Degreasing & Ultrasonic Cleaning</strong></td>
-              <td>Zero particulate matter, Ra < 0.2 µm</td>
+              <td style="text-align: center;">
+                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
+              </td>
+              <td style="text-align: center; font-weight: 800; color: #38bdf8;">1</td>
+              <td><strong>1. Internal Barrel Degreasing & Ultrasonic Cleaning</strong></td>
+              <td>Zero particulate matter, Ra &lt; 0.2 µm</td>
               <td>Degreased with safety solvent, air dried</td>
-              <td style="text-align: center;"><span class="badge badge-success">✓ PASS</span></td>
+              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
             </tr>
             <tr>
-              <td style="text-align: center;"><input type="checkbox" checked disabled /></td>
-              <td><strong>Viton Rod Seals & Piston Chevron Packing</strong></td>
+              <td style="text-align: center;">
+                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
+              </td>
+              <td style="text-align: center; font-weight: 800; color: #38bdf8;">2</td>
+              <td><strong>2. Viton Rod Seals & Piston Chevron Packing</strong></td>
               <td>ISO VG 46 hydraulic lubrication</td>
               <td>Lubricated and seated in groove without twist</td>
-              <td style="text-align: center;"><span class="badge badge-success">✓ PASS</span></td>
+              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
             </tr>
             <tr>
-              <td style="text-align: center;"><input type="checkbox" checked disabled /></td>
-              <td><strong>Piston Rod Torque Specification</strong></td>
+              <td style="text-align: center;">
+                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
+              </td>
+              <td style="text-align: center; font-weight: 800; color: #38bdf8;">3</td>
+              <td><strong>3. Piston Rod Torque Specification</strong></td>
               <td>850 Nm ± 25 Nm (Calibrated wrench #CW-09)</td>
               <td>Torqued to 855 Nm with Loctite 270 threadlock</td>
-              <td style="text-align: center;"><span class="badge badge-success">✓ PASS</span></td>
+              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
             </tr>
             <tr>
-              <td style="text-align: center;"><input type="checkbox" checked disabled /></td>
-              <td><strong>End Gland Bushing Radial Alignment</strong></td>
-              <td>Concentricity runout < 0.03 mm</td>
+              <td style="text-align: center;">
+                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
+              </td>
+              <td style="text-align: center; font-weight: 800; color: #38bdf8;">4</td>
+              <td><strong>4. End Gland Bushing Radial Alignment</strong></td>
+              <td>Concentricity runout &lt; 0.03 mm</td>
               <td>Dial indicator recorded 0.018 mm</td>
-              <td style="text-align: center;"><span class="badge badge-success">✓ PASS</span></td>
+              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
             </tr>
             <tr>
-              <td style="text-align: center;"><input type="checkbox" checked disabled /></td>
-              <td><strong>Tie Rod Nuts Cross-Torque Pattern</strong></td>
+              <td style="text-align: center;">
+                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
+              </td>
+              <td style="text-align: center; font-weight: 800; color: #38bdf8;">5</td>
+              <td><strong>5. Tie Rod Nuts Cross-Torque Pattern</strong></td>
               <td>1,200 Nm across 4-bolt pattern</td>
               <td>Achieved 1,200 Nm in 3 staged increments</td>
-              <td style="text-align: center;"><span class="badge badge-success">✓ PASS</span></td>
+              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
             </tr>
             <tr>
-              <td style="text-align: center;"><input type="checkbox" checked disabled /></td>
-              <td><strong>Manual Stroke Smoothness Check</strong></td>
+              <td style="text-align: center;">
+                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
+              </td>
+              <td style="text-align: center; font-weight: 800; color: #38bdf8;">6</td>
+              <td><strong>6. Manual Stroke Smoothness Check</strong></td>
               <td>Free movement without binding or notchiness</td>
               <td>Full 1200mm stroke travel verified smooth</td>
-              <td style="text-align: center;"><span class="badge badge-success">✓ PASS</span></td>
+              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
             </tr>
           </tbody>
         </table>
@@ -1572,47 +1608,82 @@ function getOpStepPreDispatchHTML(job) {
         </button>
       </div>
 
-      <!-- Checklist Items -->
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 20px;">
-        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); padding: 14px; border-radius: 8px;">
-          <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-            <input type="checkbox" checked disabled />
-            <div>
-              <strong style="color: #f8fafc; font-size: 13px;">Surface Cleaning & Degreasing</strong>
-              <div style="font-size: 11px; color: #94a3b8;">Free of workshop dust, grease, and moisture</div>
-            </div>
-          </label>
-        </div>
-
-        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); padding: 14px; border-radius: 8px;">
-          <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-            <input type="checkbox" checked disabled />
-            <div>
-              <strong style="color: #f8fafc; font-size: 13px;">Industrial Polyurethane Paint</strong>
-              <div style="font-size: 11px; color: #94a3b8;">RAL 5015 Sky Blue topcoat cured (120 µm DFT)</div>
-            </div>
-          </label>
-        </div>
-
-        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); padding: 14px; border-radius: 8px;">
-          <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-            <input type="checkbox" checked disabled />
-            <div>
-              <strong style="color: #f8fafc; font-size: 13px;">Hydraulic Port Blanking Plugs</strong>
-              <div style="font-size: 11px; color: #94a3b8;">Heavy duty plastic thread plugs installed on all ports</div>
-            </div>
-          </label>
-        </div>
-
-        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); padding: 14px; border-radius: 8px;">
-          <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-            <input type="checkbox" checked disabled />
-            <div>
-              <strong style="color: #f8fafc; font-size: 13px;">QA Passed & Warranty Metal Tag</strong>
-              <div style="font-size: 11px; color: #94a3b8;">Stainless steel stamped tag affixed to cylinder barrel</div>
-            </div>
-          </label>
-        </div>
+      <!-- Checklist Items Table (Matching Assembly Checklist Format) -->
+      <div style="overflow-x: auto; margin-bottom: 20px;">
+        <table class="erp-table">
+          <thead>
+            <tr>
+              <th style="width: 55px; text-align: center;">Check</th>
+              <th style="width: 60px; text-align: center;">S.No</th>
+              <th>Pre-dispatch Inspection Activity & Criteria</th>
+              <th>Specification & Acceptance Standard</th>
+              <th>Actual Observed</th>
+              <th style="text-align: center; width: 110px;">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="text-align: center;">
+                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
+              </td>
+              <td style="text-align: center; font-weight: 800; color: #38bdf8;">1</td>
+              <td><strong>1. Surface Cleaning & Degreasing</strong></td>
+              <td>Free of workshop dust, grease, moisture, and cutting fluid</td>
+              <td>Ultrasonic washed, solvent wiped & pressurized air dried</td>
+              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
+            </tr>
+            <tr>
+              <td style="text-align: center;">
+                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
+              </td>
+              <td style="text-align: center; font-weight: 800; color: #38bdf8;">2</td>
+              <td><strong>2. Industrial Polyurethane Paint Application</strong></td>
+              <td>RAL 5015 Sky Blue topcoat cured (120 ± 10 µm DFT)</td>
+              <td>Smooth gloss finish, no pinholes, DFT gauge verified 124 µm</td>
+              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
+            </tr>
+            <tr>
+              <td style="text-align: center;">
+                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
+              </td>
+              <td style="text-align: center; font-weight: 800; color: #38bdf8;">3</td>
+              <td><strong>3. Hydraulic Port Blanking Plugs Installation</strong></td>
+              <td>Heavy-duty threaded polymer plugs installed on all A/B ports</td>
+              <td>Threaded port plugs installed with O-rings hand-tightened</td>
+              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
+            </tr>
+            <tr>
+              <td style="text-align: center;">
+                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
+              </td>
+              <td style="text-align: center; font-weight: 800; color: #38bdf8;">4</td>
+              <td><strong>4. QA Passed & Warranty Metal Tag Affixation</strong></td>
+              <td>Stainless steel stamped tag affixed to cylinder barrel</td>
+              <td>Serial #2026-HC-8912 & warranty period permanently riveted</td>
+              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
+            </tr>
+            <tr>
+              <td style="text-align: center;">
+                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
+              </td>
+              <td style="text-align: center; font-weight: 800; color: #38bdf8;">5</td>
+              <td><strong>5. Chrome Rod Protective Wrapping & Impact Sleeve</strong></td>
+              <td>Heavy-duty corrosion-inhibiting VCI wax paper & spiral sleeve</td>
+              <td>Wrapped in VCI wax film with rigid corrugated impact sleeve</td>
+              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
+            </tr>
+            <tr>
+              <td style="text-align: center;">
+                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
+              </td>
+              <td style="text-align: center; font-weight: 800; color: #38bdf8;">6</td>
+              <td><strong>6. Wooden Transport Cradle & High-Tensile Strapping</strong></td>
+              <td>ISPM-15 heat-treated timber cradle with steel strapping</td>
+              <td>Crated with high-tensile steel straps & cushion blocks verified</td>
+              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
       <!-- Bottom Step Progression -->
