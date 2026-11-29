@@ -292,6 +292,10 @@ setTimeout(attachHorizontalWheelListeners, 300);
 // Select Active Job in Operations View
 function selectOpJob(jobId) {
   selectedOpJobId = jobId;
+  if (erpState) {
+    erpState.selectedOpJobId = jobId;
+    saveERPData(erpState);
+  }
   renderCurrentTab();
   showToast(`Switched active context to Job #${jobId}`, 'info');
 }
@@ -2242,6 +2246,7 @@ function saveNewJobCard(e) {
 
   erpState.jobs.unshift(newJob);
   selectedOpJobId = nextId;
+  erpState.selectedOpJobId = nextId;
   saveERPData(erpState);
   closeModal();
   renderCurrentTab();

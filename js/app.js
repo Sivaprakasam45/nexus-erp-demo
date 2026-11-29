@@ -14,6 +14,9 @@ let currentTodoFilter = 'all';
 // Initialize application
 document.addEventListener('DOMContentLoaded', () => {
   erpState = getERPData();
+  if (erpState && erpState.selectedOpJobId) {
+    selectedOpJobId = erpState.selectedOpJobId;
+  }
   checkAuthAndInitialize();
   setupGlobalShortcuts();
   setupEventListeners();
