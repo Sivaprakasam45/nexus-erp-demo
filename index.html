@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NEXUS Industrial Overhaul & Service ERP - Enterprise Portal</title>
-  <link rel="stylesheet" href="css/styles.css?v=3.9">
+  <link rel="stylesheet" href="css/styles.css?v=4.6">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Great+Vibes&display=swap" rel="stylesheet">
@@ -197,10 +197,6 @@
           <label>Active Persona</label>
           <select id="roleSelect" class="role-select"></select>
         </div>
-
-        <button class="mobile-preview-btn" onclick="toggleMobileSimulator()">
-          <span>📱</span> <span>Toggle Mobile Frame</span>
-        </button>
       </div>
     </aside>
 
@@ -343,21 +339,6 @@
     </div>
   </div>
 
-  <!-- Technician Mobile Workspace Simulator Panel -->
-  <div class="mobile-simulator-overlay" id="mobileSimulatorFrame">
-    <div class="mobile-sim-header">
-      <strong style="font-size:13px;">📱 Mobile Technician View Simulator</strong>
-      <button onclick="toggleMobileSimulator()" style="background:none; border:none; color:white; font-size:16px; cursor:pointer;">✕</button>
-    </div>
-    <div class="mobile-notch">
-      <span>9:41</span>
-      <span>📶 🔋 100%</span>
-    </div>
-    <div class="mobile-sim-screen" id="mobileSimScreenContent">
-      <!-- Injected by app.js -->
-    </div>
-  </div>
-
   <!-- Slide-out Operations TODO Drawer Panel -->
   <div class="todo-drawer-backdrop" id="todoBackdrop" onclick="closeTodoPanel()"></div>
   <aside class="todo-drawer" id="todoDrawer">
@@ -390,8 +371,8 @@
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="js/data.js?v=3.9"></script>
-  <script src="js/app.js?v=3.9"></script>
-  <script src="js/operations.js?v=3.9"></script>
+  <script src="js/data.js?v=4.6"></script>
+  <script src="js/app.js?v=4.6"></script>
+  <script src="js/operations.js?v=4.6"></script>
 </body>
 </html>
