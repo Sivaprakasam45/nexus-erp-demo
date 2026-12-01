@@ -19,22 +19,182 @@
 // ==========================================
 // 1. OPERATIONS MODULE ROOT RENDERER
 // ==========================================
+// ==========================================
+// 1. STAGE & SUB-TAB ARCHITECTURE (ISSUE 5)
+// ==========================================
+const OP_STAGE_GROUPS = [
+  {
+    id: 'receiving',
+    title: 'Receiving',
+    icon: '📥',
+    defaultStep: 'receiving',
+    steps: ['receiving'],
+    subTabs: [
+      { id: 'receiving', icon: '📥', title: 'Receiving' }
+    ]
+  },
+  {
+    id: 'dismantling',
+    title: 'Dismantling',
+    icon: '🔩',
+    defaultStep: 'dismantling',
+    steps: ['dismantling'],
+    subTabs: [
+      { id: 'dismantling', icon: '🔩', title: 'Dismantling' }
+    ]
+  },
+  {
+    id: 'cleaning',
+    title: 'Cleaning',
+    icon: '🧼',
+    defaultStep: 'cleaning',
+    steps: ['cleaning'],
+    subTabs: [
+      { id: 'cleaning', icon: '🧼', title: 'Cleaning' }
+    ]
+  },
+  {
+    id: 'inspection',
+    title: 'Inspection',
+    icon: '🔍',
+    defaultStep: 'initial_inspection',
+    steps: ['initial_inspection'],
+    subTabs: [
+      { id: 'initial_inspection', icon: '🔍', title: 'Initial Inspection & Assessment' }
+    ]
+  },
+  {
+    id: 'repair_quote',
+    title: 'Repair and quote',
+    icon: '💰',
+    defaultStep: 'cost_estimations',
+    steps: ['cost_estimations', 'assign_job'],
+    subTabs: [
+      { id: 'cost_estimations', icon: '💰', title: 'Cost estimations' },
+      { id: 'assign_job', icon: '👷', title: 'Assign Job' }
+    ]
+  },
+  {
+    id: 'repair',
+    title: 'Repair',
+    icon: '🔧',
+    defaultStep: 'assembly_checklist',
+    steps: ['assembly_checklist'],
+    subTabs: [
+      { id: 'assembly_checklist', icon: '🔧', title: 'Assembly Check list' }
+    ]
+  },
+  {
+    id: 'testing',
+    title: 'Testing',
+    icon: '⚡',
+    defaultStep: 'test_report',
+    steps: ['test_report', 'third_party_certs'],
+    subTabs: [
+      { id: 'test_report', icon: '⚡', title: 'Test Report' },
+      { id: 'third_party_certs', icon: '📜', title: '3rd party certs' }
+    ]
+  },
+  {
+    id: 'pre_dispatch',
+    title: 'Pre-dispatch',
+    icon: '📋',
+    defaultStep: 'pre_dispatch',
+    steps: ['pre_dispatch'],
+    subTabs: [
+      { id: 'pre_dispatch', icon: '📋', title: 'Pre dispatch Inspection' }
+    ]
+  },
+  {
+    id: 'delivery_billing',
+    title: 'Delivery & Invoice',
+    icon: '🚚',
+    defaultStep: 'delivery_note',
+    steps: ['delivery_note', 'invoice'],
+    subTabs: [
+      { id: 'delivery_note', icon: '🚚', title: 'DN' },
+      { id: 'invoice', icon: '🧾', title: 'Invoice' }
+    ]
+  }
+];
+
+function normalizeStageLabel(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/^\d+(\.\d+)?\s*/, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function isRepeatingSubTab(stageTitle, subTabTitle) {
+  const s = normalizeStageLabel(stageTitle);
+  const t = normalizeStageLabel(subTabTitle);
+  if (!s || !t) return false;
+  if (s === t) return true;
+  if (s === 'inspection' && t.includes('initial inspection')) return true;
+  if (s === 'pre dispatch' && t.includes('pre dispatch')) return true;
+  return false;
+}
+
+function getActiveStageGroup(stepId) {
+  const step = stepId || 'receiving';
+  return OP_STAGE_GROUPS.find(g => g.steps.includes(step)) || OP_STAGE_GROUPS[0];
+}
+
+function getStageSubTabs(stageGroup) {
+  if (!stageGroup || !Array.isArray(stageGroup.subTabs)) return [];
+  // Ignore repeating sub-tabs whose name matches the parent stage name
+  return stageGroup.subTabs.filter(st => !isRepeatingSubTab(stageGroup.title, st.title));
+}
+
+function getJobCompletedStages(job) {
+  const completed = new Set(Array.isArray(job && job.completedStages) ? job.completedStages : []);
+  if (!job) return completed;
+  const wf = Number(job.workflowStep || 0);
+  if (job.receivingSigned || wf >= 2) completed.add('receiving');
+  if (job.dismantlingSigned || wf >= 2) completed.add('dismantling');
+  if (job.cleaningSigned || wf >= 3) completed.add('cleaning');
+  if (job.inspectionSigned === true || wf >= 4) completed.add('inspection');
+  if (job.costingSigned || job.assignmentSaved || (job.costing && job.costing.status && job.costing.status.includes('Approved')) || wf >= 5) completed.add('repair_quote');
+  if (job.assemblySigned || wf >= 7) completed.add('repair');
+  if (job.testPassed || wf >= 9) completed.add('testing');
+  if (job.preDispatchSigned || wf >= 10) completed.add('pre_dispatch');
+  if (job.dnGenerated || job.invoiceGenerated || wf >= 11) completed.add('delivery_billing');
+  return completed;
+}
+
+function isStepCompletedForJob(job, stepId) {
+  const group = getActiveStageGroup(stepId);
+  return getJobCompletedStages(job).has(group.id);
+}
+
+function markCurrentStageCompleted(stageGroupId, nextStepId) {
+  const job = erpState.jobs.find(j => j.id === (selectedOpJobId || 'J000248')) || erpState.jobs[0];
+  if (job) {
+    if (!Array.isArray(job.completedStages)) {
+      job.completedStages = Array.from(getJobCompletedStages(job));
+    }
+    if (!job.completedStages.includes(stageGroupId)) {
+      job.completedStages.push(stageGroupId);
+    }
+    saveERPData(erpState);
+  }
+  if (nextStepId) {
+    switchOpStep(nextStepId);
+  } else {
+    renderCurrentTab();
+    showToast('Stage marked as completed!', 'success');
+  }
+}
+window.markCurrentStageCompleted = markCurrentStageCompleted;
+
 function getOperationsModuleHTML() {
   const activeJobId = selectedOpJobId || (erpState.jobs[0] ? erpState.jobs[0].id : 'J000248');
   const job = erpState.jobs.find(j => j.id === activeJobId) || erpState.jobs[0];
-
-  const opSteps = [
-    { id: 'receiving', num: '1', title: '1. Receiving', icon: '📥' },
-    { id: 'initial_inspection', num: '2', title: '2. Initial Inspection & 2.1 Assessment', icon: '🔍' },
-    { id: 'cost_estimations', num: '2.2', title: '2.2 Cost estimations', icon: '💰' },
-    { id: 'assign_job', num: '3', title: '3. Assign Job', icon: '👷' },
-    { id: 'assembly_checklist', num: '4', title: '4. Assembly Check list', icon: '🔧' },
-    { id: 'test_report', num: '5', title: '5. Test Report', icon: '⚡' },
-    { id: 'third_party_certs', num: '5.1', title: '5.1 3rd party certs', icon: '📜' },
-    { id: 'pre_dispatch', num: '6', title: '6. Pre dispatch Inspection', icon: '📋' },
-    { id: 'delivery_note', num: '7', title: '7. DN', icon: '🚚' },
-    { id: 'invoice', num: '8', title: '8. Invoice', icon: '🧾' }
-  ];
+  const activeStep = currentOpStep || 'receiving';
+  const activeGroup = getActiveStageGroup(activeStep);
+  const completedStages = getJobCompletedStages(job);
+  const visibleSubTabs = getStageSubTabs(activeGroup);
 
   const pendingTodos = (erpState.todoList || []).filter(t => !t.completed).length;
 
@@ -100,14 +260,14 @@ function getOperationsModuleHTML() {
           <div style="height: 24px; width: 1px; background: rgba(255, 255, 255, 0.1);"></div>
           <div>
             <span style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Serial Number</span>
-            <div style="font-size: 13px; font-family: monospace; color: #a5f3fc;">${job.serialNumber || '2026-HC-8912'}</div>
+            <div style="font-size: 13px; font-family: monospace; color: #a5f3fc;">${job.serialNumber || job.serialNo || '2026-HC-8912'}</div>
           </div>
         </div>
 
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-          <span style="font-size: 12px; color: #cbd5e1;">Assigned: <strong>${job.technician || 'Raj Kumar'}</strong></span>
-          <span class="badge ${job.status.includes('Completed') ? 'badge-success' : 'badge-info'}" style="padding: 5px 12px; font-size: 12px;">
-            ${job.status}
+          <span style="font-size: 12px; color: #cbd5e1;">Assigned: <strong>${job.technician || job.leadTechnician || 'Raj Kumar'}</strong></span>
+          <span class="badge ${(job.status || '').includes('Completed') ? 'badge-success' : 'badge-info'}" style="padding: 5px 12px; font-size: 12px;">
+            ${job.status || 'In Progress'}
           </span>
           <button class="quick-action-btn btn-primary" onclick="openFullJobReportModal('${job.id}')" style="padding: 5px 12px; font-size: 12px;">
             <span>📄</span> Full Job Report
@@ -116,53 +276,55 @@ function getOperationsModuleHTML() {
       </div>
     </div>
 
-    <!-- Video Workflow Stage Tracker Strip (From WhatsApp Video Demonstration) -->
+    <!-- Stages Strip (Covers All Activities, Completed Highlighted Green & Revisitable) -->
     <div class="stage-strip-wrapper">
       <button type="button" class="stepper-scroll-btn" onclick="scrollStageStripLeft()" title="Scroll Left">‹</button>
       <div class="stage-strip-container" id="stageStripContainer">
         <span style="font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 800; align-self: center; margin-right: 6px; white-space: nowrap;">
           STAGES:
         </span>
-        ${[
-          { id: 'receiving', title: 'Receiving', icon: '📥' },
-          { id: 'dismantling', title: 'Dismantling', icon: '🔩' },
-          { id: 'cleaning', title: 'Cleaning', icon: '🧼' },
-          { id: 'initial_inspection', title: 'Inspection', icon: '🔍' },
-          { id: 'cost_estimations', title: 'Repair and quote', icon: '💰' },
-          { id: 'assembly_checklist', title: 'Repair', icon: '🔧' },
-          { id: 'test_report', title: 'Testing', icon: '⚡' },
-          { id: 'pre_dispatch', title: 'Pre-dispatch', icon: '📋' }
-        ].map(stg => `
-          <button class="stage-strip-pill ${(currentOpStep || 'receiving') === stg.id ? 'active' : ''}" onclick="switchOpStep('${stg.id}')">
-            <span>${stg.icon}</span> ${stg.title}
-          </button>
-        `).join('')}
+        ${OP_STAGE_GROUPS.map(stg => {
+    const isActive = activeGroup.id === stg.id;
+    const isCompleted = completedStages.has(stg.id);
+    return `
+            <button class="stage-strip-pill ${isCompleted ? 'completed' : ''} ${isActive ? 'active' : ''}"
+                    onclick="switchOpStep('${stg.defaultStep}')"
+                    title="${isCompleted ? 'Completed stage — click to revisit' : stg.title}">
+              <span>${stg.icon}</span>
+              <span>${stg.title}</span>
+              ${isCompleted ? '<span style="font-weight: 900; margin-left: 2px;">✓</span>' : ''}
+            </button>
+          `;
+  }).join('')}
       </div>
       <button type="button" class="stepper-scroll-btn" onclick="scrollStageStripRight()" title="Scroll Right">›</button>
     </div>
 
-    <!-- 10-Step Operations Horizontal Stepper Bar (Matching Excel Sheet Tabs) -->
-    <div class="stepper-scroll-wrapper">
-      <button type="button" class="stepper-scroll-btn" onclick="scrollStepperLeft()" title="Scroll Left">‹</button>
-      <div class="operations-stepper-container" id="opStepperContainer">
-        <div class="operations-stepper-bar" id="opStepperBar">
-          ${opSteps.map(step => {
-            const isActive = (currentOpStep || 'receiving') === step.id;
-            return `
-              <button class="stepper-btn ${isActive ? 'active' : ''}" onclick="switchOpStep('${step.id}')">
-                <span class="step-num">${step.num}</span>
-                <span class="step-title">${step.title}</span>
-              </button>
-            `;
-          }).join('')}
+    <!-- Context-Aware Sub-Tabs (Only rendered if active stage has distinct non-repeating sub-tabs) -->
+    ${visibleSubTabs.length > 0 ? `
+      <div class="stepper-scroll-wrapper" id="opSubTabsWrapper">
+        <button type="button" class="stepper-scroll-btn" onclick="scrollStepperLeft()" title="Scroll Left">‹</button>
+        <div class="operations-stepper-container" id="opStepperContainer">
+          <div class="operations-stepper-bar" id="opStepperBar">
+            ${visibleSubTabs.map(step => {
+    const isActive = activeStep === step.id;
+    const isStepDone = completedStages.has(activeGroup.id);
+    return `
+                <button class="stepper-btn ${isStepDone ? 'completed' : ''} ${isActive ? 'active' : ''}" onclick="switchOpStep('${step.id}')">
+                  <span class="step-icon">${step.icon || '📌'}</span>
+                  <span class="step-title">${step.title}</span>
+                </button>
+              `;
+  }).join('')}
+          </div>
         </div>
+        <button type="button" class="stepper-scroll-btn" onclick="scrollStepperRight()" title="Scroll Right">›</button>
       </div>
-      <button type="button" class="stepper-scroll-btn" onclick="scrollStepperRight()" title="Scroll Right">›</button>
-    </div>
+    ` : ''}
 
-    <!-- Active Step Work Area (Matching Excel Sheet Content) -->
+    <!-- Active Step Work Area -->
     <div id="opStepWorkArea">
-      ${getOpStepContentHTML(currentOpStep || 'receiving', job)}
+      ${getOpStepContentHTML(activeStep, job)}
     </div>
 
     <!-- Separator -->
@@ -182,13 +344,13 @@ function getOperationsModuleHTML() {
       <!-- Stage Filters Matching Video Bar -->
       <div class="job-stages-bar" style="margin-bottom: 0;">
         ${['all', 'Received', 'Inspection', 'Repair', 'Testing', 'Delivered'].map(stage => {
-          const isActive = (currentJobStageFilter || 'all') === stage.toLowerCase();
-          return `
+    const isActive = (currentJobStageFilter || 'all') === stage.toLowerCase();
+    return `
             <button class="job-stage-pill ${isActive ? 'active' : ''}" onclick="filterJobStage('${stage.toLowerCase()}')">
               ${stage === 'all' ? 'All Jobs' : stage}
             </button>
           `;
-        }).join('')}
+  }).join('')}
       </div>
     </div>
 
@@ -199,37 +361,18 @@ function getOperationsModuleHTML() {
   `;
 }
 
-// Switch between the 10 Operations Steps & Stages
+// Switch between the Operations Steps & Stages
 function switchOpStep(stepId) {
   currentOpStep = stepId;
-  const workArea = document.getElementById('opStepWorkArea');
-  const job = erpState.jobs.find(j => j.id === (selectedOpJobId || 'J000248')) || erpState.jobs[0];
-  
-  // Update stepper buttons and auto-scroll into view
-  document.querySelectorAll('.operations-stepper-bar .stepper-btn').forEach(btn => {
-    btn.classList.remove('active');
-  });
-  const activeBtn = Array.from(document.querySelectorAll('.operations-stepper-bar .stepper-btn')).find(b => b.onclick && b.onclick.toString().includes(stepId));
-  if (activeBtn) {
-    activeBtn.classList.add('active');
-    try { activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); } catch(e){}
-  }
-
-  // Update stage strip pills and auto-scroll into view
-  document.querySelectorAll('.stage-strip-container .stage-strip-pill').forEach(pill => {
-    pill.classList.remove('active');
-  });
-  const activePill = Array.from(document.querySelectorAll('.stage-strip-container .stage-strip-pill')).find(p => p.onclick && p.onclick.toString().includes(stepId));
-  if (activePill) {
-    activePill.classList.add('active');
-    try { activePill.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); } catch(e){}
-  }
-
-  if (workArea) {
-    workArea.innerHTML = getOpStepContentHTML(stepId, job);
-  } else {
-    renderCurrentTab();
-  }
+  // Re-render current tab cleanly so conditional sub-tabs & stage green indicators always stay in sync
+  renderCurrentTab();
+  setTimeout(() => {
+    const activePill = document.querySelector('.stage-strip-container .stage-strip-pill.active');
+    if (activePill) {
+      try { activePill.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); } catch (e) { }
+    }
+    attachHorizontalWheelListeners();
+  }, 30);
 }
 
 // Horizontal Scroll Helpers for Stepper & Stage Strips
@@ -341,19 +484,388 @@ function getOpStepContentHTML(stepId, job) {
 }
 
 // ==========================================
+// DATA-DRIVEN STAGE HELPERS (ISSUES 6, 7, 9, 10, 14, 18)
+// ==========================================
+function getOpJobById(jobId) {
+  if (!erpState || !erpState.jobs) return null;
+  return erpState.jobs.find(j => j.id === jobId) || erpState.jobs[0];
+}
+
+function updateJobField(jobId, field, value) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  job[field] = value;
+  saveERPData(erpState);
+}
+window.updateJobField = updateJobField;
+
+// Issue 7: Multiple Materials / Equipment in Receiving
+function getJobReceivedMaterials(job) {
+  if (!job) return [];
+  if (!Array.isArray(job.receivedMaterials) || job.receivedMaterials.length === 0) {
+    job.receivedMaterials = [
+      { name: 'Hydraulic Cylinder (Double-acting)', serialNo: job.serialNumber || job.serialNo || '#2026-HC-8912', model: job.model || 'HC-350-D', qty: '1', uom: 'EA', condition: 'Verified & Logged' },
+      { name: 'Piston Rod Assembly (Dia 80mm x 1200mm)', serialNo: '#PR-8812-B', model: 'ROD-80X1200', qty: '1', uom: 'EA', condition: 'Verified & Logged' },
+      { name: 'Cylinder Barrel Tube (Bore 180mm x 1400mm)', serialNo: '#BT-9901-C', model: 'BR-180X1400', qty: '1', uom: 'EA', condition: 'Verified & Logged' }
+    ];
+  }
+  return job.receivedMaterials;
+}
+
+function addJobMaterialRow(jobId) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const list = getJobReceivedMaterials(job);
+  list.push({
+    name: '',
+    serialNo: `#MAT-${Date.now().toString().slice(-4)}`,
+    model: 'STD-HYD',
+    qty: '1',
+    uom: 'EA',
+    condition: 'Pending Check'
+  });
+  saveERPData(erpState);
+  renderCurrentTab();
+  showToast('Added new material line item.', 'info');
+}
+window.addJobMaterialRow = addJobMaterialRow;
+
+function updateJobMaterialField(jobId, idx, field, value) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const list = getJobReceivedMaterials(job);
+  if (list[idx]) {
+    list[idx][field] = value;
+    saveERPData(erpState);
+  }
+}
+window.updateJobMaterialField = updateJobMaterialField;
+
+function removeJobMaterialRow(jobId, idx) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const list = getJobReceivedMaterials(job);
+  if (list.length <= 1) {
+    showToast('At least one material item is required.', 'warning');
+    return;
+  }
+  list.splice(idx, 1);
+  saveERPData(erpState);
+  renderCurrentTab();
+  showToast('Material item removed.', 'info');
+}
+window.removeJobMaterialRow = removeJobMaterialRow;
+
+// Issue 9: Completed Unit, In Progress, Pending Unit per Stage
+function getStageUnitProgress(job, stageKey) {
+  if (!job) return { completed: '0', inProgress: '1', pending: '0' };
+  if (!job.unitProgress) job.unitProgress = {};
+  if (!job.unitProgress[stageKey]) {
+    job.unitProgress[stageKey] = {
+      completed: job[stageKey + 'Signed'] ? (job.quantityReceived || '1') : '0',
+      inProgress: job[stageKey + 'Signed'] ? '0' : '1',
+      pending: '0'
+    };
+  }
+  return job.unitProgress[stageKey];
+}
+
+function updateStageUnitProgress(jobId, stageKey, field, value) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const prog = getStageUnitProgress(job, stageKey);
+  prog[field] = value;
+  saveERPData(erpState);
+}
+window.updateStageUnitProgress = updateStageUnitProgress;
+
+function renderUnitProgressInputsHTML(stageKey, job) {
+  const prog = getStageUnitProgress(job, stageKey);
+  return `
+    <div class="unit-progress-grid">
+      <div>
+        <label style="display:block; font-size: 11px; color: #34d399; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">Completed Unit:</label>
+        <input type="text" class="erp-input" value="${prog.completed}" oninput="updateStageUnitProgress('${job.id}', '${stageKey}', 'completed', this.value)" placeholder="e.g. 5 Units" style="width: 100%;" />
+      </div>
+      <div>
+        <label style="display:block; font-size: 11px; color: #38bdf8; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">In Progress:</label>
+        <input type="text" class="erp-input" value="${prog.inProgress}" oninput="updateStageUnitProgress('${job.id}', '${stageKey}', 'inProgress', this.value)" placeholder="e.g. 2 Units" style="width: 100%;" />
+      </div>
+      <div>
+        <label style="display:block; font-size: 11px; color: #fbbf24; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">Pending Unit:</label>
+        <input type="text" class="erp-input" value="${prog.pending}" oninput="updateStageUnitProgress('${job.id}', '${stageKey}', 'pending', this.value)" placeholder="e.g. 1 Unit" style="width: 100%;" />
+      </div>
+    </div>
+  `;
+}
+
+// Issue 10: Editable Dismantling Observations & Recommendations
+function getInspectionObservations(job) {
+  if (!job) return [];
+  if (!Array.isArray(job.inspectionObservations) || job.inspectionObservations.length === 0) {
+    job.inspectionObservations = [
+      {
+        part: 'Cylinder Barrel & Internal Bore',
+        findings: 'Scored internal bore surface; pitting near rod gland section (0.35mm depth). Micrometer runout 0.08mm.',
+        recType: 'REPAIR',
+        recDetail: 'Honing'
+      },
+      {
+        part: 'Piston Rod (Induction Hard Chrome)',
+        findings: 'Hard chrome plating flaked off at 450mm stroke position; severe longitudinal scoring. Straightness runout 0.42mm exceeds permissible tolerance.',
+        recType: 'REPLACE',
+        recDetail: 'New Rod'
+      },
+      {
+        part: 'Seal Gland Bushing & Guide Bearings',
+        findings: 'Excessive radial play (0.45mm); bronze material degradation and embedded micro-debris. Viton/PTFE backup seals decomposed.',
+        recType: 'REPLACE',
+        recDetail: 'Bronze Bush'
+      },
+      {
+        part: 'End Cap, Port Flanges & Tie Rods',
+        findings: 'Minor external surface oxidation only; internal port threads dimensionally sound and gauge verified. No structural cracking detected.',
+        recType: 'REUSE',
+        recDetail: 'Clean & Polish'
+      }
+    ];
+  }
+  return job.inspectionObservations;
+}
+
+function updateObservationField(jobId, idx, field, value) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const obs = getInspectionObservations(job);
+  if (obs[idx]) {
+    obs[idx][field] = value;
+    saveERPData(erpState);
+  }
+}
+window.updateObservationField = updateObservationField;
+
+function addObservationRow(jobId) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const obs = getInspectionObservations(job);
+  obs.push({
+    part: 'Hydraulic Component / Sub-assembly',
+    findings: 'Enter micrometer measurement & visual inspection findings...',
+    recType: 'REPAIR',
+    recDetail: 'Inspect / Refurbish'
+  });
+  saveERPData(erpState);
+  renderCurrentTab();
+  showToast('Added new observation row.', 'info');
+}
+window.addObservationRow = addObservationRow;
+
+function removeObservationRow(jobId, idx) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const obs = getInspectionObservations(job);
+  if (obs.length <= 1) {
+    showToast('At least one inspection observation row is required.', 'warning');
+    return;
+  }
+  obs.splice(idx, 1);
+  saveERPData(erpState);
+  renderCurrentTab();
+  showToast('Observation row removed.', 'info');
+}
+window.removeObservationRow = removeObservationRow;
+
+// Issue 14 & 18: Per-Stage Proofing Pictures with Editable Name & Description + Real Upload
+function getStagePhotos(job, stageKey) {
+  if (!job) return [];
+  if (!job.stagePhotos) {
+    job.stagePhotos = {
+      receiving: (Array.isArray(job.photos) && job.photos.length)
+        ? job.photos.map((p, i) => ({
+          name: p.name || `Pic-${i + 1}`,
+          description: p.description || 'Intake verification image',
+          url: p.url || '',
+          icon: p.icon || '📷',
+          timestamp: p.timestamp || '24-Nov-2026 09:15'
+        }))
+        : [
+          { name: 'Pic-1: Full Unit Inward Condition', description: 'Complete cylinder assembly on transit skid', url: '', icon: '📷', timestamp: '24-Nov-2026 09:15' },
+          { name: 'Pic-2: Port Flange & Rod Gland', description: 'Port flange and gland collar condition', url: '', icon: '📷', timestamp: '24-Nov-2026 09:16' },
+          { name: 'Pic-3: Nameplate & Serial Stamp', description: 'Stamped manufacturer nameplate and S/N', url: '', icon: '📷', timestamp: '24-Nov-2026 09:18' }
+        ],
+      dismantling: [
+        { name: 'Rod Teardown', description: 'Piston rod unbolted from barrel casing', url: '', icon: '📷', timestamp: '24-Nov-2026 14:10' },
+        { name: 'Piston Chevron Wear', description: 'Scored piston seal & wear bands observed', url: '', icon: '📷', timestamp: '24-Nov-2026 14:22' }
+      ],
+      cleaning: [
+        { name: 'Ultrasonic Bath Output', description: 'Barrel and piston parts post-ultrasonic degreasing', url: '', icon: '🧼', timestamp: '25-Nov-2026 09:05' }
+      ],
+      initial_inspection: [
+        { name: 'Item Name-1: Cylinder Barrel', description: 'Internal Bore Scoring (0.35mm pitting)', url: '', icon: '🔬', timestamp: '25-Nov-2026 11:30' },
+        { name: 'Item Name-2: Piston Rod', description: 'Rod Chrome Flaking at 450mm stroke', url: '', icon: '🔬', timestamp: '25-Nov-2026 11:32' },
+        { name: 'Item Name-3: Bushing / Seals', description: 'Gland Bush Play & Bronze Wear', url: '', icon: '🔬', timestamp: '25-Nov-2026 11:35' },
+        { name: 'Item Name-4: End Cap', description: 'End Cap Thread Gauge Verification', url: '', icon: '🔬', timestamp: '25-Nov-2026 11:40' }
+      ],
+      assembly_checklist: [
+        { name: 'Torqued Assembly Check', description: 'Piston rod torqued to 855 Nm with Loctite 270', url: '', icon: '🔧', timestamp: '27-Nov-2026 11:15' }
+      ],
+      test_report: [
+        { name: '350-Bar Hydrostatic Gauge', description: '15-min pressure hold with zero decay', url: '', icon: '⚡', timestamp: '27-Nov-2026 16:00' }
+      ],
+      pre_dispatch: [
+        { name: 'Final Painted & Crated Unit', description: 'RAL 5015 coat, port plugs, and metal warranty tag', url: '', icon: '📦', timestamp: '28-Nov-2026 10:15' }
+      ]
+    };
+  }
+  if (!job.stagePhotos[stageKey]) {
+    job.stagePhotos[stageKey] = [];
+  }
+  return job.stagePhotos[stageKey];
+}
+
+function updateStagePhotoMeta(jobId, stageKey, idx, field, value) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const list = getStagePhotos(job, stageKey);
+  if (list[idx]) {
+    list[idx][field] = value;
+    saveERPData(erpState);
+  }
+}
+window.updateStagePhotoMeta = updateStagePhotoMeta;
+
+function triggerUploadStagePhoto(stageKey, jobId) {
+  const input = document.getElementById(`photoUploadInput_${stageKey}_${jobId}`);
+  if (input) input.click();
+}
+window.triggerUploadStagePhoto = triggerUploadStagePhoto;
+
+function handlePhotoFileUpload(event, stageKey, jobId) {
+  const files = event.target && event.target.files;
+  if (!files || !files.length) return;
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const list = getStagePhotos(job, stageKey);
+
+  Array.from(files).forEach(file => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      list.push({
+        name: file.name.replace(/\.[^/.]+$/, ''),
+        description: `Uploaded ${stageKey.replace(/_/g, ' ')} proofing picture`,
+        url: ev.target.result,
+        icon: '📷',
+        timestamp: new Date().toLocaleString()
+      });
+      saveERPData(erpState);
+      renderCurrentTab();
+      showToast(`Uploaded & attached image "${file.name}". Add description below.`, 'success');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+window.handlePhotoFileUpload = handlePhotoFileUpload;
+
+function renderStagePhotosManagerHTML(stageKey, job, sectionTitle) {
+  const photos = getStagePhotos(job, stageKey);
+  const label = sectionTitle || 'Proofing & Reference Pictures';
+  return `
+    <div style="margin-top: 16px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
+        <label style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">
+          📸 ${label} (${photos.length}):
+        </label>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <input type="file" id="photoUploadInput_${stageKey}_${job.id}" accept="image/*" multiple style="display:none;" onchange="handlePhotoFileUpload(event, '${stageKey}', '${job.id}')" />
+          <button type="button" class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;" onclick="triggerUploadStagePhoto('${stageKey}', '${job.id}')">
+            <span>📁</span> Upload Image File
+          </button>
+          <button type="button" class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px;" onclick="addPhotoToStage('${stageKey}', '${job.id}')">
+            <span>📷</span> + Quick Capture Photo
+          </button>
+        </div>
+      </div>
+
+      <div class="stage-photo-gallery">
+        ${photos.map((p, idx) => `
+          <div class="stage-photo-card">
+            <button type="button" class="photo-delete-btn" onclick="removePhotoFromStage('${stageKey}', '${job.id}', ${idx})" title="Delete Photo">✕</button>
+            <div class="photo-thumb-wrap" onclick="showToast('Viewing ${p.name || 'Pic-' + (idx + 1)}: ${p.description || ''}', 'info')">
+              ${p.url ? `<img src="${p.url}" alt="${p.name || 'Proofing Photo'}" />` : `<div class="photo-icon">${p.icon || '📷'}</div>`}
+            </div>
+            <input type="text" class="photo-meta-input" value="${(p.name || '').replace(/"/g, '&quot;')}" placeholder="Image Name (e.g. Pic-${idx + 1})" oninput="updateStagePhotoMeta('${job.id}', '${stageKey}', ${idx}, 'name', this.value)" title="Image Name" />
+            <input type="text" class="photo-meta-input photo-meta-desc" value="${(p.description || '').replace(/"/g, '&quot;')}" placeholder="Add description / item note..." oninput="updateStagePhotoMeta('${job.id}', '${stageKey}', ${idx}, 'description', this.value)" title="Image Description" />
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function getAllJobPhotosWithStage(job) {
+  const stageLabels = {
+    receiving: '1. Receiving',
+    dismantling: 'Dismantling',
+    cleaning: 'Cleaning',
+    initial_inspection: '2. Initial Inspection',
+    cost_estimations: '2.2 Costing',
+    assign_job: '3. Assign Job',
+    assembly_checklist: '4. Assembly',
+    test_report: '5. Test Report',
+    third_party_certs: '5.1 3rd Party',
+    pre_dispatch: '6. Pre-dispatch'
+  };
+  const all = [];
+  Object.keys(stageLabels).forEach(sk => {
+    const arr = getStagePhotos(job, sk);
+    arr.forEach(p => {
+      all.push({ ...p, stageLabel: stageLabels[sk], stageKey: sk });
+    });
+  });
+  return all;
+}
+
+function renderReportProofingPicturesHTML(job, stageKey) {
+  const photos = stageKey ? getStagePhotos(job, stageKey) : getAllJobPhotosWithStage(job);
+  const displayPhotos = photos.length > 0 ? photos : getAllJobPhotosWithStage(job);
+
+  if (!displayPhotos || displayPhotos.length === 0) {
+    return `<div style="font-size: 11.5px; color: #64748b; padding: 8px 0;">No proofing pictures attached yet.</div>`;
+  }
+
+  return `
+    <div style="margin-top: 14px;">
+      <div style="font-size: 12.5px; font-weight: 800; color: #0f172a; margin-bottom: 6px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">
+        📸 ATTACHED PROOFING PICTURES (${displayPhotos.length}):
+      </div>
+      <div class="report-proofing-grid">
+        ${displayPhotos.map((p, idx) => `
+          <div class="report-proofing-card">
+            <div class="report-proofing-thumb">
+              ${p.url
+      ? `<img src="${p.url}" alt="${p.name || 'Proofing Photo'}" />`
+      : `<div style="text-align:center;"><div style="font-size: 26px;">${p.icon || '📷'}</div><div style="font-size: 9.5px; color: #64748b; font-weight:700;">PIC-${idx + 1}</div></div>`
+    }
+            </div>
+            <div class="report-proofing-name">${p.name || ('Photo #' + (idx + 1))}</div>
+            <div class="report-proofing-desc">${p.description || 'Verified workshop proofing photo'}</div>
+            ${p.stageLabel ? `<div style="font-size: 9.5px; color: #0284c7; font-weight: 700; margin-top: 3px;">${p.stageLabel}</div>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+// ==========================================
 // 2A. STEP 1: RECEIVING (Image: ffff5d2e)
 // ==========================================
 function getOpStepReceivingHTML(job) {
+  const materials = getJobReceivedMaterials(job);
+  const isDone = getJobCompletedStages(job).has('receiving');
   return `
     <div class="op-sheet-card">
-      <div class="op-sheet-header">
-        <div>
-          <span class="badge badge-info" style="margin-bottom: 6px; font-weight: 800;">STAGE 1 • INWARD VERIFICATION</span>
-          <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #fff;">1. Equipment Receiving & Inward Registration</h3>
-          <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">
-            Register customer delivery, verify equipment specifications, upload signed inward note, and capture physical intake photos.
-          </p>
-        </div>
+      <div class="op-sheet-header" style="justify-content: flex-end; align-items: center;">
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
           <button class="quick-action-btn btn-primary" onclick="openStageReportModal('receiving', '${job.id}')">
             <span>📑</span> Stage Report
@@ -363,6 +875,9 @@ function getOpStepReceivingHTML(job) {
           </button>
           <button class="quick-action-btn btn-success" onclick="handoverToWorkshop('${job.enquiryId || 'ENQ-2026-088'}')">
             <span>🤝</span> Digital Handover to Workshop
+          </button>
+          <button class="quick-action-btn ${isDone ? 'btn-success' : 'btn-outline'}" onclick="markCurrentStageCompleted('receiving')">
+            <span>${isDone ? '✓' : '○'}</span> ${isDone ? 'Stage Completed' : 'Mark Complete'}
           </button>
         </div>
       </div>
@@ -411,53 +926,61 @@ function getOpStepReceivingHTML(job) {
         </div>
       </div>
 
-      <!-- Equipment Details Table matching Excel Sheet -->
+      <!-- Equipment Details Table matching Excel Sheet (Synced with Customer Materials List) -->
       <h4 style="margin: 20px 0 10px; font-size: 14px; font-weight: 800; color: #e2e8f0; display: flex; align-items: center; gap: 8px;">
-        <span>📋</span> Equipment Inward Specifications
+        <span>📋</span> Equipment & Customer Materials Inward Specifications
       </h4>
-      <div style="overflow-x: auto; margin-bottom: 20px;">
+      <div style="overflow-x: auto; margin-bottom: 10px;">
         <table class="erp-table">
           <thead>
             <tr>
               <th style="width: 50px;">S.No</th>
-              <th>Equipment Details</th>
+              <th>Equipment / Material Details</th>
               <th>Serial Number</th>
               <th>Model</th>
-              <th style="text-align: center;">Qty</th>
-              <th style="text-align: center;">Unit Of Measure</th>
-              <th style="text-align: center;">Status</th>
+              <th style="text-align: center; width: 75px;">Qty</th>
+              <th style="text-align: center; width: 100px;">UOM</th>
+              <th style="text-align: center; width: 145px;">Status</th>
+              <th style="text-align: center; width: 55px;">Action</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>1</td>
-              <td><strong>Hydraulic Cylinder (Double-acting)</strong></td>
-              <td style="font-family: monospace; color: #38bdf8;">#2026-HC-8912</td>
-              <td>HC-350-D</td>
-              <td style="text-align: center;">1</td>
-              <td style="text-align: center;">EA</td>
-              <td style="text-align: center;"><span class="badge badge-success">✓ Verified & Logged</span></td>
-            </tr>
-            <tr>
-              <td>2</td>
-              <td><strong>Piston Rod Assembly (Dia 80mm x 1200mm)</strong></td>
-              <td style="font-family: monospace; color: #38bdf8;">#PR-8812-B</td>
-              <td>ROD-80X1200</td>
-              <td style="text-align: center;">1</td>
-              <td style="text-align: center;">EA</td>
-              <td style="text-align: center;"><span class="badge badge-success">✓ Verified & Logged</span></td>
-            </tr>
-            <tr>
-              <td>3</td>
-              <td><strong>Cylinder Barrel Tube (Bore 180mm x 1400mm)</strong></td>
-              <td style="font-family: monospace; color: #38bdf8;">#BT-9901-C</td>
-              <td>BR-180X1400</td>
-              <td style="text-align: center;">1</td>
-              <td style="text-align: center;">EA</td>
-              <td style="text-align: center;"><span class="badge badge-success">✓ Verified & Logged</span></td>
-            </tr>
+            ${materials.map((m, idx) => `
+              <tr>
+                <td>${idx + 1}</td>
+                <td>
+                  <input type="text" class="erp-inline-input" value="${(m.name || '').replace(/"/g, '&quot;')}" placeholder="Enter equipment / material name..." oninput="updateJobMaterialField('${job.id}', ${idx}, 'name', this.value)" />
+                </td>
+                <td>
+                  <input type="text" class="erp-inline-input" style="font-family: monospace; color: #38bdf8;" value="${(m.serialNo || '').replace(/"/g, '&quot;')}" placeholder="Serial No" oninput="updateJobMaterialField('${job.id}', ${idx}, 'serialNo', this.value)" />
+                </td>
+                <td>
+                  <input type="text" class="erp-inline-input" value="${(m.model || '').replace(/"/g, '&quot;')}" placeholder="Model" oninput="updateJobMaterialField('${job.id}', ${idx}, 'model', this.value)" />
+                </td>
+                <td style="text-align: center;">
+                  <input type="text" class="erp-inline-input" style="text-align: center;" value="${(m.qty || '1').replace(/"/g, '&quot;')}" oninput="updateJobMaterialField('${job.id}', ${idx}, 'qty', this.value)" />
+                </td>
+                <td style="text-align: center;">
+                  <select class="erp-inline-select" onchange="updateJobMaterialField('${job.id}', ${idx}, 'uom', this.value)">
+                    ${['EA', 'Set', 'Kit', 'Pcs', 'Unit', 'Kg', 'Lot'].map(u => `<option value="${u}" ${m.uom === u ? 'selected' : ''}>${u}</option>`).join('')}
+                  </select>
+                </td>
+                <td style="text-align: center;">
+                  <span class="badge badge-success">✓ ${m.condition || 'Verified'}</span>
+                </td>
+                <td style="text-align: center;">
+                  <button type="button" onclick="removeJobMaterialRow('${job.id}', ${idx})" style="background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.35); color: #f87171; border-radius: 4px; padding: 3px 7px; cursor: pointer; font-size: 11px;" title="Remove Material">✕</button>
+                </td>
+              </tr>
+            `).join('')}
           </tbody>
         </table>
+      </div>
+      <div style="display: flex; justify-content: flex-start; margin-bottom: 20px;">
+        <button type="button" class="btn-add-more" onclick="addJobMaterialRow('${job.id}')">
+          <span>Add more</span>
+          <span class="add-plus-badge">+</span>
+        </button>
       </div>
 
       <!-- Sign-off Block: Received By & Approved By -->
@@ -485,104 +1008,83 @@ function getOpStepReceivingHTML(job) {
         </div>
       </div>
 
-      <!-- Received Items Pics' Section matching Excel Sheet (Pic-1, Pic-2, Pic-3) -->
-      <h4 style="margin: 20px 0 10px; font-size: 14px; font-weight: 800; color: #e2e8f0;">
-        📸 Received Items Intake Photographs
-      </h4>
-      <div class="proofing-grid" style="grid-template-columns: repeat(3, 1fr);">
-        <div class="proofing-box" onclick="showToast('Intake Photo #1 enlarged: Complete cylinder assembly on transit skid.', 'info')">
-          <div class="box-icon">📷</div>
-          <div class="box-label">Pic-1</div>
-          <div style="font-size: 11px; color: #94a3b8; margin-top: 4px;">Full Unit Inward Condition</div>
-          <span class="badge badge-success" style="margin-top: 8px; font-size: 10px;">✓ Captured (2.4 MB)</span>
-        </div>
-
-        <div class="proofing-box" onclick="showToast('Intake Photo #2 enlarged: Port flange and gland collar condition.', 'info')">
-          <div class="box-icon">📷</div>
-          <div class="box-label">Pic-2</div>
-          <div style="font-size: 11px; color: #94a3b8; margin-top: 4px;">Port Flange & Rod Gland</div>
-          <span class="badge badge-success" style="margin-top: 8px; font-size: 10px;">✓ Captured (1.9 MB)</span>
-        </div>
-
-        <div class="proofing-box" onclick="showToast('Intake Photo #3 enlarged: Stamped manufacturer nameplate and S/N.', 'info')">
-          <div class="box-icon">📷</div>
-          <div class="box-label">Pic-3</div>
-          <div style="font-size: 11px; color: #94a3b8; margin-top: 4px;">Nameplate & Serial Stamp</div>
-          <span class="badge badge-success" style="margin-top: 8px; font-size: 10px;">✓ Captured (2.1 MB)</span>
-        </div>
-      </div>
-
-      <!-- Receiving Inward Parameters & Photo Gallery matching WhatsApp Video -->
+      <!-- Receiving Inward Parameters & Customer Materials Provision (Issue 7) -->
       <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 18px; margin: 20px 0;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
           <h4 style="margin: 0; font-size: 14px; font-weight: 800; color: #38bdf8; display: flex; align-items: center; gap: 8px;">
             <span>📦</span> Inward Registration Parameters (Video Flow)
           </h4>
-          <button type="button" class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px;" onclick="openStageReportModal('receiving', '${job.id}')">
-            <span>📑</span> Stage Report
-          </button>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px;" onclick="openStageReportModal('receiving', '${job.id}')">
+              <span>📑</span> Stage Report
+            </button>
+          </div>
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
           <div>
             <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Customer Delivery Note Number:</label>
-            <input type="text" id="recDnNo" class="erp-input" value="${job.customerDnNo || 'Thabk / DN-CRN-88219'}" style="width: 100%; margin-top: 4px;" />
+            <input type="text" id="recDnNo" class="erp-input" value="${job.customerDnNo || 'Thabk / DN-CRN-88219'}" oninput="updateJobField('${job.id}', 'customerDnNo', this.value)" style="width: 100%; margin-top: 4px;" />
           </div>
 
           <div>
             <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Quantity Received:</label>
-            <input type="text" id="recQty" class="erp-input" value="${job.quantityReceived || '8 Units'}" style="width: 100%; margin-top: 4px;" />
+            <input type="text" id="recQty" class="erp-input" value="${job.quantityReceived || '8 Units'}" oninput="updateJobField('${job.id}', 'quantityReceived', this.value)" style="width: 100%; margin-top: 4px;" />
           </div>
 
           <div>
             <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Condition at Receiving:</label>
-            <input type="text" id="recCondition" class="erp-input" value="${job.conditionAtReceiving || 'Right'}" style="width: 100%; margin-top: 4px;" />
+            <input type="text" id="recCondition" class="erp-input" value="${job.conditionAtReceiving || 'Right'}" oninput="updateJobField('${job.id}', 'conditionAtReceiving', this.value)" style="width: 100%; margin-top: 4px;" />
           </div>
 
           <div>
             <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Accessories Received:</label>
-            <input type="text" id="recAccessories" class="erp-input" value="${job.accessoriesReceived || 'Ghjjb / Port Plugs & Bolts'}" style="width: 100%; margin-top: 4px;" />
+            <input type="text" id="recAccessories" class="erp-input" value="${job.accessoriesReceived || 'Ghjjb / Port Plugs & Bolts'}" oninput="updateJobField('${job.id}', 'accessoriesReceived', this.value)" style="width: 100%; margin-top: 4px;" />
           </div>
 
           <div>
             <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Missing or Damaged Accessories:</label>
-            <input type="text" id="recMissingAcc" class="erp-input" value="${job.missingAccessories || '-NA-'}" style="width: 100%; margin-top: 4px;" />
+            <input type="text" id="recMissingAcc" class="erp-input" value="${job.missingAccessories || '-NA-'}" oninput="updateJobField('${job.id}', 'missingAccessories', this.value)" style="width: 100%; margin-top: 4px;" />
           </div>
         </div>
 
-        <!-- Live Photo Gallery with Delete Buttons matching Video -->
-        <div style="margin-top: 16px;">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">
-              Photos (${(job.photos || []).length || 3}):
-            </label>
-            <button type="button" class="quick-action-btn btn-outline" style="padding: 2px 8px; font-size: 11px;" onclick="addPhotoToStage('receiving', '${job.id}')">
-              <span>📷</span> Take or add photos
-            </button>
+        <!-- Additional Materials Summary Strip -->
+        <div style="margin-top: 14px; padding: 12px; background: rgba(255, 255, 255, 0.02); border: 1px dashed rgba(56, 189, 248, 0.28); border-radius: 6px;">
+          <div style="margin-bottom: 8px;">
+            <span style="font-size: 11px; color: #38bdf8; text-transform: uppercase; font-weight: 700;">Customer Materials Logged (${materials.length}):</span>
           </div>
-          
-          <div class="stage-photo-gallery">
-            ${((job.photos && job.photos.length) ? job.photos : [
-              { name: 'As-Received Overall Assembly', icon: '📷' },
-              { name: 'Gland Collar & Flange Condition', icon: '📷' },
-              { name: 'Serial & Manufacturer Nameplate', icon: '📷' }
-            ]).map((p, idx) => `
-              <div class="stage-photo-card">
-                <button type="button" class="photo-delete-btn" onclick="removePhotoFromStage('receiving', '${job.id}', ${idx})" title="Delete Photo">✕</button>
-                <div class="photo-icon">${p.icon || '📷'}</div>
-                <div class="photo-caption">${p.name || 'Photo #' + (idx + 1)}</div>
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            ${materials.map((m, idx) => `
+              <div style="display: grid; grid-template-columns: 2fr 1.2fr 80px 80px 32px; gap: 8px; align-items: center;">
+                <input type="text" class="erp-inline-input" value="${(m.name || '').replace(/"/g, '&quot;')}" placeholder="Material / Component Name" oninput="updateJobMaterialField('${job.id}', ${idx}, 'name', this.value)" />
+                <input type="text" class="erp-inline-input" value="${(m.serialNo || '').replace(/"/g, '&quot;')}" placeholder="Serial / Part No" oninput="updateJobMaterialField('${job.id}', ${idx}, 'serialNo', this.value)" />
+                <input type="text" class="erp-inline-input" value="${(m.qty || '1').replace(/"/g, '&quot;')}" placeholder="Qty" oninput="updateJobMaterialField('${job.id}', ${idx}, 'qty', this.value)" style="text-align:center;" />
+                <input type="text" class="erp-inline-input" value="${(m.uom || 'EA').replace(/"/g, '&quot;')}" placeholder="UOM" oninput="updateJobMaterialField('${job.id}', ${idx}, 'uom', this.value)" style="text-align:center;" />
+                <button type="button" onclick="removeJobMaterialRow('${job.id}', ${idx})" style="background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.35); color: #f87171; border-radius: 4px; padding: 5px 0; cursor: pointer; font-size: 11px;" title="Remove">✕</button>
               </div>
             `).join('')}
           </div>
+          <div style="display: flex; justify-content: flex-start; margin-top: 10px;">
+            <button type="button" class="btn-add-more" onclick="addJobMaterialRow('${job.id}')">
+              <span>Add more</span>
+              <span class="add-plus-badge">+</span>
+            </button>
+          </div>
         </div>
+
+        <!-- Received Intake & Proofing Photos with Editable Name & Description (Issues 14 & 18) -->
+        ${renderStagePhotosManagerHTML('receiving', job, 'Received Items Intake & Proofing Photos')}
 
         <!-- Technician Remarks -->
         <div style="margin-top: 14px;">
           <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Technician Remarks:</label>
-          <textarea id="recTechRemarks" class="erp-input" rows="2" style="width: 100%; margin-top: 4px;">${job.technicianRemarks || 'Need approval'}</textarea>
+          <textarea id="recTechRemarks" class="erp-input" rows="2" oninput="updateJobField('${job.id}', 'technicianRemarks', this.value)" style="width: 100%; margin-top: 4px;">${job.technicianRemarks || 'Need approval'}</textarea>
         </div>
 
-        <!-- Sign and Submit Flow from Video -->
+        <!-- Issue 9: Completed Unit, In Progress, Pending Unit above Signature -->
+        ${renderUnitProgressInputsHTML('receiving', job)}
+
+        <!-- Sign and Submit Flow -->
         <div style="margin-top: 16px;">
           ${job.receivingSigned ? `
             <div class="signed-status-banner">
@@ -622,8 +1124,8 @@ function getOpStepReceivingHTML(job) {
 
       <!-- Bottom Step Progression -->
       <div style="display: flex; justify-content: flex-end; margin-top: 24px;">
-        <button class="quick-action-btn btn-primary" onclick="switchOpStep('dismantling')" style="padding: 10px 20px; font-size: 13.5px;">
-          Proceed to Stage 1 – Dismantling ➔
+        <button class="quick-action-btn btn-primary" onclick="markCurrentStageCompleted('receiving', 'dismantling')" style="padding: 10px 20px; font-size: 13.5px;">
+          Proceed to Dismantling ➔
         </button>
       </div>
     </div>
@@ -634,19 +1136,16 @@ function getOpStepReceivingHTML(job) {
 // 2A.1 STAGE 1: DISMANTLING (Video Flow)
 // ==========================================
 function getOpStepDismantlingHTML(job) {
+  const isDone = getJobCompletedStages(job).has('dismantling');
   return `
     <div class="op-sheet-card">
-      <div class="op-sheet-header">
-        <div>
-          <span class="badge badge-warning" style="margin-bottom: 6px; font-weight: 800;">STAGE 1 • DISMANTLING</span>
-          <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #fff;">Dismantling & Teardown Stage</h3>
-          <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">
-            Disassemble components, extract piston rod, record dimensional wear, and capture teardown proof photos.
-          </p>
-        </div>
+      <div class="op-sheet-header" style="justify-content: flex-end; align-items: center;">
         <div style="display: flex; gap: 10px;">
           <button class="quick-action-btn btn-primary" onclick="openStageReportModal('dismantling', '${job.id}')">
             <span>📑</span> Stage Report
+          </button>
+          <button class="quick-action-btn ${isDone ? 'btn-success' : 'btn-outline'}" onclick="markCurrentStageCompleted('dismantling')">
+            <span>${isDone ? '✓' : '○'}</span> ${isDone ? 'Stage Completed' : 'Mark Complete'}
           </button>
         </div>
       </div>
@@ -669,30 +1168,23 @@ function getOpStepDismantlingHTML(job) {
           </div>
         </div>
 
-        <!-- Photos -->
-        <div style="margin-top: 16px;">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Dismantling Proof Photos:</label>
-            <button type="button" class="quick-action-btn btn-outline" style="padding: 2px 8px; font-size: 11px;" onclick="addPhotoToStage('dismantling', '${job.id}')">
-              <span>📷</span> Take or add photos
-            </button>
-          </div>
-          <div class="stage-photo-gallery">
-            <div class="stage-photo-card"><div class="photo-icon">📷</div><div class="photo-caption">Rod Teardown</div></div>
-            <div class="stage-photo-card"><div class="photo-icon">📷</div><div class="photo-caption">Piston Chevron Wear</div></div>
-          </div>
-        </div>
+        <!-- Dismantling Photos with Editable Name & Description -->
+        ${renderStagePhotosManagerHTML('dismantling', job, 'Dismantling Proof Photos')}
 
-        <!-- Remarks & Sign -->
+        <!-- Remarks -->
         <div style="margin-top: 14px;">
           <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Technician Remarks:</label>
-          <textarea class="erp-input" rows="2" style="width: 100%; margin-top: 4px;">Piston rod scored at 450mm mark. Honing and new induction hardened rod required.</textarea>
+          <textarea class="erp-input" rows="2" oninput="updateJobField('${job.id}', 'dismantlingRemarks', this.value)" style="width: 100%; margin-top: 4px;">${job.dismantlingRemarks || 'Piston rod scored at 450mm mark. Honing and new induction hardened rod required.'}</textarea>
         </div>
+
+        <!-- Issue 9: Completed Unit, In Progress, Pending Unit above Signature -->
+        ${renderUnitProgressInputsHTML('dismantling', job)}
 
         <div style="margin-top: 16px;">
           ${job.dismantlingSigned ? `
             <div class="signed-status-banner">
               <span class="signed-status-text">✓ Signed: <strong>${job.dismantlingSigner || 'Raj Kumar (Technician)'}</strong>. Waiting for manager approval.</span>
+              <button class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px;" onclick="openStageReportModal('dismantling', '${job.id}')"><span>📑</span> Stage Report</button>
             </div>
           ` : `
             <div style="display: flex; justify-content: flex-end;">
@@ -704,7 +1196,7 @@ function getOpStepDismantlingHTML(job) {
 
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px;">
         <button class="quick-action-btn btn-outline" onclick="switchOpStep('receiving')">⬅ Back to Receiving</button>
-        <button class="quick-action-btn btn-primary" onclick="switchOpStep('cleaning')">Proceed to Cleaning ➔</button>
+        <button class="quick-action-btn btn-primary" onclick="markCurrentStageCompleted('dismantling', 'cleaning')">Proceed to Cleaning ➔</button>
       </div>
     </div>
   `;
@@ -714,19 +1206,16 @@ function getOpStepDismantlingHTML(job) {
 // 2A.2 STAGE 2: CLEANING (Video Flow)
 // ==========================================
 function getOpStepCleaningHTML(job) {
+  const isDone = getJobCompletedStages(job).has('cleaning');
   return `
     <div class="op-sheet-card">
-      <div class="op-sheet-header">
-        <div>
-          <span class="badge badge-info" style="margin-bottom: 6px; font-weight: 800;">STAGE 2 • CLEANING & DEGREASING</span>
-          <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #fff;">Degreasing & Ultrasonic Cleaning Stage</h3>
-          <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">
-            Chemical degreasing, ultrasonic cleaning tank cycle, hot air drying, and surface contamination testing.
-          </p>
-        </div>
+      <div class="op-sheet-header" style="justify-content: flex-end; align-items: center;">
         <div style="display: flex; gap: 10px;">
           <button class="quick-action-btn btn-primary" onclick="openStageReportModal('cleaning', '${job.id}')">
             <span>📑</span> Stage Report
+          </button>
+          <button class="quick-action-btn ${isDone ? 'btn-success' : 'btn-outline'}" onclick="markCurrentStageCompleted('cleaning')">
+            <span>${isDone ? '✓' : '○'}</span> ${isDone ? 'Stage Completed' : 'Mark Complete'}
           </button>
         </div>
       </div>
@@ -747,10 +1236,17 @@ function getOpStepCleaningHTML(job) {
           </div>
         </div>
 
+        <!-- Cleaning Proof Photos with Editable Name & Description -->
+        ${renderStagePhotosManagerHTML('cleaning', job, 'Cleaning & Surface Proof Photos')}
+
+        <!-- Issue 9: Completed Unit, In Progress, Pending Unit above Signature -->
+        ${renderUnitProgressInputsHTML('cleaning', job)}
+
         <div style="margin-top: 16px;">
           ${job.cleaningSigned ? `
             <div class="signed-status-banner">
               <span class="signed-status-text">✓ Signed: <strong>${job.cleaningSigner || 'Raj Kumar (Technician)'}</strong>. Waiting for manager approval.</span>
+              <button class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px;" onclick="openStageReportModal('cleaning', '${job.id}')"><span>📑</span> Stage Report</button>
             </div>
           ` : `
             <div style="display: flex; justify-content: flex-end;">
@@ -762,7 +1258,7 @@ function getOpStepCleaningHTML(job) {
 
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px;">
         <button class="quick-action-btn btn-outline" onclick="switchOpStep('dismantling')">⬅ Back to Dismantling</button>
-        <button class="quick-action-btn btn-primary" onclick="switchOpStep('initial_inspection')">Proceed to Inspection ➔</button>
+        <button class="quick-action-btn btn-primary" onclick="markCurrentStageCompleted('cleaning', 'initial_inspection')">Proceed to Inspection ➔</button>
       </div>
     </div>
   `;
@@ -773,22 +1269,21 @@ function getOpStepCleaningHTML(job) {
 // ==========================================
 function getOpStepInspectionHTML(job) {
   const isSigned = job.inspectionSigned !== false;
+  const isDone = getJobCompletedStages(job).has('inspection');
+  const observations = getInspectionObservations(job);
 
   return `
     <div class="op-sheet-card">
-      <div class="op-sheet-header">
-        <div>
-          <span class="badge badge-warning" style="margin-bottom: 6px; font-weight: 800;">STAGE 2 • DISMANTLING & INSPECTION</span>
-          <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #fff;">2. Initial Inspection & 2.1 Technical Assessment</h3>
-          <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">
-            Record dismantling findings, micrometer measurements, component-level recommendations (Repair/Replace/Reuse), proofing photographs, and generate the official PDF report.
-          </p>
-        </div>
-
-        <!-- Red Action Button explicitly specified in user Excel sheet -->
-        <div>
+      <div class="op-sheet-header" style="justify-content: flex-end; align-items: center;">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button class="quick-action-btn btn-primary" onclick="openStageReportModal('initial_inspection', '${job.id}')">
+            <span>📑</span> Stage Report
+          </button>
           <button class="btn-red-action" onclick="generateInspectionReportPDF('${job.id}')">
             <span style="font-size: 16px;">📄</span> Click Here for PDF
+          </button>
+          <button class="quick-action-btn ${isDone ? 'btn-success' : 'btn-outline'}" onclick="markCurrentStageCompleted('inspection')">
+            <span>${isDone ? '✓' : '○'}</span> ${isDone ? 'Stage Completed' : 'Mark Complete'}
           </button>
         </div>
       </div>
@@ -821,7 +1316,7 @@ function getOpStepInspectionHTML(job) {
         </div>
         <div class="sheet-meta-item">
           <label>Serial Number:</label>
-          <div class="val" style="font-family: monospace; color: #a5f3fc;">${job.serialNumber || '2026-HC-8912'}</div>
+          <div class="val" style="font-family: monospace; color: #a5f3fc;">${job.serialNumber || job.serialNo || '2026-HC-8912'}</div>
         </div>
         <div class="sheet-meta-item">
           <label>User Reference Number:</label>
@@ -845,120 +1340,69 @@ function getOpStepInspectionHTML(job) {
         </div>
       </div>
 
-      <!-- Findings & Observation Table matching Excel Sheet -->
-      <h4 style="margin: 20px 0 10px; font-size: 14px; font-weight: 800; color: #e2e8f0; display: flex; align-items: center; gap: 8px;">
-        <span>🔍</span> Dismantling Observations & Recommendations
-      </h4>
+      <!-- Editable Findings & Observation Table (Issue 10) -->
+      <div style="display: flex; justify-content: space-between; align-items: center; margin: 20px 0 10px;">
+        <h4 style="margin: 0; font-size: 14px; font-weight: 800; color: #e2e8f0; display: flex; align-items: center; gap: 8px;">
+          <span>🔍</span> Dismantling Observations & Recommendations
+        </h4>
+        <button type="button" class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px; border-color: rgba(56, 189, 248, 0.45); color: #38bdf8;" onclick="addObservationRow('${job.id}')">
+          + Add Observation Row
+        </button>
+      </div>
       <div style="overflow-x: auto; margin-bottom: 20px;">
         <table class="erp-table">
           <thead>
             <tr>
-              <th style="width: 50px;">S/N</th>
-              <th>Internal/External Part Details</th>
+              <th style="width: 45px;">S/N</th>
+              <th style="width: 24%;">Internal/External Part Details</th>
               <th>Findings / Observation</th>
-              <th style="text-align: center; width: 180px;">RECOMMENDATIONS</th>
+              <th style="text-align: center; width: 220px;">RECOMMENDATIONS</th>
+              <th style="text-align: center; width: 50px;">Del</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>1</td>
-              <td><strong>Cylinder Barrel & Internal Bore</strong></td>
-              <td>
-                Scored internal bore surface; pitting near rod gland section (0.35mm depth). Micrometer runout 0.08mm.
-              </td>
-              <td style="text-align: center;">
-                <span class="badge" style="background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid #38bdf8; font-weight: 800;">
-                  REPAIR (Honing)
-                </span>
-              </td>
-            </tr>
-            <tr>
-              <td>2</td>
-              <td><strong>Piston Rod (Induction Hard Chrome)</strong></td>
-              <td>
-                Hard chrome plating flaked off at 450mm stroke position; severe longitudinal scoring. Straightness runout 0.42mm exceeds permissible tolerance.
-              </td>
-              <td style="text-align: center;">
-                <span class="badge" style="background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; font-weight: 800;">
-                  REPLACE (New Rod)
-                </span>
-              </td>
-            </tr>
-            <tr>
-              <td>3</td>
-              <td><strong>Seal Gland Bushing & Guide Bearings</strong></td>
-              <td>
-                Excessive radial play (0.45mm); bronze material degradation and embedded micro-debris. Viton/PTFE backup seals decomposed.
-              </td>
-              <td style="text-align: center;">
-                <span class="badge" style="background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; font-weight: 800;">
-                  REPLACE (Bronze Bush)
-                </span>
-              </td>
-            </tr>
-            <tr>
-              <td>4</td>
-              <td><strong>End Cap, Port Flanges & Tie Rods</strong></td>
-              <td>
-                Minor external surface oxidation only; internal port threads dimensionally sound and gauge verified. No structural cracking detected.
-              </td>
-              <td style="text-align: center;">
-                <span class="badge" style="background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #10b981; font-weight: 800;">
-                  REUSE (Clean & Polish)
-                </span>
-              </td>
-            </tr>
+            ${observations.map((row, idx) => {
+    const recColor = row.recType === 'REPLACE' ? '#f87171' : (row.recType === 'REUSE' ? '#34d399' : '#38bdf8');
+    return `
+                <tr>
+                  <td style="font-weight: 700; color: #94a3b8;">${idx + 1}</td>
+                  <td>
+                    <input type="text" class="erp-inline-input" style="font-weight: 700;" value="${(row.part || '').replace(/"/g, '&quot;')}" oninput="updateObservationField('${job.id}', ${idx}, 'part', this.value)" placeholder="Part Details" />
+                  </td>
+                  <td>
+                    <textarea class="erp-inline-textarea" rows="2" oninput="updateObservationField('${job.id}', ${idx}, 'findings', this.value)" placeholder="Findings / Observation">${row.findings || ''}</textarea>
+                  </td>
+                  <td>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                      <select class="erp-inline-select" style="color: ${recColor}; font-weight: 800;" onchange="updateObservationField('${job.id}', ${idx}, 'recType', this.value); renderCurrentTab();">
+                        ${['REPAIR', 'REPLACE', 'REUSE', 'MACHINING', 'INSPECT'].map(opt => `<option value="${opt}" ${row.recType === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+                      </select>
+                      <input type="text" class="erp-inline-input" value="${(row.recDetail || '').replace(/"/g, '&quot;')}" oninput="updateObservationField('${job.id}', ${idx}, 'recDetail', this.value)" placeholder="Action (e.g. Honing, New Rod)" />
+                    </div>
+                  </td>
+                  <td style="text-align: center;">
+                    <button type="button" onclick="removeObservationRow('${job.id}', ${idx})" style="background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.35); color: #f87171; border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 11px;" title="Delete Row">✕</button>
+                  </td>
+                </tr>
+              `;
+  }).join('')}
           </tbody>
         </table>
       </div>
 
-      <!-- Reference Images / Proofing (Pic-1, Pic-2, Pic-3, Pic-4) matching Excel Sheet -->
-      <h4 style="margin: 20px 0 10px; font-size: 14px; font-weight: 800; color: #e2e8f0;">
-        📸 Reference Images / Proofing
-      </h4>
-      <div class="proofing-grid">
-        <div class="proofing-box" onclick="showToast('Proofing Pic-1: Barrel Internal Bore Scoring Profilometer Scan.', 'info')">
-          <div class="box-icon">🔬</div>
-          <div class="box-label">Pic-1</div>
-          <div style="font-size: 11px; color: #38bdf8; font-weight: 600; margin-top: 4px;">Internal Bore Scoring</div>
-          <div style="font-size: 10px; color: #94a3b8; margin-top: 2px;">Item Name: Cylinder Barrel</div>
-          <span class="badge badge-success" style="margin-top: 6px; font-size: 10px;">✓ Attached</span>
-        </div>
+      <!-- Reference Images / Proofing with Editable Image Name & Description (Issues 14 & 18) -->
+      ${renderStagePhotosManagerHTML('initial_inspection', job, 'Reference Images / Proofing')}
 
-        <div class="proofing-box" onclick="showToast('Proofing Pic-2: Piston Rod Flaking & Chrome Corrosion.', 'info')">
-          <div class="box-icon">🔬</div>
-          <div class="box-label">Pic-2</div>
-          <div style="font-size: 11px; color: #38bdf8; font-weight: 600; margin-top: 4px;">Rod Chrome Flaking</div>
-          <div style="font-size: 10px; color: #94a3b8; margin-top: 2px;">Item Name: Piston Rod</div>
-          <span class="badge badge-success" style="margin-top: 6px; font-size: 10px;">✓ Attached</span>
-        </div>
-
-        <div class="proofing-box" onclick="showToast('Proofing Pic-3: Gland Bushing Bronze Degradation & Play.', 'info')">
-          <div class="box-icon">🔬</div>
-          <div class="box-label">Pic-3</div>
-          <div style="font-size: 11px; color: #38bdf8; font-weight: 600; margin-top: 4px;">Gland Bush Play & Wear</div>
-          <div style="font-size: 10px; color: #94a3b8; margin-top: 2px;">Item Name: Bushing / Seals</div>
-          <span class="badge badge-success" style="margin-top: 6px; font-size: 10px;">✓ Attached</span>
-        </div>
-
-        <div class="proofing-box" onclick="showToast('Proofing Pic-4: End Cap Pitch Thread Gauge Verification.', 'info')">
-          <div class="box-icon">🔬</div>
-          <div class="box-label">Pic-4</div>
-          <div style="font-size: 11px; color: #38bdf8; font-weight: 600; margin-top: 4px;">End Cap Thread Verification</div>
-          <div style="font-size: 10px; color: #94a3b8; margin-top: 2px;">Item Name: End Cap</div>
-          <span class="badge badge-success" style="margin-top: 6px; font-size: 10px;">✓ Attached</span>
-        </div>
-      </div>
-
-      <!-- Remarks Box matching Excel Sheet -->
+      <!-- Remarks Box (Editable) -->
       <div style="margin-top: 16px;">
         <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Remarks / Engineering Evaluation:</label>
-        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); padding: 12px 16px; border-radius: 8px; font-size: 13px; color: #cbd5e1; margin-top: 4px;">
-          Comprehensive NDT liquid penetrant testing completed on weld joints. Bore honing to +0.25mm oversize is structurally approved within manufacturer allowable envelope. New induction hardened 4140 chrome rod and complete Viton seal kit mandatory to achieve 350-bar certified pressure rating.
-        </div>
+        <textarea class="erp-input" rows="2" oninput="updateJobField('${job.id}', 'inspectionRemarks', this.value)" style="width: 100%; margin-top: 4px;">${job.inspectionRemarks || 'Comprehensive NDT liquid penetrant testing completed on weld joints. Bore honing to +0.25mm oversize is structurally approved within manufacturer allowable envelope. New induction hardened 4140 chrome rod and complete Viton seal kit mandatory to achieve 350-bar certified pressure rating.'}</textarea>
       </div>
 
-      <!-- Digital Signature Card with User Callout matching Excel Sheet -->
+      <!-- Issue 9: Completed Unit, In Progress, Pending Unit above Signature -->
+      ${renderUnitProgressInputsHTML('initial_inspection', job)}
+
+      <!-- Digital Signature Card -->
       <div class="digital-sign-card">
         <div class="sign-box">
           <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Inspected By:</span>
@@ -993,16 +1437,16 @@ function getOpStepInspectionHTML(job) {
       <div style="background: rgba(14, 165, 233, 0.1); border: 1px solid rgba(14, 165, 233, 0.3); border-radius: 8px; padding: 12px 16px; margin-top: 14px; display: flex; align-items: center; gap: 12px;">
         <span style="font-size: 22px;">💡</span>
         <div style="font-size: 12px; color: #7dd3fc;">
-          <strong>Automatic Electronic Signature Policy:</strong> As noted in the technical specification, entering the authorized user's login ID and password automatically stamps this authenticated cryptographic electronic signature and PDF report.
+          <strong>Automatic Electronic Signature Policy:</strong> Entering the authorized user's login ID and password automatically stamps this authenticated cryptographic electronic signature and PDF report.
         </div>
       </div>
 
       <!-- Bottom Step Progression -->
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px;">
-        <button class="quick-action-btn btn-outline" onclick="switchOpStep('receiving')">
-          ⬅ Back to 1. Receiving
+        <button class="quick-action-btn btn-outline" onclick="switchOpStep('cleaning')">
+          ⬅ Back to Cleaning
         </button>
-        <button class="quick-action-btn btn-primary" onclick="switchOpStep('cost_estimations')" style="padding: 10px 20px; font-size: 13.5px;">
+        <button class="quick-action-btn btn-primary" onclick="markCurrentStageCompleted('inspection', 'cost_estimations')" style="padding: 10px 20px; font-size: 13.5px;">
           Proceed to 2.2 Cost Estimations ➔
         </button>
       </div>
@@ -1014,21 +1458,19 @@ function getOpStepInspectionHTML(job) {
 // 2C. STEP 2.2: COST ESTIMATIONS (Image: 82ed5bd4)
 // ==========================================
 function getOpStepCostingHTML(job) {
+  const isDone = getJobCompletedStages(job).has('repair_quote');
   return `
     <div class="op-sheet-card">
-      <div class="op-sheet-header">
-        <div>
-          <span class="badge badge-warning" style="margin-bottom: 6px; font-weight: 800;">STAGE 2.2 • COMMERCIAL COSTING</span>
-          <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #fff;">2.2 Repair Cost Estimations & Bill of Materials (BOM)</h3>
-          <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">
-            Direct materials, lathe machining, precision honing, technician labour hours, gross margins formulation, and automatic quotation dispatch to Sales.
-          </p>
-        </div>
-
-        <!-- Red Action Button explicitly specified in user Excel sheet -->
-        <div>
+      <div class="op-sheet-header" style="justify-content: flex-end; align-items: center;">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button class="quick-action-btn btn-primary" onclick="openStageReportModal('cost_estimations', '${job.id}')">
+            <span>📑</span> Stage Report
+          </button>
           <button class="btn-red-action" onclick="sendCostingEmailToSales('${job.id}')">
             <span style="font-size: 16px;">✉️</span> Click here for send mail to Sales person
+          </button>
+          <button class="quick-action-btn ${isDone ? 'btn-success' : 'btn-outline'}" onclick="markCurrentStageCompleted('repair_quote')">
+            <span>${isDone ? '✓' : '○'}</span> ${isDone ? 'Stage Completed' : 'Mark Complete'}
           </button>
         </div>
       </div>
@@ -1214,7 +1656,7 @@ function getOpStepCostingHTML(job) {
         <button class="quick-action-btn btn-outline" onclick="switchOpStep('initial_inspection')">
           ⬅ Back to 2. Initial Inspection
         </button>
-        <button class="quick-action-btn btn-primary" onclick="switchOpStep('assign_job')" style="padding: 10px 20px; font-size: 13.5px;">
+        <button class="quick-action-btn btn-primary" onclick="markCurrentStageCompleted('repair_quote', 'assign_job')" style="padding: 10px 20px; font-size: 13.5px;">
           Proceed to 3. Assign Job ➔
         </button>
       </div>
@@ -1226,19 +1668,21 @@ function getOpStepCostingHTML(job) {
 // 2D. STEP 3: ASSIGN JOB (Image: 1ae0a764)
 // ==========================================
 function getOpStepAssignHTML(job) {
+  const isDone = getJobCompletedStages(job).has('repair_quote');
   return `
     <div class="op-sheet-card">
-      <div class="op-sheet-header">
-        <div>
-          <span class="badge badge-info" style="margin-bottom: 6px; font-weight: 800;">STAGE 3 • WORK ORDER ALLOCATION</span>
-          <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #fff;">3. Assign Job & Bay Scheduling</h3>
-          <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">
-            Assign lead technician, allocate workshop bay, configure manpower hours, and verify customer Purchase Order (PO) confirmation.
-          </p>
+      <div class="op-sheet-header" style="justify-content: flex-end; align-items: center;">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button class="quick-action-btn btn-primary" onclick="openStageReportModal('assign_job', '${job.id}')">
+            <span>📑</span> Stage Report
+          </button>
+          <button class="quick-action-btn btn-success" onclick="showToast('Work order dispatched to technician terminal!', 'success')">
+            <span>📨</span> Dispatch Work Order
+          </button>
+          <button class="quick-action-btn ${isDone ? 'btn-success' : 'btn-outline'}" onclick="markCurrentStageCompleted('repair_quote')">
+            <span>${isDone ? '✓' : '○'}</span> ${isDone ? 'Stage Completed' : 'Mark Complete'}
+          </button>
         </div>
-        <button class="quick-action-btn btn-success" onclick="showToast('Work order dispatched to technician terminal!', 'success')">
-          <span>📨</span> Dispatch Work Order
-        </button>
       </div>
 
       <!-- Top Metadata Grid matching uploaded Excel Sheet -->
@@ -1289,7 +1733,7 @@ function getOpStepAssignHTML(job) {
         </div>
         <div class="sheet-meta-item">
           <label>Technician Name to be assigned:</label>
-          <div class="val" style="color: #38bdf8; font-weight: 800;">Raj Kumar (Lead Hydraulic Specialist)</div>
+          <div class="val" style="color: #38bdf8; font-weight: 800;">${job.leadTechnician || job.technician || 'Raj Kumar'} (Lead Hydraulic Specialist)</div>
         </div>
       </div>
 
@@ -1301,11 +1745,11 @@ function getOpStepAssignHTML(job) {
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
           <div>
             <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Assign Lead Technician:</label>
-            <select class="erp-select" style="width: 100%; margin-top: 6px;">
-              <option selected>Raj Kumar (Lead Hydraulic Specialist - Bay 3)</option>
-              <option>Vikram Patel (Machinist & Precision Honing)</option>
-              <option>Sarah Jenkins (Senior Assembly Technician)</option>
-              <option>Elena Rostova (QA & Pressure Testing Specialist)</option>
+            <select class="erp-select" style="width: 100%; margin-top: 6px;" onchange="updateJobField('${job.id}', 'leadTechnician', this.value); updateJobField('${job.id}', 'technician', this.value);">
+              <option value="Raj Kumar" selected>Raj Kumar (Lead Hydraulic Specialist - Bay 3)</option>
+              <option value="Vikram Patel">Vikram Patel (Machinist & Precision Honing)</option>
+              <option value="Sarah Jenkins">Sarah Jenkins (Senior Assembly Technician)</option>
+              <option value="Elena Rostova">Elena Rostova (QA & Pressure Testing Specialist)</option>
             </select>
           </div>
 
@@ -1330,7 +1774,7 @@ function getOpStepAssignHTML(job) {
         </div>
 
         <div style="display: flex; justify-content: flex-end; margin-top: 20px; gap: 10px;">
-          <button class="quick-action-btn btn-primary" onclick="showToast('Job assignment saved and notification sent to Raj Kumar!', 'success')">
+          <button class="quick-action-btn btn-primary" onclick="updateJobField('${job.id}', 'assignmentSaved', true); showToast('Job assignment saved and notification sent to technician!', 'success')">
             <span>💾</span> Save & Confirm Assignment
           </button>
         </div>
@@ -1341,7 +1785,7 @@ function getOpStepAssignHTML(job) {
         <button class="quick-action-btn btn-outline" onclick="switchOpStep('cost_estimations')">
           ⬅ Back to 2.2 Cost Estimations
         </button>
-        <button class="quick-action-btn btn-primary" onclick="switchOpStep('assembly_checklist')" style="padding: 10px 20px; font-size: 13.5px;">
+        <button class="quick-action-btn btn-primary" onclick="markCurrentStageCompleted('repair_quote', 'assembly_checklist')" style="padding: 10px 20px; font-size: 13.5px;">
           Proceed to 4. Assembly Checklist ➔
         </button>
       </div>
@@ -1353,22 +1797,22 @@ function getOpStepAssignHTML(job) {
 // 2E. STEP 4: ASSEMBLY CHECKLIST
 // ==========================================
 function getOpStepAssemblyHTML(job) {
+  const isDone = getJobCompletedStages(job).has('repair');
   return `
     <div class="op-sheet-card">
-      <div class="op-sheet-header">
-        <div>
-          <span class="badge badge-info" style="margin-bottom: 6px; font-weight: 800;">STAGE 4 • OVERHAUL & ASSEMBLY</span>
-          <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #fff;">4. Assembly Checklist & Wrench Time Tracker</h3>
-          <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">
-            Step-by-step mechanical assembly protocols, torque verifications, seal installations, and live wrench time tracking.
-          </p>
-        </div>
-        <div style="display: flex; gap: 10px; align-items: center;">
+      <div class="op-sheet-header" style="justify-content: flex-end; align-items: center;">
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
           <div style="font-size: 12px; color: #cbd5e1; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); padding: 6px 12px; border-radius: 6px;">
             ⏱️ Wrench Time: <strong style="color: #34d399;">4.5 Hrs (Active)</strong>
           </div>
-          <button class="quick-action-btn btn-primary" onclick="showToast('Assembly checklist verified and signed by Technician!', 'success')">
+          <button class="quick-action-btn btn-outline" onclick="openStageReportModal('assembly_checklist', '${job.id}')">
+            <span>📑</span> Stage Report
+          </button>
+          <button class="quick-action-btn btn-primary" onclick="signAndSubmitStage('assembly_checklist', '${job.id}')">
             <span>✓</span> Sign Assembly
+          </button>
+          <button class="quick-action-btn ${isDone ? 'btn-success' : 'btn-outline'}" onclick="markCurrentStageCompleted('repair')">
+            <span>${isDone ? '✓' : '○'}</span> ${isDone ? 'Stage Completed' : 'Mark Complete'}
           </button>
         </div>
       </div>
@@ -1451,12 +1895,15 @@ function getOpStepAssemblyHTML(job) {
         </table>
       </div>
 
+      ${renderStagePhotosManagerHTML('assembly_checklist', job, 'Assembly Proofing Pictures')}
+      ${renderUnitProgressInputsHTML('assembly_checklist', job)}
+
       <!-- Bottom Step Progression -->
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px;">
         <button class="quick-action-btn btn-outline" onclick="switchOpStep('assign_job')">
           ⬅ Back to 3. Assign Job
         </button>
-        <button class="quick-action-btn btn-primary" onclick="switchOpStep('test_report')" style="padding: 10px 20px; font-size: 13.5px;">
+        <button class="quick-action-btn btn-primary" onclick="markCurrentStageCompleted('repair', 'test_report')" style="padding: 10px 20px; font-size: 13.5px;">
           Proceed to 5. Test Report ➔
         </button>
       </div>
@@ -1468,21 +1915,19 @@ function getOpStepAssemblyHTML(job) {
 // 2F. STEP 5: TEST REPORT
 // ==========================================
 function getOpStepTestHTML(job) {
+  const isDone = getJobCompletedStages(job).has('testing');
   return `
     <div class="op-sheet-card">
-      <div class="op-sheet-header">
-        <div>
-          <span class="badge badge-warning" style="margin-bottom: 6px; font-weight: 800;">STAGE 5 • QUALITY TESTING & CERTIFICATION</span>
-          <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #fff;">5. Hydrostatic & Functional Testing Report</h3>
-          <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">
-            Certified 350-bar hydrostatic pressure test, holding time recording, leakage inspection, and official test certificate generation.
-          </p>
-        </div>
-
-        <!-- Red Action Button for Test Certificate PDF -->
-        <div>
+      <div class="op-sheet-header" style="justify-content: flex-end; align-items: center;">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button class="quick-action-btn btn-primary" onclick="openStageReportModal('test_report', '${job.id}')">
+            <span>📑</span> Stage Report
+          </button>
           <button class="btn-red-action" onclick="generateTestCertificatePDF('${job.id}')">
             <span style="font-size: 16px;">⚡</span> Click Here for Test Certificate PDF
+          </button>
+          <button class="quick-action-btn ${isDone ? 'btn-success' : 'btn-outline'}" onclick="markCurrentStageCompleted('testing')">
+            <span>${isDone ? '✓' : '○'}</span> ${isDone ? 'Stage Completed' : 'Mark Complete'}
           </button>
         </div>
       </div>
@@ -1515,7 +1960,7 @@ function getOpStepTestHTML(job) {
       </div>
 
       <!-- Test Decision Banner -->
-      <div style="background: rgba(16, 185, 129, 0.15); border: 1px solid #10b981; border-radius: 8px; padding: 16px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px;">
+      <div style="background: rgba(16, 185, 129, 0.15); border: 1px solid #10b981; border-radius: 8px; padding: 16px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px;">
         <div style="display: flex; align-items: center; gap: 12px;">
           <span style="font-size: 28px;">🏆</span>
           <div>
@@ -1528,12 +1973,15 @@ function getOpStepTestHTML(job) {
         </button>
       </div>
 
+      ${renderStagePhotosManagerHTML('test_report', job, 'Testing Rig Proofing Pictures')}
+      ${renderUnitProgressInputsHTML('test_report', job)}
+
       <!-- Bottom Step Progression -->
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px;">
         <button class="quick-action-btn btn-outline" onclick="switchOpStep('assembly_checklist')">
           ⬅ Back to 4. Assembly Checklist
         </button>
-        <button class="quick-action-btn btn-primary" onclick="switchOpStep('third_party_certs')" style="padding: 10px 20px; font-size: 13.5px;">
+        <button class="quick-action-btn btn-primary" onclick="markCurrentStageCompleted('testing', 'third_party_certs')" style="padding: 10px 20px; font-size: 13.5px;">
           Proceed to 5.1 3rd Party Certificates ➔
         </button>
       </div>
@@ -1545,19 +1993,21 @@ function getOpStepTestHTML(job) {
 // 2G. STEP 5.1: 3RD PARTY CERTIFICATES
 // ==========================================
 function getOpStepThirdPartyHTML(job) {
+  const isDone = getJobCompletedStages(job).has('testing');
   return `
     <div class="op-sheet-card">
-      <div class="op-sheet-header">
-        <div>
-          <span class="badge badge-info" style="margin-bottom: 6px; font-weight: 800;">STAGE 5.1 • EXTERNAL CLASSIFICATION</span>
-          <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #fff;">5.1 Third Party Inspection & Classification Certificates</h3>
-          <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">
-            Bureau Veritas (BV), DNV, ABS, or Lloyd's Register witness testing reports and third-party compliance endorsements.
-          </p>
+      <div class="op-sheet-header" style="justify-content: flex-end; align-items: center;">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button class="quick-action-btn btn-outline" onclick="openStageReportModal('third_party_certs', '${job.id}')">
+            <span>📑</span> Stage Report
+          </button>
+          <button class="quick-action-btn btn-primary" onclick="showToast('Upload 3rd-party certificate dialog opened!', 'info')">
+            <span>📤</span> Upload External Certificate
+          </button>
+          <button class="quick-action-btn ${isDone ? 'btn-success' : 'btn-outline'}" onclick="markCurrentStageCompleted('testing')">
+            <span>${isDone ? '✓' : '○'}</span> ${isDone ? 'Stage Completed' : 'Mark Complete'}
+          </button>
         </div>
-        <button class="quick-action-btn btn-primary" onclick="showToast('Upload 3rd-party certificate dialog opened!', 'info')">
-          <span>📤</span> Upload External Certificate
-        </button>
       </div>
 
       <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 20px;">
@@ -1565,7 +2015,7 @@ function getOpStepThirdPartyHTML(job) {
           <div style="display: flex; align-items: center; gap: 14px;">
             <span style="font-size: 32px;">📜</span>
             <div>
-              <h4 style="margin: 0; font-size: 14px; color: #fff; font-weight: 700;">Bureau Veritas Witness Certificate #BV-2026-9912</h4>
+              <h4 style="margin: 0; font-size: 14px; color: #fff; font-weight: 700;">Witness Certificate #BV-2026-9912</h4>
               <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">
                 Surveyor: R. Dupont • Verified 350-bar holding pressure and NDT liquid penetrant testing records.
               </p>
@@ -1585,7 +2035,7 @@ function getOpStepThirdPartyHTML(job) {
         <button class="quick-action-btn btn-outline" onclick="switchOpStep('test_report')">
           ⬅ Back to 5. Test Report
         </button>
-        <button class="quick-action-btn btn-primary" onclick="switchOpStep('pre_dispatch')" style="padding: 10px 20px; font-size: 13.5px;">
+        <button class="quick-action-btn btn-primary" onclick="markCurrentStageCompleted('testing', 'pre_dispatch')" style="padding: 10px 20px; font-size: 13.5px;">
           Proceed to 6. Pre-dispatch Inspection ➔
         </button>
       </div>
@@ -1597,19 +2047,21 @@ function getOpStepThirdPartyHTML(job) {
 // 2H. STEP 6: PRE-DISPATCH INSPECTION
 // ==========================================
 function getOpStepPreDispatchHTML(job) {
+  const isDone = getJobCompletedStages(job).has('pre_dispatch');
   return `
     <div class="op-sheet-card">
-      <div class="op-sheet-header">
-        <div>
-          <span class="badge badge-info" style="margin-bottom: 6px; font-weight: 800;">STAGE 6 • FINAL QA RELEASE</span>
-          <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #fff;">6. Pre-dispatch Inspection Report (PDIR)</h3>
-          <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">
-            Final QA sign-off: protective polyurethane coating, port blanking plugs, packaging crate, and warranty tag affixation.
-          </p>
+      <div class="op-sheet-header" style="justify-content: flex-end; align-items: center;">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button class="quick-action-btn btn-outline" onclick="openStageReportModal('pre_dispatch', '${job.id}')">
+            <span>📑</span> Stage Report
+          </button>
+          <button class="quick-action-btn btn-success" onclick="signAndSubmitStage('pre_dispatch', '${job.id}')">
+            <span>✓</span> Authorize for Dispatch
+          </button>
+          <button class="quick-action-btn ${isDone ? 'btn-success' : 'btn-outline'}" onclick="markCurrentStageCompleted('pre_dispatch')">
+            <span>${isDone ? '✓' : '○'}</span> ${isDone ? 'Stage Completed' : 'Mark Complete'}
+          </button>
         </div>
-        <button class="quick-action-btn btn-success" onclick="showToast('Pre-dispatch Inspection signed and authorized for release!', 'success')">
-          <span>✓</span> Authorize for Dispatch
-        </button>
       </div>
 
       <!-- Checklist Items Table (Matching Assembly Checklist Format) -->
@@ -1690,12 +2142,15 @@ function getOpStepPreDispatchHTML(job) {
         </table>
       </div>
 
+      ${renderStagePhotosManagerHTML('pre_dispatch', job, 'Pre-Dispatch & Packaging Proofing Pictures')}
+      ${renderUnitProgressInputsHTML('pre_dispatch', job)}
+
       <!-- Bottom Step Progression -->
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px;">
         <button class="quick-action-btn btn-outline" onclick="switchOpStep('third_party_certs')">
           ⬅ Back to 5.1 3rd Party Certs
         </button>
-        <button class="quick-action-btn btn-primary" onclick="switchOpStep('delivery_note')" style="padding: 10px 20px; font-size: 13.5px;">
+        <button class="quick-action-btn btn-primary" onclick="markCurrentStageCompleted('pre_dispatch', 'delivery_note')" style="padding: 10px 20px; font-size: 13.5px;">
           Proceed to 7. Delivery Note ➔
         </button>
       </div>
@@ -1707,19 +2162,18 @@ function getOpStepPreDispatchHTML(job) {
 // 2I. STEP 7 & 8: DELIVERY NOTE & INVOICE
 // ==========================================
 function getOpStepDeliveryNoteHTML(job) {
+  const isDone = getJobCompletedStages(job).has('delivery_billing');
   return `
     <div class="op-sheet-card">
-      <div class="op-sheet-header">
-        <div>
-          <span class="badge badge-success" style="margin-bottom: 6px; font-weight: 800;">STAGE 7 • LOGISTICS & DISPATCH</span>
-          <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #fff;">7. Outward Delivery Note (DN-2026-0044)</h3>
-          <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">
-            Commercial delivery note generated against approved Job #${job.id}.
-          </p>
+      <div class="op-sheet-header" style="justify-content: flex-end; align-items: center;">
+        <div style="display: flex; gap: 10px;">
+          <button class="quick-action-btn btn-primary" onclick="showToast('Outward Delivery Note PDF generated!', 'info')">
+            <span>📄</span> Print Delivery Note
+          </button>
+          <button class="quick-action-btn ${isDone ? 'btn-success' : 'btn-outline'}" onclick="markCurrentStageCompleted('delivery_billing')">
+            <span>${isDone ? '✓' : '○'}</span> ${isDone ? 'Stage Completed' : 'Mark Complete'}
+          </button>
         </div>
-        <button class="quick-action-btn btn-primary" onclick="showToast('Outward Delivery Note PDF generated!', 'info')">
-          <span>📄</span> Print Delivery Note
-        </button>
       </div>
 
       <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 20px;">
@@ -1745,19 +2199,18 @@ function getOpStepDeliveryNoteHTML(job) {
 }
 
 function getOpStepInvoiceHTML(job) {
+  const isDone = getJobCompletedStages(job).has('delivery_billing');
   return `
     <div class="op-sheet-card">
-      <div class="op-sheet-header">
-        <div>
-          <span class="badge badge-success" style="margin-bottom: 6px; font-weight: 800;">STAGE 8 • COMMERCIAL CLOSURE</span>
-          <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #fff;">8. Tax Invoice & Financial Settlement</h3>
-          <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">
-            Final commercial invoice linked to Job #${job.id} and Customer PO #PO-77189-REV2.
-          </p>
+      <div class="op-sheet-header" style="justify-content: flex-end; align-items: center;">
+        <div style="display: flex; gap: 10px;">
+          <button class="quick-action-btn btn-primary" onclick="updateJobField('${job.id}', 'invoiceGenerated', true); markCurrentStageCompleted('delivery_billing'); showToast('Tax Invoice PDF generated and posted to Accounts Ledger!', 'success')">
+            <span>🧾</span> Print Official Invoice
+          </button>
+          <button class="quick-action-btn ${isDone ? 'btn-success' : 'btn-outline'}" onclick="markCurrentStageCompleted('delivery_billing')">
+            <span>${isDone ? '✓' : '○'}</span> ${isDone ? 'Stage Completed' : 'Mark Complete'}
+          </button>
         </div>
-        <button class="quick-action-btn btn-primary" onclick="showToast('Tax Invoice PDF generated and posted to Accounts Ledger!', 'success')">
-          <span>🧾</span> Print Official Invoice
-        </button>
       </div>
 
       <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 20px;">
@@ -1924,6 +2377,8 @@ function generateInspectionReportPDF(jobId) {
   const title = document.getElementById('modalTitle');
   const body = document.getElementById('modalBody');
   const footer = document.getElementById('modalFooter');
+  const observations = getInspectionObservations(job);
+  const prog = getStageUnitProgress(job, 'initial_inspection');
 
   title.textContent = `Initial Inspection Report (PDF Preview) - ${job.id}`;
   body.innerHTML = `
@@ -1952,41 +2407,51 @@ function generateInspectionReportPDF(jobId) {
           <td style="padding: 4px; color: #64748b;">Equipment Details:</td>
           <td style="padding: 4px; font-weight: 700;">${job.equipment}</td>
           <td style="padding: 4px; color: #64748b;">Serial Number:</td>
-          <td style="padding: 4px; font-weight: 700; font-family: monospace;">${job.serialNumber || '2026-HC-8912'}</td>
+          <td style="padding: 4px; font-weight: 700; font-family: monospace;">${job.serialNumber || job.serialNo || '2026-HC-8912'}</td>
         </tr>
       </table>
 
-      <!-- Findings Summary -->
+      <!-- Live Edited Findings Summary (Issue 10) -->
       <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">DISMANTLING FINDINGS & RECOMMENDATIONS:</div>
       <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 16px; border: 1px solid #cbd5e1;">
         <thead>
           <tr style="background: #f1f5f9; text-align: left;">
+            <th style="padding: 6px; border: 1px solid #cbd5e1;">S/N</th>
             <th style="padding: 6px; border: 1px solid #cbd5e1;">Component</th>
             <th style="padding: 6px; border: 1px solid #cbd5e1;">Observation</th>
             <th style="padding: 6px; border: 1px solid #cbd5e1;">Recommendation</th>
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <td style="padding: 6px; border: 1px solid #cbd5e1;">Cylinder Barrel Bore</td>
-            <td style="padding: 6px; border: 1px solid #cbd5e1;">Scored bore (0.35mm depth); micrometer runout 0.08mm.</td>
-            <td style="padding: 6px; border: 1px solid #cbd5e1; font-weight: 700; color: #0284c7;">REPAIR (Honing)</td>
-          </tr>
-          <tr>
-            <td style="padding: 6px; border: 1px solid #cbd5e1;">Piston Rod</td>
-            <td style="padding: 6px; border: 1px solid #cbd5e1;">Chrome layer flaked at 450mm mark; runout 0.42mm.</td>
-            <td style="padding: 6px; border: 1px solid #cbd5e1; font-weight: 700; color: #dc2626;">REPLACE (New Rod)</td>
-          </tr>
-          <tr>
-            <td style="padding: 6px; border: 1px solid #cbd5e1;">Gland Bush & Seals</td>
-            <td style="padding: 6px; border: 1px solid #cbd5e1;">Radial play 0.45mm; Viton seals charred and decomposed.</td>
-            <td style="padding: 6px; border: 1px solid #cbd5e1; font-weight: 700; color: #dc2626;">REPLACE (Bronze Bush)</td>
-          </tr>
+          ${observations.map((obs, idx) => `
+            <tr>
+              <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: center;">${idx + 1}</td>
+              <td style="padding: 6px; border: 1px solid #cbd5e1; font-weight: 600;">${obs.part}</td>
+              <td style="padding: 6px; border: 1px solid #cbd5e1;">${obs.findings}</td>
+              <td style="padding: 6px; border: 1px solid #cbd5e1; font-weight: 700; color: ${obs.recType === 'REPLACE' ? '#dc2626' : (obs.recType === 'REUSE' ? '#16a34a' : '#0284c7')};">
+                ${obs.recType}${obs.recDetail ? ` (${obs.recDetail})` : ''}
+              </td>
+            </tr>
+          `).join('')}
         </tbody>
       </table>
 
+      <!-- Attached Proofing Pictures (Issues 14 & 18) -->
+      ${renderReportProofingPicturesHTML(job, 'initial_inspection')}
+
+      <div style="margin-top: 12px; font-size: 11.5px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 8px;">
+        <strong>Engineering Remarks:</strong> ${job.inspectionRemarks || 'Comprehensive NDT liquid penetrant testing completed on weld joints. Bore honing approved.'}
+      </div>
+
+      <!-- Unit Status Above Signatures (Issue 9) -->
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; padding: 8px; background: #f1f5f9; border-radius: 4px; font-size: 11px;">
+        <div><strong>Completed unit:</strong> ${prog.completed}</div>
+        <div><strong>In progress:</strong> ${prog.inProgress}</div>
+        <div><strong>Pending unit:</strong> ${prog.pending}</div>
+      </div>
+
       <!-- Digital Signature Stamps -->
-      <div style="display: flex; justify-content: space-between; margin-top: 24px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
+      <div style="display: flex; justify-content: space-between; margin-top: 20px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
         <div style="text-align: center; width: 45%;">
           <div style="font-family: 'Great Vibes', cursive; font-size: 24px; color: #0284c7;">Raj Kumar</div>
           <div style="font-size: 11px; font-weight: 700; color: #0f172a;">Raj Kumar (Lead Technician)</div>
@@ -2003,8 +2468,8 @@ function generateInspectionReportPDF(jobId) {
 
   footer.innerHTML = `
     <button class="quick-action-btn btn-outline" onclick="closeModal()">Close Preview</button>
-    <button class="quick-action-btn btn-primary" onclick="showToast('Downloading Official Inspection PDF (IIR-2026-088.pdf)...', 'success'); closeModal();">
-      <span>💾</span> Download PDF
+    <button class="quick-action-btn btn-primary" onclick="window.print(); showToast('Printing Official Inspection PDF (IIR-2026-088.pdf)...', 'success');">
+      <span>💾</span> Print / Save PDF
     </button>
   `;
 
@@ -2014,7 +2479,7 @@ function generateInspectionReportPDF(jobId) {
 // Costing Email Dispatch to Sales Person (Red Button in Sheet 2.2)
 function sendCostingEmailToSales(jobId) {
   const job = erpState.jobs.find(j => j.id === jobId) || erpState.jobs[0];
-  
+
   // Add notification to ERP state
   erpState.notifications.unshift({
     id: `NT-${Date.now()}`,
@@ -2168,9 +2633,9 @@ function openNewJobCardModal() {
           <div class="part-item-row" style="display: flex; gap: 8px; margin-bottom: 6px;">
             <select class="erp-select" style="flex: 1;">
               ${(erpState.inventory || []).map(inv => {
-                const qty = inv.stockQty !== undefined ? inv.stockQty : (inv.stock !== undefined ? inv.stock : 0);
-                return `<option value="${inv.name}">${inv.code} - ${inv.name} (Stock: ${qty} ${inv.uom})</option>`;
-              }).join('')}
+    const qty = inv.stockQty !== undefined ? inv.stockQty : (inv.stock !== undefined ? inv.stock : 0);
+    return `<option value="${inv.name}">${inv.code} - ${inv.name} (Stock: ${qty} ${inv.uom})</option>`;
+  }).join('')}
             </select>
             <input type="text" class="erp-input" placeholder="Qty" value="1 Set" style="width: 90px; text-align: center;" />
           </div>
@@ -2198,9 +2663,9 @@ function addPartRowToNewJob() {
   div.innerHTML = `
     <select class="erp-select" style="flex: 1;">
       ${(erpState.inventory || []).map(inv => {
-        const qty = inv.stockQty !== undefined ? inv.stockQty : (inv.stock !== undefined ? inv.stock : 0);
-        return `<option value="${inv.name}">${inv.code} - ${inv.name} (Stock: ${qty} ${inv.uom})</option>`;
-      }).join('')}
+    const qty = inv.stockQty !== undefined ? inv.stockQty : (inv.stock !== undefined ? inv.stock : 0);
+    return `<option value="${inv.name}">${inv.code} - ${inv.name} (Stock: ${qty} ${inv.uom})</option>`;
+  }).join('')}
     </select>
     <input type="text" class="erp-input" placeholder="Qty" value="1 Pc" style="width: 90px; text-align: center;" />
     <button type="button" class="btn-icon" onclick="this.parentElement.remove()" style="color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 4px; padding: 4px 8px; background: rgba(239, 68, 68, 0.1);" title="Remove Item">✕</button>
@@ -2226,11 +2691,14 @@ function saveNewJobCard(e) {
     customer: cust,
     equipment: equip,
     model: 'HD-Custom',
+    serialNo: `SN-${Date.now().toString().slice(-6)}`,
     serialNumber: `SN-${Date.now().toString().slice(-6)}`,
     status: 'In Progress',
     stage: 'Received',
+    leadTechnician: 'Raj Kumar',
     technician: 'Raj Kumar',
     date: '28-Nov-2026',
+    targetDate: '30-Nov-2026',
     bore: bore,
     rod: rod,
     stroke: stroke,
@@ -2268,12 +2736,22 @@ function openStageReportModal(stageKey, jobId) {
     cleaning: 'Cleaning',
     initial_inspection: 'Inspection',
     cost_estimations: 'Repair & Costing',
+    assign_job: 'Assign Job',
     assembly_checklist: 'Assembly',
     test_report: 'Testing',
+    third_party_certs: '3rd Party Certs',
     pre_dispatch: 'Pre-dispatch'
   };
 
   const stageTitle = stageNames[stageKey] || 'Stage';
+  const materials = getJobReceivedMaterials(job);
+  const prog = getStageUnitProgress(job, stageKey);
+  const remarksVal = stageKey === 'dismantling'
+    ? (job.dismantlingRemarks || 'Piston rod scored at 450mm mark. Honing and new induction hardened rod required.')
+    : (stageKey === 'initial_inspection'
+      ? (job.inspectionRemarks || 'NDT penetrant testing completed.')
+      : (job.technicianRemarks || 'Need approval'));
+
   title.textContent = `${stageTitle} Report Preview`;
 
   body.innerHTML = `
@@ -2293,7 +2771,7 @@ function openStageReportModal(stageKey, jobId) {
         <tbody>
           <tr>
             <td class="label-col">Enquiry / job</td>
-            <td class="val-col" style="color: #0284c7;">${job.id} (${job.enquiryId || 'ENQ-0002'})</td>
+            <td class="val-col" style="color: #0284c7;">${job.id} (${job.enquiryId || 'ENQ-2026-089'})</td>
           </tr>
           <tr>
             <td class="label-col">Customer</td>
@@ -2301,7 +2779,7 @@ function openStageReportModal(stageKey, jobId) {
           </tr>
           <tr>
             <td class="label-col">Equipment</td>
-            <td class="val-col">${job.equipment} ${job.manufacturer || 'Shvvan'} ${job.model || 'Annab'}, serial ${job.serialNumber || 'Thiabjk'}</td>
+            <td class="val-col">${job.equipment} ${job.manufacturer || 'Parker Hannifin'} ${job.model || 'HC-350-D'}, serial ${job.serialNumber || job.serialNo || '2026-HC-8912'}</td>
           </tr>
           <tr>
             <td class="label-col">Complaint</td>
@@ -2333,23 +2811,65 @@ function openStageReportModal(stageKey, jobId) {
           </tr>
           <tr>
             <td class="label-col">Technician remarks</td>
-            <td class="val-col">${job.technicianRemarks || 'Need approval'}</td>
+            <td class="val-col">${remarksVal}</td>
+          </tr>
+          <!-- Issue 9: Completed unit, In progress, Pending unit above Signature -->
+          <tr>
+            <td class="label-col">Completed unit</td>
+            <td class="val-col" style="color: #16a34a;">${prog.completed}</td>
+          </tr>
+          <tr>
+            <td class="label-col">In progress</td>
+            <td class="val-col" style="color: #0284c7;">${prog.inProgress}</td>
+          </tr>
+          <tr>
+            <td class="label-col">Pending unit</td>
+            <td class="val-col" style="color: #d97706;">${prog.pending}</td>
           </tr>
           <tr>
             <td class="label-col">Signatures</td>
             <td class="val-col" style="color: #16a34a;">
-              ✓ Signed: ${job[stageKey + 'Signer'] || '123 (Technician)'}, 27 Nov 2026 at 10:28 AM.<br>
+              ✓ Signed: ${job[stageKey + 'Signer'] || 'Raj Kumar (Technician)'}, ${job[stageKey + 'SignedDate'] || '27 Nov 2026 at 10:28 AM'}.<br>
               <span style="color: #64748b; font-size: 11px;">Waiting for a different manager to approve.</span>
             </td>
           </tr>
         </tbody>
       </table>
+
+      ${materials.length > 0 ? `
+        <div style="margin-top: 12px;">
+          <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">RECEIVED MATERIALS / EQUIPMENT ITEMS (${materials.length}):</div>
+          <table style="width: 100%; border-collapse: collapse; font-size: 11px; border: 1px solid #cbd5e1; margin-bottom: 12px;">
+            <thead>
+              <tr style="background: #f1f5f9;">
+                <th style="padding: 5px; border: 1px solid #cbd5e1;">S.No</th>
+                <th style="padding: 5px; border: 1px solid #cbd5e1;">Material / Equipment</th>
+                <th style="padding: 5px; border: 1px solid #cbd5e1;">Serial / Part No</th>
+                <th style="padding: 5px; border: 1px solid #cbd5e1;">Qty / UOM</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${materials.map((m, idx) => `
+                <tr>
+                  <td style="padding: 5px; border: 1px solid #cbd5e1; text-align:center;">${idx + 1}</td>
+                  <td style="padding: 5px; border: 1px solid #cbd5e1; font-weight:600;">${m.name || 'Material #' + (idx + 1)}</td>
+                  <td style="padding: 5px; border: 1px solid #cbd5e1; font-family:monospace;">${m.serialNo || '-'}</td>
+                  <td style="padding: 5px; border: 1px solid #cbd5e1; text-align:center;">${m.qty || '1'} ${m.uom || 'EA'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : ''}
+
+      <!-- Issue 14: Attached Proofing Pictures in all reports -->
+      ${renderReportProofingPicturesHTML(job, stageKey)}
     </div>
   `;
 
   footer.innerHTML = `
     <button class="quick-action-btn btn-outline" onclick="closeModal()">Close</button>
-    <button class="quick-action-btn btn-primary" onclick="showToast('Printing or saving PDF (${stageTitle}_Report_${job.id}.pdf)...', 'success'); closeModal();">
+    <button class="quick-action-btn btn-primary" onclick="window.print(); showToast('Printing or saving PDF (${stageTitle}_Report_${job.id}.pdf)...', 'success');">
       <span>🖨️</span> Print or save as PDF
     </button>
   `;
@@ -2362,6 +2882,9 @@ function openFullJobReportModal(jobId) {
   const title = document.getElementById('modalTitle');
   const body = document.getElementById('modalBody');
   const footer = document.getElementById('modalFooter');
+  const materials = getJobReceivedMaterials(job);
+  const observations = getInspectionObservations(job);
+  const prog = getStageUnitProgress(job, currentOpStep || 'receiving');
 
   title.textContent = `Full Job Report - ${job.id}`;
 
@@ -2374,36 +2897,135 @@ function openFullJobReportModal(jobId) {
         </div>
         <div style="text-align: right; font-size: 11px; color: #475569; font-weight: normal;">
           Job No: <strong style="color: #0284c7;">${job.id}</strong><br>
-          Enquiry: ${job.enquiryId || 'ENQ-0002'}
+          Enquiry: ${job.enquiryId || 'ENQ-2026-089'}
         </div>
       </div>
 
-      <div style="margin-bottom: 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px;">
-        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; font-size: 12px;">
-          <div><strong>Customer:</strong> ${job.customer}</div>
-          <div><strong>Equipment:</strong> ${job.equipment} (${job.model || 'Heavy-Duty'})</div>
-          <div><strong>Serial Number:</strong> ${job.serialNumber || '2026-HC-8912'}</div>
-          <div><strong>Complaint / Scope:</strong> ${job.problem || 'Overhaul & Seal Replacement'}</div>
+      <!-- Issue 6: Complete 10-field Job Header Details matching Image 2 -->
+      <div style="margin-bottom: 16px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 14px;">
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 18px; font-size: 12px;">
+          <div>
+            <div style="font-size: 10px; color: #64748b; text-transform: uppercase; font-weight: 700;">JOB/ENQUIRY NUMBER:</div>
+            <div style="font-weight: 800; color: #0284c7;">${job.id} / ${job.enquiryId || 'ENQ-2026-089'}</div>
+          </div>
+          <div>
+            <div style="font-size: 10px; color: #64748b; text-transform: uppercase; font-weight: 700;">RECEIVING DATE:</div>
+            <div style="font-weight: 700; color: #0f172a;">${job.receivingDate || '24-Nov-2026 09:15 AM'}</div>
+          </div>
+          <div>
+            <div style="font-size: 10px; color: #64748b; text-transform: uppercase; font-weight: 700;">CLIENT RECEIPT NO:</div>
+            <div style="font-weight: 700; color: #0f172a;">${job.clientReceiptNo || job.receiptNo || 'CRN-88219'}</div>
+          </div>
+          <div>
+            <div style="font-size: 10px; color: #64748b; text-transform: uppercase; font-weight: 700;">SALES PERSON:</div>
+            <div style="font-weight: 700; color: #0f172a;">${job.salesPerson || job.salesperson || 'David Miller'}</div>
+          </div>
+          <div>
+            <div style="font-size: 10px; color: #64748b; text-transform: uppercase; font-weight: 700;">CLIENT NAME:</div>
+            <div style="font-weight: 700; color: #0f172a;">${job.customer}</div>
+          </div>
+          <div>
+            <div style="font-size: 10px; color: #64748b; text-transform: uppercase; font-weight: 700;">CLIENT REFERENCE:</div>
+            <div style="font-weight: 700; color: #0f172a;">${job.clientReference || 'PO-REF-2026-991'}</div>
+          </div>
+          <div>
+            <div style="font-size: 10px; color: #64748b; text-transform: uppercase; font-weight: 700;">JOB DESCRIPTION:</div>
+            <div style="font-weight: 700; color: #0f172a;">${job.equipment} Overhaul & Precision Honing</div>
+          </div>
+          <div>
+            <div style="font-size: 10px; color: #64748b; text-transform: uppercase; font-weight: 700;">SCOPE:</div>
+            <div style="font-weight: 700; color: #0f172a;">${job.scope || 'Complete overhaul, barrel hone, hard chrome rod replacement, Viton seal kit, 350-bar hydro test.'}</div>
+          </div>
+          <div>
+            <div style="font-size: 10px; color: #64748b; text-transform: uppercase; font-weight: 700;">JOB COMPLETION (TARGET):</div>
+            <div style="font-weight: 700; color: #0f172a;">${job.targetDate || '02-Dec-2026 (Scheduled)'}</div>
+          </div>
+          <div>
+            <div style="font-size: 10px; color: #64748b; text-transform: uppercase; font-weight: 700;">MANPOWER DETAILS:</div>
+            <div style="font-weight: 700; color: #0f172a;">${job.manpowerDetails || '1 Lead Tech (Raj Kumar), 1 Lathe Machinist, 1 QA Inspector'}</div>
+          </div>
         </div>
       </div>
 
-      <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin: 16px 0 6px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">
-        1. STAGE PROGRESSION SUMMARY:
+      <!-- Received Customer Materials Table -->
+      <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin: 14px 0 6px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">
+        1. RECEIVED MATERIALS & EQUIPMENT DETAILS (${materials.length}):
       </div>
-      <table class="clean-report-table">
+      <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 14px; border: 1px solid #cbd5e1;">
+        <thead>
+          <tr style="background: #f1f5f9;">
+            <th style="padding: 5px; border: 1px solid #cbd5e1;">S.No</th>
+            <th style="padding: 5px; border: 1px solid #cbd5e1;">Material / Equipment</th>
+            <th style="padding: 5px; border: 1px solid #cbd5e1;">Serial / Part No</th>
+            <th style="padding: 5px; border: 1px solid #cbd5e1;">Model</th>
+            <th style="padding: 5px; border: 1px solid #cbd5e1;">Qty / UOM</th>
+          </tr>
+        </thead>
         <tbody>
-          <tr><td class="label-col">Stage 1: Inward Receiving</td><td class="val-col">DN: ${job.customerDnNo || 'DN-CRN-88219'} • Qty: ${job.quantityReceived || '1'} • Condition: Right</td></tr>
-          <tr><td class="label-col">Stage 2: Dismantling & Cleaning</td><td class="val-col">Ultrasonic degreased • Shaft runout 0.42 mm • Honing required</td></tr>
-          <tr><td class="label-col">Stage 3: Initial Inspection</td><td class="val-col">Findings logged • Barrel Repair / Rod Replace / Gland Replace</td></tr>
-          <tr><td class="label-col">Stage 4: Costing & Quotation</td><td class="val-col">Total Selling Price: <strong>$5,376.74</strong> (18% gross margin) • Dispatched to Sales</td></tr>
-          <tr><td class="label-col">Stage 5: Assembly & Wrench Time</td><td class="val-col">Lead Tech: Raj Kumar • Elapsed wrench time: 4.5 hrs • 850 Nm torqued</td></tr>
-          <tr><td class="label-col">Stage 6: 350-Bar Hydro Testing</td><td class="val-col" style="color: #16a34a; font-weight: 800;">PASSED • 15 Min Holding Time • 0 Drops Leakage</td></tr>
-          <tr><td class="label-col">Stage 7: Pre-dispatch & DN</td><td class="val-col">RAL 5015 topcoat • Port plugs installed • Delivery Note generated</td></tr>
+          ${materials.map((m, i) => `
+            <tr>
+              <td style="padding: 5px; border: 1px solid #cbd5e1; text-align:center;">${i + 1}</td>
+              <td style="padding: 5px; border: 1px solid #cbd5e1; font-weight:600;">${m.name || 'Item #' + (i + 1)}</td>
+              <td style="padding: 5px; border: 1px solid #cbd5e1; font-family:monospace;">${m.serialNo || '-'}</td>
+              <td style="padding: 5px; border: 1px solid #cbd5e1;">${m.model || '-'}</td>
+              <td style="padding: 5px; border: 1px solid #cbd5e1; text-align:center;">${m.qty || '1'} ${m.uom || 'EA'}</td>
+            </tr>
+          `).join('')}
         </tbody>
       </table>
 
-      <div style="display: flex; justify-content: space-between; margin-top: 24px; padding-top: 12px; border-top: 1px solid #cbd5e1; font-size: 11px;">
-        <div>Signed by Lead Technician: <strong>Raj Kumar (Emp #TK-802)</strong></div>
+      <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin: 14px 0 6px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">
+        2. STAGE PROGRESSION SUMMARY:
+      </div>
+      <table class="clean-report-table">
+        <tbody>
+          <tr><td class="label-col">Receiving</td><td class="val-col">DN: ${job.customerDnNo || 'DN-CRN-88219'} • Qty: ${job.quantityReceived || '8 Units'} • Condition: ${job.conditionAtReceiving || 'Right'}</td></tr>
+          <tr><td class="label-col">Dismantling & Cleaning</td><td class="val-col">Ultrasonic degreased • Shaft runout 0.42 mm • Honing required</td></tr>
+          <tr><td class="label-col">Initial Inspection & Assessment</td><td class="val-col">${observations.length} inspection items logged • Live observations attached below</td></tr>
+          <tr><td class="label-col">Costing & Quotation</td><td class="val-col">Total Selling Price: <strong>$5,376.74</strong> (18% gross margin) • Dispatched to Sales</td></tr>
+          <tr><td class="label-col">Assembly & Wrench Time</td><td class="val-col">Lead Tech: ${job.leadTechnician || job.technician || 'Raj Kumar'} • Elapsed wrench time: 4.5 hrs • 850 Nm torqued</td></tr>
+          <tr><td class="label-col">350-Bar Hydro Testing</td><td class="val-col" style="color: #16a34a; font-weight: 800;">PASSED • 15 Min Holding Time • 0 Drops Leakage</td></tr>
+          <tr><td class="label-col">Pre-dispatch & DN</td><td class="val-col">RAL 5015 topcoat • Port plugs installed • Delivery Note generated</td></tr>
+        </tbody>
+      </table>
+
+      <!-- Live Inspection Observations -->
+      <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin: 14px 0 6px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">
+        3. DISMANTLING OBSERVATIONS & RECOMMENDATIONS:
+      </div>
+      <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 14px; border: 1px solid #cbd5e1;">
+        <thead>
+          <tr style="background: #f1f5f9;">
+            <th style="padding: 5px; border: 1px solid #cbd5e1;">S/N</th>
+            <th style="padding: 5px; border: 1px solid #cbd5e1;">Part Details</th>
+            <th style="padding: 5px; border: 1px solid #cbd5e1;">Findings / Observation</th>
+            <th style="padding: 5px; border: 1px solid #cbd5e1;">Recommendation</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${observations.map((obs, idx) => `
+            <tr>
+              <td style="padding: 5px; border: 1px solid #cbd5e1; text-align:center;">${idx + 1}</td>
+              <td style="padding: 5px; border: 1px solid #cbd5e1; font-weight:600;">${obs.part}</td>
+              <td style="padding: 5px; border: 1px solid #cbd5e1;">${obs.findings}</td>
+              <td style="padding: 5px; border: 1px solid #cbd5e1; font-weight:700; color:${obs.recType === 'REPLACE' ? '#dc2626' : (obs.recType === 'REUSE' ? '#16a34a' : '#0284c7')};">${obs.recType}${obs.recDetail ? ` (${obs.recDetail})` : ''}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+
+      <!-- Issue 14 & 18: Attached Proofing Pictures across all stages -->
+      ${renderReportProofingPicturesHTML(job, null)}
+
+      <!-- Issue 9: Completed unit, In progress, Pending unit above Signature -->
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; padding: 10px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
+        <div><strong>Completed unit:</strong> <span style="color: #16a34a; font-weight: 800;">${prog.completed}</span></div>
+        <div><strong>In progress:</strong> <span style="color: #0284c7; font-weight: 800;">${prog.inProgress}</span></div>
+        <div><strong>Pending unit:</strong> <span style="color: #d97706; font-weight: 800;">${prog.pending}</span></div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; margin-top: 20px; padding-top: 12px; border-top: 1px solid #cbd5e1; font-size: 11px;">
+        <div>Signed by Lead Technician: <strong>${job.leadTechnician || 'Raj Kumar'} (Emp #TK-802)</strong></div>
         <div>Approved by Workshop Manager: <strong>David Miller (Emp #WM-002)</strong></div>
       </div>
     </div>
@@ -2411,7 +3033,7 @@ function openFullJobReportModal(jobId) {
 
   footer.innerHTML = `
     <button class="quick-action-btn btn-outline" onclick="closeModal()">Close</button>
-    <button class="quick-action-btn btn-primary" onclick="showToast('Downloading Full Job Lifecycle PDF...', 'success'); closeModal();">
+    <button class="quick-action-btn btn-primary" onclick="window.print(); showToast('Downloading Full Job Lifecycle PDF...', 'success');">
       <span>🖨️</span> Print or save as PDF
     </button>
   `;
@@ -2428,15 +3050,26 @@ function signAndSubmitStage(stageKey, jobId) {
   job[stageKey + 'Signer'] = `${currentUser} (${currentRole})`;
   job[stageKey + 'SignedDate'] = new Date().toLocaleString();
 
+  // Also mark corresponding stage pill as completed (green)
+  const group = getActiveStageGroup(stageKey);
+  if (group) {
+    if (!Array.isArray(job.completedStages)) {
+      job.completedStages = Array.from(getJobCompletedStages(job));
+    }
+    if (!job.completedStages.includes(group.id)) {
+      job.completedStages.push(group.id);
+    }
+  }
+
   saveERPData(erpState);
   renderCurrentTab();
-  showToast(`Stage '${stageKey}' signed by ${currentUser}! Waiting for manager approval.`, 'success');
+  showToast(`Stage '${stageKey}' signed by ${currentUser}! Stage marked completed.`, 'success');
 }
 
 function addPhotoToStage(stageKey, jobId) {
   const job = erpState.jobs.find(j => j.id === jobId) || erpState.jobs[0];
-  if (!job.photos) job.photos = [];
-  
+  const list = getStagePhotos(job, stageKey);
+
   const photoNames = [
     'Bore Surface Profilometer Scan',
     'Rod Gland Bushing Play',
@@ -2444,18 +3077,25 @@ function addPhotoToStage(stageKey, jobId) {
     'Ultrasonic Cleaning Finish',
     'Piston Seal Seating Check'
   ];
-  const nextName = photoNames[job.photos.length % photoNames.length];
-  job.photos.push({ name: nextName, icon: '📷' });
+  const nextName = photoNames[list.length % photoNames.length];
+  list.push({
+    name: nextName,
+    description: `Stage ${stageKey.replace(/_/g, ' ')} verification capture`,
+    url: '',
+    icon: '📷',
+    timestamp: new Date().toLocaleString()
+  });
 
   saveERPData(erpState);
   renderCurrentTab();
-  showToast(`Photo added: "${nextName}"`, 'info');
+  showToast(`Photo added: "${nextName}". Edit name or description below the thumbnail.`, 'info');
 }
 
 function removePhotoFromStage(stageKey, jobId, idx) {
   const job = erpState.jobs.find(j => j.id === jobId) || erpState.jobs[0];
-  if (job.photos && job.photos.length > idx) {
-    job.photos.splice(idx, 1);
+  const list = getStagePhotos(job, stageKey);
+  if (list && list.length > idx) {
+    list.splice(idx, 1);
     saveERPData(erpState);
     renderCurrentTab();
     showToast('Photo removed', 'info');

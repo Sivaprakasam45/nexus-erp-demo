@@ -3,7 +3,8 @@
  * Strict Role-Based Access Control (RBAC), Dynamic Sidebar Filtering & Distinct Role Views
  */
 
-let erpState = null;
+let erpState = (typeof getERPData === 'function') ? getERPData() : null;
+if (typeof window !== 'undefined') window.erpState = erpState;
 let currentTab = 'dashboard';
 let currentFilter = 'all';
 let currentOpStep = 'receiving';
@@ -14,6 +15,7 @@ let currentTodoFilter = 'all';
 // Initialize application
 document.addEventListener('DOMContentLoaded', () => {
   erpState = getERPData();
+  if (typeof window !== 'undefined') window.erpState = erpState;
   if (erpState && erpState.selectedOpJobId) {
     selectedOpJobId = erpState.selectedOpJobId;
   }
@@ -26,6 +28,9 @@ document.addEventListener('DOMContentLoaded', () => {
 // 1. AUTHENTICATION & RBAC INITIALIZATION
 // ==========================================
 function checkAuthAndInitialize() {
+  if (!erpState) erpState = (typeof getERPData === 'function') ? getERPData() : null;
+  if (!erpState) return;
+
   const authContainer = document.getElementById('authContainer');
   const appContainer = document.getElementById('appContainer');
 
@@ -38,8 +43,11 @@ function checkAuthAndInitialize() {
 
     // Ensure currentUser is valid
     if (!erpState.currentUser || !erpState.currentUser.roleKey) {
-      erpState.currentUser = erpState.users[0];
+      erpState.currentUser = erpState.users ? erpState.users[0] : null;
     }
+
+    const currentRoleKey = (erpState.currentUser && erpState.currentUser.roleKey) ? erpState.currentUser.roleKey : 'workshop_manager';
+    const roleConfig = (erpState.rbac && erpState.rbac[currentRoleKey]) ? erpState.rbac[currentRoleKey] : erpState.rbac['workshop_manager'];
 
     initRoleSwitcher();
     renderSidebarForActiveRole();
@@ -47,9 +55,9 @@ function checkAuthAndInitialize() {
     updateUserHeader();
 
     // Valid module check for common navigation
-    const validTabs = ['dashboard', 'sales', 'operations', 'inventory', 'purchase', 'technician', 'reports', 'assets', 'settings', 'executive_dashboard'];
+    const validTabs = ['dashboard', 'sales', 'operations', 'inventory', 'purchase', 'technician', 'reports', 'assets', 'settings', 'confidentiality_doc', 'calibration_equipment', 'executive_dashboard'];
     if (!validTabs.includes(currentTab)) {
-      currentTab = roleConfig.defaultTab || 'dashboard';
+      currentTab = (roleConfig && roleConfig.defaultTab) ? roleConfig.defaultTab : 'dashboard';
     }
 
     renderCurrentTab();
@@ -132,10 +140,13 @@ function initRoleSwitcher() {
 }
 
 function switchPersona(roleKey) {
+  if (!erpState) erpState = (typeof getERPData === 'function') ? getERPData() : null;
+  if (!erpState || !erpState.rbac) return;
+
   const roleConfig = erpState.rbac[roleKey];
   if (!roleConfig) return;
 
-  const matchedUser = erpState.users.find(u => u.roleKey === roleKey) || {
+  const matchedUser = (erpState.users && erpState.users.find(u => u.roleKey === roleKey)) || {
     id: 'USR-' + roleKey,
     name: roleConfig.name,
     email: `${roleKey}@nexus-erp.com`,
@@ -147,8 +158,10 @@ function switchPersona(roleKey) {
   };
 
   erpState.currentUser = matchedUser;
+  if (!erpState.auth) erpState.auth = {};
   erpState.auth.currentUserId = matchedUser.id;
-  currentTab = roleConfig.defaultTab;
+  erpState.auth.isAuthenticated = true;
+  currentTab = roleConfig.defaultTab || 'technician';
 
   saveERPData(erpState);
   initRoleSwitcher();
@@ -234,12 +247,23 @@ function initTopSearchBar() {
 // ==========================================
 // 2. DYNAMIC CONTENT ROUTER (ROLE-ADAPTIVE)
 // ==========================================
+let isRbacScopesExpanded = false;
+
+function toggleRbacScopes() {
+  isRbacScopesExpanded = !isRbacScopesExpanded;
+  renderCurrentTab();
+}
+window.toggleRbacScopes = toggleRbacScopes;
+
 function renderCurrentTab() {
   const container = document.getElementById('mainContentArea');
   if (!container) return;
 
   const roleKey = erpState.currentUser.roleKey;
   const roleConfig = erpState.rbac[roleKey] || erpState.rbac['workshop_manager'];
+  const allPerms = roleConfig.permissions || [];
+  const visiblePerms = isRbacScopesExpanded ? allPerms : allPerms.slice(0, 3);
+  const extraCount = allPerms.length - 3;
 
   // Top RBAC Command Strip (Explicitly communicates role limits to user)
   const rbacStripHTML = `
@@ -250,8 +274,12 @@ function renderCurrentTab() {
       </div>
       <div class="rbac-scope-tags">
         <span style="font-size: 11px; color: var(--text-dim); margin-right: 4px;">Authorized Scopes:</span>
-        ${roleConfig.permissions.slice(0, 3).map(p => `<span class="rbac-tag">✓ ${formatPermissionTag(p)}</span>`).join('')}
-        ${roleConfig.permissions.length > 3 ? `<span class="rbac-tag">+${roleConfig.permissions.length - 3} more</span>` : ''}
+        ${visiblePerms.map(p => `<span class="rbac-tag">✓ ${formatPermissionTag(p)}</span>`).join('')}
+        ${extraCount > 0 ? `
+          <button type="button" class="rbac-tag rbac-tag-toggle" onclick="toggleRbacScopes()" title="${isRbacScopesExpanded ? 'Collapse scopes' : 'Show all authorized scopes'}">
+            ${isRbacScopesExpanded ? 'Show less ▴' : `+${extraCount} more ▾`}
+          </button>
+        ` : ''}
       </div>
     </div>
   `;
@@ -334,6 +362,16 @@ function renderCurrentTab() {
       break;
     case 'settings':
       viewHTML = getSettingsModuleHTML();
+      break;
+
+    // 9. Company Confidentiality Doc
+    case 'confidentiality_doc':
+      viewHTML = getConfidentialityDocHTML();
+      break;
+
+    // 10. Calibration Equipment Details
+    case 'calibration_equipment':
+      viewHTML = getCalibrationEquipmentHTML();
       break;
 
     default:
@@ -539,12 +577,12 @@ function getWorkshopDashboardHTML() {
             ${erpState.jobs.map(j => `
               <tr>
                 <td style="font-weight: 700; color: #38bdf8;">${j.id}</td>
-                <td>${j.customer}</td>
-                <td>${j.equipment}</td>
-                <td><code>${j.serialNo}</code></td>
-                <td style="color: #34d399; font-weight: 600;">${j.leadTechnician}</td>
-                <td><span class="status-pill ${getStatusClass(j.status)}">${j.status}</span></td>
-                <td>${j.targetDate}</td>
+                <td>${j.customer || 'Client'}</td>
+                <td>${j.equipment || 'Hydraulic Component'}</td>
+                <td><code>${j.serialNo || j.serialNumber || 'SN-8912'}</code></td>
+                <td style="color: #34d399; font-weight: 600;">${j.leadTechnician || j.technician || 'Raj Kumar'}</td>
+                <td><span class="status-pill ${getStatusClass(j.status)}">${j.status || 'In Progress'}</span></td>
+                <td>${j.targetDate || j.date || '30-Nov-2026'}</td>
                 <td>
                   <button class="quick-action-btn btn-primary" style="padding: 3px 8px; font-size: 11px;" onclick="viewJobWorkflowDetails('${j.id}')">Console ➔</button>
                 </td>
@@ -714,16 +752,37 @@ function getExecutiveDashboardHTML() {
 
 // 3C. TECHNICIAN WORKSPACE (Wrench-Time, Stages & Rig Testing)
 function getTechnicianConsoleHTML() {
-  const myJob = erpState.jobs.find(j => j.id === 'J000248') || erpState.jobs[0];
+  if (!erpState && typeof getERPData === 'function') {
+    erpState = getERPData();
+  if (typeof window !== 'undefined') window.erpState = erpState;
+  }
+  const allJobs = (erpState && erpState.jobs) ? erpState.jobs : [];
+  const activeJobId = selectedOpJobId || (allJobs[0] ? allJobs[0].id : 'J000248');
+  const myJob = allJobs.find(j => j.id === activeJobId) || allJobs[0] || {
+    id: 'J000248',
+    equipment: 'Hydraulic Cylinder Overhaul',
+    model: 'HD-Custom',
+    serialNo: '2026-HC-8912',
+    serialNumber: '2026-HC-8912',
+    customer: 'ABC Mining Corp',
+    status: 'In Progress'
+  };
+
+  // Safely find technician's assigned jobs without any chance of TypeError
+  const assignedJobs = allJobs.filter(j => {
+    const tech = (j.leadTechnician || j.technician || '').toLowerCase();
+    return tech.includes('raj') || tech.includes('chen') || !tech;
+  });
+  const displayJobs = assignedJobs.length > 0 ? assignedJobs : allJobs.slice(0, 4);
 
   return `
     <div class="page-header">
       <div>
-        <h2>Lead Technician Workshop Console</h2>
-        <p>Active bay workbench, 3-stage dismantling & cleaning logs, and 350-Bar test rig calibration.</p>
+        <h2>Lead Technician Workshop Console (Job Holder Bay)</h2>
+        <p>Active bay workbench, 3-stage dismantling & cleaning logs, torque assembly specs, and 350-Bar test rig calibration.</p>
       </div>
-      <div>
-        <button class="quick-action-btn btn-accent" onclick="toggleMobileSimulator()">📱 Open Mobile Frame</button>
+      <div style="display: flex; gap: 10px; align-items: center;">
+        <button class="quick-action-btn btn-outline" onclick="switchTab('operations')">⚙️ Full Operations Flow</button>
       </div>
     </div>
 
@@ -733,20 +792,23 @@ function getTechnicianConsoleHTML() {
       <div class="content-card">
         <div class="card-header">
           <h3>👨‍🔧 Assigned to You</h3>
-          <span class="badge" style="background: rgba(16, 185, 129, 0.2); color: #34d399; padding: 2px 8px; border-radius: 8px;">2 Active</span>
+          <span class="badge" style="background: rgba(16, 185, 129, 0.2); color: #34d399; padding: 2px 8px; border-radius: 8px;">${displayJobs.length} Active</span>
         </div>
         <div style="display: flex; flex-direction: column; gap: 10px;">
-          ${erpState.jobs.filter(j => j.leadTechnician.includes('Raj') || j.leadTechnician.includes('Chen')).map(j => `
-            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; cursor: pointer;"
-                 onclick="loadTechnicianJobDetail('${j.id}')">
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <strong style="color: #38bdf8;">${j.id}</strong>
-                <span class="status-pill ${getStatusClass(j.status)}">${j.status}</span>
+          ${displayJobs.map(j => {
+            const isSelected = j.id === myJob.id;
+            return `
+              <div style="background: ${isSelected ? 'rgba(6, 182, 212, 0.12)' : 'rgba(255, 255, 255, 0.03)'}; border: 1px solid ${isSelected ? 'var(--cyan)' : 'var(--border-color)'}; border-radius: 8px; padding: 12px; cursor: pointer; transition: all 0.2s ease;"
+                   onclick="loadTechnicianJobDetail('${j.id}')">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <strong style="color: #38bdf8;">${j.id}</strong>
+                  <span class="status-pill ${getStatusClass(j.status)}">${j.status || 'In Progress'}</span>
+                </div>
+                <div style="font-size: 13px; font-weight: 600; margin: 4px 0; color: #f8fafc;">${j.equipment || 'Hydraulic Overhaul'}</div>
+                <div style="font-size: 11px; color: var(--text-muted);">${j.customer || 'Client'} | Due: ${j.targetDate || j.date || 'Today'}</div>
               </div>
-              <div style="font-size: 13px; font-weight: 600; margin: 4px 0;">${j.equipment}</div>
-              <div style="font-size: 11px; color: var(--text-muted);">${j.customer} | Due: ${j.targetDate}</div>
-            </div>
-          `).join('')}
+            `;
+          }).join('')}
         </div>
       </div>
 
@@ -755,58 +817,71 @@ function getTechnicianConsoleHTML() {
         <div class="card-header">
           <div>
             <h3>Active Bench: Job #${myJob.id}</h3>
-            <p style="font-size: 12px; color: var(--text-muted);">${myJob.equipment} (${myJob.model}) | S/N: ${myJob.serialNo}</p>
+            <p style="font-size: 12px; color: var(--text-muted);">${myJob.equipment || 'Hydraulic Cylinder'} (${myJob.model || 'Heavy Duty'}) | S/N: ${myJob.serialNo || myJob.serialNumber || '2026-HC-8912'}</p>
           </div>
           <span class="status-pill in-progress">Wrench-Time Active</span>
         </div>
 
         <div style="background: rgba(6, 182, 212, 0.08); border-left: 3px solid var(--cyan); padding: 12px; border-radius: 6px; margin-bottom: 16px;">
-          <strong style="color: #38bdf8;">Required Steps:</strong>
+          <strong style="color: #38bdf8;">Required Engineering Steps:</strong>
           <p style="font-size: 12px; color: #cbd5e1; margin-top: 2px;">
-            1. Stage 1 Dismantling complete. Verify internal cavity wear.<br>
-            2. Stage 2 Solvent degreasing done.<br>
-            3. Measure shaft runout and cylinder bore with micrometer; log photos.
+            1. Stage 1 Dismantling & degreasing complete. Verify internal cavity runout.<br>
+            2. Stage 2 Ultrasonic wash & micrometer dimensions logged.<br>
+            3. Stage 3 Torque assembly check & 350-Bar proof pressure certification.
           </p>
         </div>
 
         <!-- 3-Stage Cards -->
         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px;">
-          <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 10px;">
+          <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 10px; cursor: pointer;" onclick="jumpToTodoStep('${myJob.id}', 'initial_inspection')">
             <div style="display: flex; justify-content: space-between; font-weight: 700; color: #34d399; font-size: 11.5px;">
               <span>Stage 1: Dismantling</span>
               <span>✓ DONE</span>
             </div>
-            <small style="color: #94a3b8; font-size: 10.5px;">Casing unbolted</small>
+            <small style="color: #94a3b8; font-size: 10.5px;">Casing unbolted ➔</small>
           </div>
 
-          <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 10px;">
+          <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 10px; cursor: pointer;" onclick="jumpToTodoStep('${myJob.id}', 'assembly_checklist')">
             <div style="display: flex; justify-content: space-between; font-weight: 700; color: #34d399; font-size: 11.5px;">
-              <span>Stage 2: Cleaning</span>
-              <span>✓ DONE</span>
+              <span>Stage 2: Assembly</span>
+              <span>✓ 6 Points</span>
             </div>
-            <small style="color: #94a3b8; font-size: 10.5px;">Ultrasonic cleaned</small>
+            <small style="color: #94a3b8; font-size: 10.5px;">Checklist active ➔</small>
           </div>
 
-          <div style="background: rgba(6, 182, 212, 0.15); border: 1px solid rgba(6, 182, 212, 0.35); border-radius: 8px; padding: 10px;">
+          <div style="background: rgba(6, 182, 212, 0.15); border: 1px solid rgba(6, 182, 212, 0.35); border-radius: 8px; padding: 10px; cursor: pointer;" onclick="jumpToTodoStep('${myJob.id}', 'test_report')">
             <div style="display: flex; justify-content: space-between; font-weight: 700; color: #38bdf8; font-size: 11.5px;">
-              <span>Stage 3: Inspection</span>
-              <span>✓ 0.08mm</span>
+              <span>Stage 3: Testing</span>
+              <span>350 Bar</span>
             </div>
-            <small style="color: #94a3b8; font-size: 10.5px;">Micrometer verified</small>
+            <small style="color: #94a3b8; font-size: 10.5px;">Proof test ➔</small>
           </div>
         </div>
 
         <!-- Technician Actions -->
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-          <button class="quick-action-btn btn-primary" onclick="openInspectionReportModal('${myJob.id}')">Initial Inspection Form</button>
-          <button class="quick-action-btn btn-accent" onclick="openTechAssessmentModal('${myJob.id}')">Technical Assessment</button>
-          <button class="quick-action-btn btn-success" onclick="openTestingModal('${myJob.id}')">Run 350-Bar Test Rig</button>
+          <button class="quick-action-btn btn-primary" onclick="openInspectionReportModal('${myJob.id}')">📄 Inspection Form</button>
+          <button class="quick-action-btn btn-accent" onclick="jumpToTodoStep('${myJob.id}', 'assembly_checklist')">⚙️ Assembly Checklist (Points 1-6)</button>
+          <button class="quick-action-btn btn-success" onclick="jumpToTodoStep('${myJob.id}', 'test_report')">🎯 350-Bar Test Rig</button>
           <button class="quick-action-btn btn-outline" onclick="simulateAddPhoto('${myJob.id}')">📷 Attach Photo</button>
         </div>
       </div>
     </div>
   `;
 }
+
+function loadTechnicianJobDetail(jobId) {
+  selectedOpJobId = jobId;
+  if (window.erpState) {
+    window.erpState.selectedOpJobId = jobId;
+    if (typeof saveERPData === 'function') {
+      saveERPData(window.erpState);
+    }
+  }
+  renderCurrentTab();
+  showToast(`Loaded Job #${jobId} to Active Bay Workbench`, 'info');
+}
+window.loadTechnicianJobDetail = loadTechnicianJobDetail;
 
 // 3D. SALES EXECUTIVE DASHBOARD
 function getSalesDashboardHTML() {
@@ -1275,6 +1350,580 @@ function getSettingsModuleHTML() {
   `;
 }
 
+// ==========================================================================
+// 3I. MODULE 9: COMPANY CONFIDENTIALITY & NDA DOCUMENTATION
+// ==========================================================================
+function getConfidentialityDocHTML() {
+  const doc = (erpState && erpState.confidentialityDoc) ? erpState.confidentialityDoc : {
+    docNumber: 'NEX-IMS-CONF-2026-REV3',
+    title: 'Enterprise Technical Non-Disclosure & Confidentiality Protocol',
+    classification: 'STRICTLY CONFIDENTIAL / PROPRIETARY',
+    effectiveDate: '01-Jan-2026',
+    reviewDate: '31-Dec-2026',
+    authorizedBy: 'Marcus Sterling (Country Manager)',
+    governanceStandards: ['ISO 9001:2015 Clause 8.5.3', 'ISO/IEC 27001 Data Security', 'ITAR / Industrial Proprietary Law'],
+    sections: [],
+    acknowledgments: []
+  };
+
+  const currentUser = erpState.currentUser || { name: 'Active User', empId: 'NEX-EMP-0000', role: 'Staff' };
+  const userAck = (doc.acknowledgments || []).find(a => a.name === currentUser.name || a.empId === currentUser.empId);
+
+  return `
+    <div class="page-header">
+      <div>
+        <h2>9. Company Confidentiality & Intellectual Property Agreement</h2>
+        <p>Enterprise Non-Disclosure Agreement (NDA), proprietary overhaul engineering formulas, client drawings protection, and ISO 27001 data classification.</p>
+      </div>
+      <div style="display: flex; gap: 10px; align-items: center;">
+        <button class="quick-action-btn btn-primary" onclick="signConfidentialityDoc()">✍️ Sign / Re-Acknowledge Policy</button>
+        <button class="quick-action-btn btn-outline" onclick="exportConfidentialityDocPDF()">📥 Download Policy PDF</button>
+      </div>
+    </div>
+
+    <!-- Governance Status Banner -->
+    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px;">
+      <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px;">
+        <div style="font-size: 10.5px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">DOCUMENT ID</div>
+        <div style="font-size: 14px; font-weight: 800; color: #38bdf8; margin-top: 4px;">${doc.docNumber}</div>
+        <div style="font-size: 11px; color: #64748b;">Annual Revision 3.0</div>
+      </div>
+      <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; padding: 12px;">
+        <div style="font-size: 10.5px; color: #f87171; text-transform: uppercase; font-weight: 700;">CLASSIFICATION</div>
+        <div style="font-size: 13.5px; font-weight: 800; color: #ef4444; margin-top: 4px;">STRICTLY CONFIDENTIAL</div>
+        <div style="font-size: 11px; color: #94a3b8;">Proprietary Overhaul IP</div>
+      </div>
+      <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px;">
+        <div style="font-size: 10.5px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">GOVERNANCE COMPLIANCE</div>
+        <div style="font-size: 13.5px; font-weight: 800; color: #34d399; margin-top: 4px;">ISO 9001 / ISO 27001</div>
+        <div style="font-size: 11px; color: #64748b;">Audited Compliance</div>
+      </div>
+      <div style="background: ${userAck ? 'rgba(16, 185, 129, 0.1)' : 'rgba(245, 158, 11, 0.1)'}; border: 1px solid ${userAck ? 'rgba(16, 185, 129, 0.35)' : 'rgba(245, 158, 11, 0.35)'}; border-radius: 8px; padding: 12px;">
+        <div style="font-size: 10.5px; color: ${userAck ? '#34d399' : '#fbbf24'}; text-transform: uppercase; font-weight: 700;">YOUR SIGN-OFF STATUS</div>
+        <div style="font-size: 13.5px; font-weight: 800; color: ${userAck ? '#34d399' : '#fbbf24'}; margin-top: 4px;">${userAck ? '✓ Active & Binding' : '⚠️ Pending Acknowledgment'}</div>
+        <div style="font-size: 11px; color: #cbd5e1;">${userAck ? `Signed: ${userAck.signedDate}` : 'Please sign below'}</div>
+      </div>
+    </div>
+
+    <!-- Document Legal Text Card -->
+    <div class="content-card" style="margin-bottom: 22px;">
+      <div class="card-header" style="border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 12px; margin-bottom: 16px;">
+        <div>
+          <h3 style="color: #fff; font-size: 16px;">📜 ${doc.title}</h3>
+          <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Authorized by: <strong>${doc.authorizedBy}</strong> | Review Period: ${doc.effectiveDate} to ${doc.reviewDate}</p>
+        </div>
+        <span class="badge" style="background: rgba(6, 182, 212, 0.2); color: #38bdf8; padding: 4px 10px; border-radius: 6px; font-size: 11px;">Official Policy</span>
+      </div>
+
+      <div style="background: rgba(0, 0, 0, 0.25); border: 1px solid var(--border-color); border-radius: 8px; padding: 20px; font-size: 13px; line-height: 1.8; color: #cbd5e1; margin-bottom: 20px;">
+        <div style="margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.06);">
+          <strong style="color: #fff; text-transform: uppercase; letter-spacing: 0.5px; font-size: 11.5px;">Preamble & Binding Scope:</strong>
+          <p style="margin-top: 4px;">
+            This Enterprise Non-Disclosure Agreement governs all technical drawings, customer repair specifications, hydraulic fluid analysis reports, 
+            internal pricing methodologies, torque matrices, and proof testing data handled inside the <strong>NEXUS Industrial Overhaul & Service ERP</strong> environment. 
+            All employees and authorized technical operators are contractually bound under international commercial trade secret protection statutes and ISO 27001 data security controls.
+          </p>
+        </div>
+
+        ${(doc.sections || []).map(sec => `
+          <div style="margin-bottom: 14px;">
+            <div style="display: flex; align-items: baseline; gap: 8px;">
+              <span style="color: #38bdf8; font-weight: 800; font-size: 13px;">Section ${sec.number}:</span>
+              <strong style="color: #f8fafc; font-size: 13px;">${sec.title}</strong>
+            </div>
+            <p style="margin: 4px 0 0 0; color: #94a3b8; font-size: 12.5px;">${sec.content}</p>
+          </div>
+        `).join('')}
+      </div>
+
+      <!-- Quick Interactive Digital Sign-off Banner -->
+      <div style="background: linear-gradient(90deg, rgba(6, 182, 212, 0.12) 0%, rgba(16, 185, 129, 0.08) 100%); border: 1px solid rgba(6, 182, 212, 0.35); border-radius: 8px; padding: 16px; display: flex; justify-content: space-between; align-items: center;">
+        <div>
+          <div style="font-weight: 700; color: #fff; font-size: 14px;">Digital Acknowledgment Undertaking</div>
+          <div style="font-size: 12px; color: #94a3b8; margin-top: 2px;">
+            Currently viewing as <strong>${currentUser.name}</strong> (${currentUser.role || 'Operator'}). 
+            Clicking sign confirms you have reviewed and agree to abide by the Company Confidentiality & IP Agreement.
+          </div>
+        </div>
+        <button class="quick-action-btn btn-success" onclick="signConfidentialityDoc()" style="white-space: nowrap;">
+          ${userAck ? '✓ Re-Confirm Signature' : '✍️ Apply Digital Signature'}
+        </button>
+      </div>
+    </div>
+
+    <!-- Employee Signed Registry Card -->
+    <div class="content-card">
+      <div class="card-header">
+        <h3>📋 Registered Staff Confidentiality Sign-Off Matrix</h3>
+        <span class="badge" style="background: rgba(16, 185, 129, 0.2); color: #34d399; padding: 2px 8px; border-radius: 8px; font-size: 11px;">
+          ${(doc.acknowledgments || []).length} Recorded Signatures
+        </span>
+      </div>
+      <div class="table-responsive">
+        <table class="erp-table">
+          <thead>
+            <tr>
+              <th>Employee ID</th>
+              <th>Employee Name</th>
+              <th>Designation & Bay</th>
+              <th>Signed Date & Time</th>
+              <th>Station / IP</th>
+              <th>Legal Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${(doc.acknowledgments || []).map(ack => `
+              <tr>
+                <td><code>${ack.empId}</code></td>
+                <td style="font-weight: 700; color: #fff;">${ack.name}</td>
+                <td style="color: #cbd5e1;">${ack.role}</td>
+                <td style="color: #94a3b8; font-size: 12px;">${ack.signedDate}</td>
+                <td><code style="color: #64748b; font-size: 11px;">${ack.ip || '192.168.1.100'}</code></td>
+                <td>
+                  <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); padding: 2px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 700;">
+                    ${ack.status}
+                  </span>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function signConfidentialityDoc() {
+  if (!erpState) erpState = (typeof getERPData === 'function') ? getERPData() : null;
+  if (!erpState) return;
+
+  if (!erpState.confidentialityDoc) {
+    erpState.confidentialityDoc = DEFAULT_DATA.confidentialityDoc;
+  }
+
+  const currentUser = erpState.currentUser || { name: 'Active User', empId: 'NEX-EMP-9082', role: 'Lead Hydraulic Technician' };
+  const acks = erpState.confidentialityDoc.acknowledgments || [];
+  const now = new Date();
+  const dateStr = `${now.getDate().toString().padStart(2, '0')}-${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][now.getMonth()]}-${now.getFullYear()} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+
+  const existingIdx = acks.findIndex(a => a.name === currentUser.name || a.empId === currentUser.empId);
+  const entry = {
+    empId: currentUser.empId || `NEX-EMP-${Math.floor(1000 + Math.random() * 9000)}`,
+    name: currentUser.name,
+    role: currentUser.role || 'Staff',
+    signedDate: dateStr,
+    status: 'Active & Binding',
+    ip: '192.168.1.' + Math.floor(10 + Math.random() * 150)
+  };
+
+  if (existingIdx >= 0) {
+    acks[existingIdx] = entry;
+  } else {
+    acks.unshift(entry);
+  }
+
+  erpState.confidentialityDoc.acknowledgments = acks;
+  saveERPData(erpState);
+  renderCurrentTab();
+  showToast(`Confidentiality agreement signed & digitally stamped for ${currentUser.name}!`, 'success');
+}
+window.signConfidentialityDoc = signConfidentialityDoc;
+
+function exportConfidentialityDocPDF() {
+  showToast('Generating official Company Confidentiality Policy PDF...', 'info');
+  setTimeout(() => {
+    window.print();
+  }, 300);
+}
+window.exportConfidentialityDocPDF = exportConfidentialityDocPDF;
+
+// ==========================================================================
+// 3J. MODULE 10: CALIBRATION EQUIPMENT DETAILS
+// ==========================================================================
+function getCalibrationEquipmentHTML() {
+  const calList = (erpState && erpState.calibrationEquipment) ? erpState.calibrationEquipment : [];
+  const validCount = calList.filter(c => c.status === 'Valid').length;
+  const dueSoonCount = calList.filter(c => c.status === 'Due Soon').length;
+
+  return `
+    <div class="page-header">
+      <div>
+        <h2>10. Calibration Equipment & Metrology Instrument Register</h2>
+        <p>Periodic calibration tracking, ISO/IEC 17025 certificates, proof rig transducers, torque wrenches, and micrometer tolerances.</p>
+      </div>
+      <div style="display: flex; gap: 10px; align-items: center;">
+        <button class="quick-action-btn btn-primary" onclick="openAddCalibrationModal()">+ Register New Instrument</button>
+        <button class="quick-action-btn btn-outline" onclick="exportCalibrationLogCSV()">📊 Export Metrology Log (CSV)</button>
+      </div>
+    </div>
+
+    <!-- Metrology Health Indicators -->
+    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px;">
+      <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px;">
+        <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">TOTAL INSTRUMENTS</div>
+        <div style="font-size: 22px; font-weight: 800; color: #fff; margin-top: 4px;">${calList.length} <span style="font-size: 13px; font-weight: 500; color: #94a3b8;">Units</span></div>
+        <div style="font-size: 11px; color: #38bdf8; margin-top: 2px;">Active in Bay 1 & Bay 2</div>
+      </div>
+      <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 14px;">
+        <div style="font-size: 11px; color: #34d399; text-transform: uppercase; font-weight: 700;">VALID & ACCREDITED</div>
+        <div style="font-size: 22px; font-weight: 800; color: #34d399; margin-top: 4px;">${validCount} <span style="font-size: 13px; font-weight: 500; color: #a7f3d0;">Units</span></div>
+        <div style="font-size: 11px; color: #34d399; margin-top: 2px;">100% QA Inspection Ready</div>
+      </div>
+      <div style="background: ${dueSoonCount > 0 ? 'rgba(245, 158, 11, 0.1)' : 'rgba(15, 23, 42, 0.7)'}; border: 1px solid ${dueSoonCount > 0 ? 'rgba(245, 158, 11, 0.35)' : 'var(--border-color)'}; border-radius: 8px; padding: 14px;">
+        <div style="font-size: 11px; color: #fbbf24; text-transform: uppercase; font-weight: 700;">RECALIBRATION DUE SOON</div>
+        <div style="font-size: 22px; font-weight: 800; color: #fbbf24; margin-top: 4px;">${dueSoonCount} <span style="font-size: 13px; font-weight: 500; color: #fde68a;">Units</span></div>
+        <div style="font-size: 11px; color: #fbbf24; margin-top: 2px;">Within next 30 days</div>
+      </div>
+      <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px;">
+        <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">ACCREDITATION LAB</div>
+        <div style="font-size: 16px; font-weight: 800; color: #38bdf8; margin-top: 4px;">ISO/IEC 17025</div>
+        <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">Traceable to NIST Standard</div>
+      </div>
+    </div>
+
+    <!-- Search & Filter Bar -->
+    <div class="content-card" style="margin-bottom: 20px; padding: 14px;">
+      <div style="display: flex; gap: 12px; align-items: center;">
+        <div style="flex: 1; position: relative;">
+          <input type="text" id="calSearchInput" oninput="filterCalibrationTable(this.value)" 
+                 placeholder="🔍 Search instrument code, serial no, make, or calibration lab..." 
+                 class="erp-input" style="width: 100%; padding-left: 12px; font-size: 13px;">
+        </div>
+        <button class="quick-action-btn btn-outline" onclick="filterCalibrationStatus('all')">All (${calList.length})</button>
+        <button class="quick-action-btn btn-outline" onclick="filterCalibrationStatus('Valid')">Valid (${validCount})</button>
+        <button class="quick-action-btn btn-outline" onclick="filterCalibrationStatus('Due Soon')">Due Soon (${dueSoonCount})</button>
+      </div>
+    </div>
+
+    <!-- Metrology Instruments Table Card -->
+    <div class="content-card">
+      <div class="card-header">
+        <h3>📐 Calibrated Instruments & Test Benches Registry</h3>
+        <span class="badge" style="background: rgba(6, 182, 212, 0.2); color: #38bdf8; padding: 2px 8px; border-radius: 8px; font-size: 11px;">
+          Master ISO 17025 Register
+        </span>
+      </div>
+
+      <div class="table-responsive">
+        <table class="erp-table" id="calibrationTable">
+          <thead>
+            <tr>
+              <th>Instrument Code</th>
+              <th>Instrument Name & Type</th>
+              <th>Operating Range & Accuracy</th>
+              <th>Serial Number</th>
+              <th>Cert # & Accredited Lab</th>
+              <th>Calibrated Date</th>
+              <th>Next Due Date</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${calList.map(c => `
+              <tr data-status="${c.status}">
+                <td><strong style="color: #38bdf8;">${c.code}</strong></td>
+                <td>
+                  <div style="font-weight: 700; color: #fff;">${c.name}</div>
+                  <div style="font-size: 11px; color: #94a3b8;">${c.manufacturer} • ${c.location}</div>
+                </td>
+                <td>
+                  <div style="color: #34d399; font-weight: 600;">${c.range}</div>
+                  <div style="font-size: 11px; color: #94a3b8;">Accuracy: ${c.accuracy}</div>
+                </td>
+                <td><code>${c.serialNo}</code></td>
+                <td>
+                  <div style="color: #cbd5e1; font-weight: 600;">${c.certNo}</div>
+                  <div style="font-size: 10.5px; color: #64748b;">${c.lab}</div>
+                </td>
+                <td style="color: #cbd5e1; font-size: 12px;">${c.calibratedDate}</td>
+                <td style="font-weight: 700; color: ${c.status === 'Due Soon' ? '#fbbf24' : '#f8fafc'}; font-size: 12px;">${c.dueDate}</td>
+                <td>
+                  <span class="badge" style="background: ${c.status === 'Valid' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)'}; color: ${c.status === 'Valid' ? '#34d399' : '#fbbf24'}; border: 1px solid ${c.status === 'Valid' ? 'rgba(16, 185, 129, 0.35)' : 'rgba(245, 158, 11, 0.35)'}; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;">
+                    ${c.status === 'Valid' ? '✓ Valid' : '⚠️ Due Soon'}
+                  </span>
+                </td>
+                <td>
+                  <button class="quick-action-btn btn-primary" style="padding: 3px 8px; font-size: 11px;" onclick="openCalibrationCertModal('${c.id}')">
+                    Certificate ➔
+                  </button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function filterCalibrationTable(query) {
+  const q = query.toLowerCase().trim();
+  const rows = document.querySelectorAll('#calibrationTable tbody tr');
+  rows.forEach(r => {
+    const text = r.textContent.toLowerCase();
+    r.style.display = text.includes(q) ? '' : 'none';
+  });
+}
+window.filterCalibrationTable = filterCalibrationTable;
+
+function filterCalibrationStatus(status) {
+  const rows = document.querySelectorAll('#calibrationTable tbody tr');
+  rows.forEach(r => {
+    if (status === 'all') {
+      r.style.display = '';
+    } else {
+      const rowStatus = r.getAttribute('data-status');
+      r.style.display = (rowStatus === status) ? '' : 'none';
+    }
+  });
+}
+window.filterCalibrationStatus = filterCalibrationStatus;
+
+function openCalibrationCertModal(calId) {
+  const calList = (erpState && erpState.calibrationEquipment) ? erpState.calibrationEquipment : [];
+  const c = calList.find(item => item.id === calId) || calList[0];
+  if (!c) return;
+
+  const title = document.getElementById('modalTitle');
+  const body = document.getElementById('modalBody');
+  const footer = document.getElementById('modalFooter');
+
+  title.textContent = `ISO/IEC 17025 Metrology Calibration Certificate: ${c.code}`;
+  body.innerHTML = `
+    <div style="font-family: inherit; color: #f8fafc; font-size: 13px;">
+      <!-- Certificate Header Strip -->
+      <div style="border-bottom: 2px solid #38bdf8; padding-bottom: 12px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
+        <div>
+          <div style="font-size: 18px; font-weight: 800; color: #fff; letter-spacing: 0.5px;">OFFICIAL CALIBRATION CERTIFICATE</div>
+          <div style="font-size: 11px; color: #94a3b8;">Accredited in Accordance with ISO/IEC 17025:2017 Metrology Standards</div>
+        </div>
+        <div style="text-align: right;">
+          <div style="font-size: 13px; font-weight: 800; color: #38bdf8;">${c.certNo}</div>
+          <div style="font-size: 11px; color: #34d399;">Traceability: ${c.traceability}</div>
+        </div>
+      </div>
+
+      <!-- Instrument Spec Grid -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px; margin-bottom: 16px;">
+        <div>
+          <label style="font-size: 10.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">Instrument Description:</label>
+          <div style="font-size: 13px; font-weight: 700; color: #fff;">${c.name}</div>
+        </div>
+        <div>
+          <label style="font-size: 10.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">Equipment Code & Location:</label>
+          <div style="font-size: 13px; font-weight: 700; color: #38bdf8;">${c.code} (${c.location})</div>
+        </div>
+        <div>
+          <label style="font-size: 10.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">Serial Number:</label>
+          <div><code>${c.serialNo}</code></div>
+        </div>
+        <div>
+          <label style="font-size: 10.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">Manufacturer:</label>
+          <div style="color: #cbd5e1;">${c.manufacturer}</div>
+        </div>
+        <div>
+          <label style="font-size: 10.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">Calibrated Range:</label>
+          <div style="color: #34d399; font-weight: 700;">${c.range}</div>
+        </div>
+        <div>
+          <label style="font-size: 10.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">Uncertainty & Tolerance:</label>
+          <div style="color: #34d399;">${c.accuracy}</div>
+        </div>
+      </div>
+
+      <!-- Calibration Calibration Environment & Standards -->
+      <div style="background: rgba(6, 182, 212, 0.05); border: 1px solid rgba(6, 182, 212, 0.2); border-radius: 8px; padding: 12px; margin-bottom: 16px;">
+        <strong style="color: #38bdf8; font-size: 12px;">Environmental Conditions During Calibration:</strong>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; font-size: 12px; color: #cbd5e1;">
+          <div>Ambient Temp: <strong>20.2°C ± 0.5°C</strong></div>
+          <div>Relative Humidity: <strong>51% RH</strong></div>
+          <div>Barometric: <strong>1013.2 hPa</strong></div>
+        </div>
+      </div>
+
+      <!-- Verification Dates & Issuing Body -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;">
+        <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 10px;">
+          <div style="font-size: 11px; color: #34d399; font-weight: 700;">CALIBRATION DATE</div>
+          <div style="font-size: 14px; font-weight: 800; color: #fff;">${c.calibratedDate}</div>
+          <div style="font-size: 10.5px; color: #94a3b8;">Calibration Cycle: 12 Months</div>
+        </div>
+        <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 10px;">
+          <div style="font-size: 11px; color: #34d399; font-weight: 700;">NEXT RECALIBRATION DUE</div>
+          <div style="font-size: 14px; font-weight: 800; color: #fff;">${c.dueDate}</div>
+          <div style="font-size: 10.5px; color: #94a3b8;">Issued by: ${c.lab}</div>
+        </div>
+      </div>
+
+      <!-- Sign Off Footers -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; border-top: 1px solid var(--border-color); padding-top: 12px;">
+        <div style="border: 1px dashed var(--border-color); border-radius: 6px; padding: 10px; text-align: center;">
+          <div style="font-size: 11px; color: #94a3b8;">Calibrated By:</div>
+          <div style="font-family: 'Great Vibes', cursive; font-size: 20px; color: #38bdf8; margin: 4px 0;">H. Becker</div>
+          <div style="font-size: 11px; color: #cbd5e1; font-weight: 700;">Senior Metrologist (ISO 17025)</div>
+        </div>
+        <div style="border: 1px dashed var(--border-color); border-radius: 6px; padding: 10px; text-align: center;">
+          <div style="font-size: 11px; color: #94a3b8;">Quality Approval:</div>
+          <div style="font-family: 'Great Vibes', cursive; font-size: 20px; color: #34d399; margin: 4px 0;">John Doe</div>
+          <div style="font-size: 11px; color: #cbd5e1; font-weight: 700;">QA / QC Manager (NEXUS ERP)</div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  footer.innerHTML = `
+    <button class="quick-action-btn btn-primary" onclick="window.print()">🖨️ Print Certificate</button>
+    <button class="quick-action-btn btn-outline" onclick="closeModal()">Close</button>
+  `;
+
+  openModal();
+}
+window.openCalibrationCertModal = openCalibrationCertModal;
+
+function openAddCalibrationModal() {
+  const title = document.getElementById('modalTitle');
+  const body = document.getElementById('modalBody');
+  const footer = document.getElementById('modalFooter');
+
+  title.textContent = "Register New Workshop Calibration Instrument";
+  body.innerHTML = `
+    <form id="addCalibrationForm" onsubmit="saveNewCalibrationInstrument(event)" style="font-size: 13px;">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+        <div>
+          <label style="display:block; font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 4px;">EQUIPMENT CODE:</label>
+          <input type="text" id="newCalCode" class="erp-input" value="CAL-RIG-0${Math.floor(2 + Math.random() * 8)}" style="width: 100%;" required>
+        </div>
+        <div>
+          <label style="display:block; font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 4px;">INSTRUMENT NAME:</label>
+          <input type="text" id="newCalName" class="erp-input" value="Digital Pressure Gauge 0-600 Bar" style="width: 100%;" required>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+        <div>
+          <label style="display:block; font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 4px;">INSTRUMENT TYPE:</label>
+          <select id="newCalType" class="erp-select" style="width: 100%;">
+            <option value="Pressure Transmitter">Pressure Transmitter / Gauge</option>
+            <option value="Torque Wrench">Torque Wrench (Click / Digital)</option>
+            <option value="Internal Micrometer">Internal Bore Micrometer</option>
+            <option value="Dial Test Indicator">Dial Runout Test Indicator</option>
+            <option value="Flow Meter">Turbine Flow Meter</option>
+            <option value="Temperature Sensor">Thermal Imaging / Pyrometer</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block; font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 4px;">SERIAL NUMBER:</label>
+          <input type="text" id="newCalSerial" class="erp-input" value="SN-CAL-${Math.floor(10000 + Math.random() * 90000)}" style="width: 100%;" required>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+        <div>
+          <label style="display:block; font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 4px;">MEASURING RANGE:</label>
+          <input type="text" id="newCalRange" class="erp-input" value="0 - 600 Bar" style="width: 100%;" required>
+        </div>
+        <div>
+          <label style="display:block; font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 4px;">ACCURACY / TOLERANCE:</label>
+          <input type="text" id="newCalAccuracy" class="erp-input" value="±0.25% F.S." style="width: 100%;" required>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+        <div>
+          <label style="display:block; font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 4px;">CERTIFICATE NUMBER:</label>
+          <input type="text" id="newCalCert" class="erp-input" value="CERT-2026-CAL-0${Math.floor(500 + Math.random() * 400)}" style="width: 100%;" required>
+        </div>
+        <div>
+          <label style="display:block; font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 4px;">ACCREDITED LAB (ISO 17025):</label>
+          <input type="text" id="newCalLab" class="erp-input" value="National Metrology Accreditation Board" style="width: 100%;" required>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
+        <div>
+          <label style="display:block; font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 4px;">CALIBRATION DATE:</label>
+          <input type="date" id="newCalDate" class="erp-input" value="2026-11-28" style="width: 100%;" required>
+        </div>
+        <div>
+          <label style="display:block; font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 4px;">WORKSHOP LOCATION:</label>
+          <input type="text" id="newCalLoc" class="erp-input" value="Workshop Test Rig Bay #1" style="width: 100%;" required>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" class="quick-action-btn btn-outline" onclick="closeModal()">Cancel</button>
+        <button type="submit" class="quick-action-btn btn-primary">Save Calibration Instrument</button>
+      </div>
+    </form>
+  `;
+  footer.innerHTML = '';
+  openModal();
+}
+window.openAddCalibrationModal = openAddCalibrationModal;
+
+function saveNewCalibrationInstrument(e) {
+  e.preventDefault();
+  if (!erpState) erpState = (typeof getERPData === 'function') ? getERPData() : null;
+  if (!erpState) return;
+
+  if (!erpState.calibrationEquipment) {
+    erpState.calibrationEquipment = DEFAULT_DATA.calibrationEquipment || [];
+  }
+
+  const code = document.getElementById('newCalCode').value;
+  const name = document.getElementById('newCalName').value;
+  const type = document.getElementById('newCalType').value;
+  const serialNo = document.getElementById('newCalSerial').value;
+  const range = document.getElementById('newCalRange').value;
+  const accuracy = document.getElementById('newCalAccuracy').value;
+  const certNo = document.getElementById('newCalCert').value;
+  const lab = document.getElementById('newCalLab').value;
+  const dateVal = document.getElementById('newCalDate').value;
+  const location = document.getElementById('newCalLoc').value;
+
+  const newCal = {
+    id: 'CAL-' + Math.floor(100 + Math.random() * 900),
+    code: code,
+    name: name,
+    type: type,
+    range: range,
+    accuracy: accuracy,
+    serialNo: serialNo,
+    manufacturer: 'NEXUS Precision Instrument',
+    certNo: certNo,
+    calibratedDate: dateVal || '28-Nov-2026',
+    dueDate: '28-Nov-2027',
+    status: 'Valid',
+    lab: lab,
+    location: location,
+    traceability: 'ISO/IEC 17025 Traceable'
+  };
+
+  erpState.calibrationEquipment.unshift(newCal);
+  saveERPData(erpState);
+  closeModal();
+  renderCurrentTab();
+  showToast(`Calibration Instrument ${code} successfully registered!`, 'success');
+}
+window.saveNewCalibrationInstrument = saveNewCalibrationInstrument;
+
+function exportCalibrationLogCSV() {
+  const calList = (erpState && erpState.calibrationEquipment) ? erpState.calibrationEquipment : [];
+  let csv = 'Code,Name,Type,Range,Accuracy,SerialNo,CertificateNo,CalibratedDate,DueDate,Status,Lab,Location\n';
+  calList.forEach(c => {
+    csv += `"${c.code}","${c.name}","${c.type}","${c.range}","${c.accuracy}","${c.serialNo}","${c.certNo}","${c.calibratedDate}","${c.dueDate}","${c.status}","${c.lab}","${c.location}"\n`;
+  });
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `NEXUS_Calibration_Register_${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  showToast('Exported Metrology Calibration Register to CSV!', 'success');
+}
+window.exportCalibrationLogCSV = exportCalibrationLogCSV;
+
 // Helpers
 function getStatusClass(status) {
   if (!status) return 'in-progress';
@@ -1404,6 +2053,7 @@ function renderTodoList() {
 
   if (!erpState && typeof getERPData === 'function') {
     erpState = getERPData();
+  if (typeof window !== 'undefined') window.erpState = erpState;
   }
   let list = (erpState && erpState.todoList) ? erpState.todoList : (typeof DEFAULT_DATA !== 'undefined' ? DEFAULT_DATA.todoList : []);
   const currentRole = (erpState && erpState.currentUser) ? erpState.currentUser.roleKey : 'workshop_manager';
@@ -1485,6 +2135,7 @@ function filterTodoList(filterType) {
 function toggleTodoComplete(todoId) {
   if (!erpState && typeof getERPData === 'function') {
     erpState = getERPData();
+  if (typeof window !== 'undefined') window.erpState = erpState;
   }
   const item = (erpState && erpState.todoList) ? erpState.todoList.find(t => t.id === todoId) : null;
   if (item) {
@@ -1613,34 +2264,45 @@ function switchAuthTab(tab) {
 
 function handleAuthLogin(e) {
   e.preventDefault();
-  const email = document.getElementById('loginEmail').value.trim().toLowerCase();
-  let foundUser = erpState.users.find(u => u.email.toLowerCase() === email);
+  if (!erpState) erpState = (typeof getERPData === 'function') ? getERPData() : null;
+  if (!erpState) return;
+
+  const emailEl = document.getElementById('loginEmail');
+  const email = emailEl ? emailEl.value.trim().toLowerCase() : '';
+  const users = erpState.users || [];
+  let foundUser = users.find(u => u.email && u.email.toLowerCase() === email);
 
   if (!foundUser) {
     if (email.includes('country') || email.includes('director') || email.includes('marcus')) {
-      foundUser = erpState.users.find(u => u.roleKey === 'country_manager');
+      foundUser = users.find(u => u.roleKey === 'country_manager');
     } else if (email.includes('sale') || email.includes('alex')) {
-      foundUser = erpState.users.find(u => u.roleKey === 'sales');
+      foundUser = users.find(u => u.roleKey === 'sales');
     } else if (email.includes('receiv') || email.includes('carter')) {
-      foundUser = erpState.users.find(u => u.roleKey === 'receiving');
+      foundUser = users.find(u => u.roleKey === 'receiving');
     } else if (email.includes('tech') || email.includes('raj')) {
-      foundUser = erpState.users.find(u => u.roleKey === 'technician');
+      foundUser = users.find(u => u.roleKey === 'technician');
     } else if (email.includes('purchas') || email.includes('store') || email.includes('vance')) {
-      foundUser = erpState.users.find(u => u.roleKey === 'purchaser');
+      foundUser = users.find(u => u.roleKey === 'purchaser');
     } else if (email.includes('qa') || email.includes('inspect') || email.includes('doe')) {
-      foundUser = erpState.users.find(u => u.roleKey === 'qa_inspector');
+      foundUser = users.find(u => u.roleKey === 'qa_inspector');
     } else {
-      foundUser = erpState.users[0];
+      foundUser = users[0];
     }
   }
 
+  if (!erpState.auth) erpState.auth = {};
   erpState.auth.isAuthenticated = true;
-  switchPersona(foundUser.roleKey);
-  showToast(`Authenticated as ${foundUser.name} (${foundUser.role})`, 'success');
+  if (foundUser) {
+    switchPersona(foundUser.roleKey);
+    showToast(`Authenticated as ${foundUser.name} (${foundUser.role})`, 'success');
+  }
   checkAuthAndInitialize();
 }
 
 function quickLoginRole(roleKey) {
+  if (!erpState) erpState = (typeof getERPData === 'function') ? getERPData() : null;
+  if (!erpState) return;
+  if (!erpState.auth) erpState.auth = {};
   erpState.auth.isAuthenticated = true;
   switchPersona(roleKey);
   saveERPData(erpState);
@@ -1717,11 +2379,6 @@ function downloadCSVReport(type) {
 
 function triggerEmailReportAlert() {
   showToast('Automated Management Report dispatched to Country Manager!', 'success');
-}
-
-function toggleMobileSimulator() {
-  const frame = document.getElementById('mobileSimulatorFrame');
-  if (frame) frame.classList.toggle('open');
 }
 
 // Dialog Launchers
@@ -2025,6 +2682,13 @@ function generateTestCertificatePDF(jobId) {
   const title = document.getElementById('modalTitle');
   const body = document.getElementById('modalBody');
   const footer = document.getElementById('modalFooter');
+  const proofingHTML = (typeof renderReportProofingPicturesHTML === 'function')
+    ? renderReportProofingPicturesHTML(job, 'test_report')
+    : '';
+  const prog = (typeof getStageUnitProgress === 'function')
+    ? getStageUnitProgress(job, 'test_report')
+    : { completed: '1', inProgress: '0', pending: '0' };
+
   title.textContent = "Official Equipment Quality & Test Certificate";
   body.innerHTML = `
     <div class="printable-doc">
@@ -2042,12 +2706,20 @@ function generateTestCertificatePDF(jobId) {
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
         <div>
           <p><strong>Job Ref:</strong> ${job.id}</p>
-          <p><strong>Equipment:</strong> ${job.equipment} (${job.model})</p>
-          <p><strong>Serial No:</strong> <code>${job.serialNo}</code></p>
+          <p><strong>Equipment:</strong> ${job.equipment} (${job.model || 'Heavy-Duty'})</p>
+          <p><strong>Serial No:</strong> <code>${job.serialNo || job.serialNumber || '2026-HC-8912'}</code></p>
           <p><strong>Customer:</strong> ${job.customer}</p>
           <p><strong>Test Pressure Applied:</strong> <span style="color: var(--cyan); font-weight: 800;">350 Bar (10 Mins Sustained)</span></p>
         </div>
         <div class="passed-stamp">PASSED</div>
+      </div>
+
+      ${proofingHTML ? `<div class="clean-report-sheet" style="padding: 14px; margin-bottom: 16px;">${proofingHTML}</div>` : ''}
+
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; padding: 10px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-color); border-radius: 6px; font-size: 12px;">
+        <div><strong>Completed unit:</strong> <span style="color: #34d399;">${prog.completed}</span></div>
+        <div><strong>In progress:</strong> <span style="color: #38bdf8;">${prog.inProgress}</span></div>
+        <div><strong>Pending unit:</strong> <span style="color: #fbbf24;">${prog.pending}</span></div>
       </div>
 
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; border-top: 1px solid var(--border-color); padding-top: 16px;">
@@ -2076,6 +2748,9 @@ function openInspectionReportModal(jobId) {
   const title = document.getElementById('modalTitle');
   const body = document.getElementById('modalBody');
   const footer = document.getElementById('modalFooter');
+  const proofingHTML = (typeof renderReportProofingPicturesHTML === 'function')
+    ? renderReportProofingPicturesHTML(job, 'initial_inspection')
+    : '';
   title.textContent = `Initial Inspection Report: ${job.id}`;
   body.innerHTML = `
     <div class="printable-doc">
@@ -2083,9 +2758,10 @@ function openInspectionReportModal(jobId) {
         <div><h2>NEXUS OVERHAUL SERVICES</h2></div>
         <div><h3>INITIAL INSPECTION REPORT</h3></div>
       </div>
-      <p><strong>Equipment:</strong> ${job.equipment} - S/N: ${job.serialNo}</p>
+      <p><strong>Equipment:</strong> ${job.equipment} - S/N: ${job.serialNo || job.serialNumber || '2026-HC-8912'}</p>
       <p><strong>Findings:</strong> Shaft scoring on seal journal; bearing raceway flaking. Viton lip seals cracked.</p>
       <p><strong>Recommendation:</strong> Replace rotating group and seal kit; precision lap port plate.</p>
+      ${proofingHTML ? `<div class="clean-report-sheet" style="padding: 14px; margin-top: 14px;">${proofingHTML}</div>` : ''}
     </div>
   `;
   footer.innerHTML = `<button class="quick-action-btn btn-outline" onclick="closeModal()">Close</button>`;

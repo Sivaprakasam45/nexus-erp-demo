@@ -15,7 +15,9 @@ const COMMON_ERP_MODULES = [
   { id: 'technician', num: '5', label: '5. Job Holder', icon: '🔧', badge: 'Tech', primaryRoles: ['technician'] },
   { id: 'reports', num: '6', label: '6. Reports', icon: '📑', badge: '', primaryRoles: ['workshop_manager', 'country_manager'] },
   { id: 'assets', num: '7', label: '7. Asset', icon: '🏭', badge: '', primaryRoles: ['receiving'] },
-  { id: 'settings', num: '8', label: '8. IMS & Setting', icon: '🛡️', badge: 'IMS', primaryRoles: ['workshop_manager', 'qa_inspector', 'country_manager'] }
+  { id: 'settings', num: '8', label: '8. Setting', icon: '🛡️', badge: 'IMS', primaryRoles: ['workshop_manager', 'qa_inspector', 'country_manager'] },
+  { id: 'confidentiality_doc', num: '9', label: '9. DMS', icon: '🔒', badge: 'Doc', primaryRoles: ['country_manager', 'workshop_manager', 'qa_inspector'] },
+  { id: 'calibration_equipment', num: '10', label: '10. Calibrated Equipment', icon: '📐', badge: 'ISO', primaryRoles: ['qa_inspector', 'technician', 'workshop_manager'] }
 ];
 
 // Strict RBAC Role Configurations & Authorized Modules Matrix
@@ -309,7 +311,7 @@ const DEFAULT_DATA = {
   rbac: RBAC_CONFIG,
   roles: Object.values(RBAC_CONFIG),
   commonModules: COMMON_ERP_MODULES,
-  
+
   enquiries: [
     {
       id: 'ENQ-2026-089',
@@ -405,7 +407,7 @@ const DEFAULT_DATA = {
       workflowStep: 4,
       managerAccepted: true,
       technicianAccepted: true,
-      
+
       inspectionStages: {
         stage1_dismantling: {
           name: 'Stage 1 – Dismantling',
@@ -864,6 +866,151 @@ const DEFAULT_DATA = {
     { id: 'TD-05', title: 'Approve Hard-Chrome Rod Purchase Order (PO-2026-782)', subtitle: 'Job #J000247 • Supplier: Hard Chrome International ($1,450.00)', step: 'cost_estimations', jobRef: 'J000247', priority: 'High', roleKey: 'country_manager', due: 'Today, 6:00 PM' },
     { id: 'TD-06', title: 'Calibrate & Digitally Sign 350-Bar Test Report', subtitle: 'Job #J000245 • Proof pressure & flow rate certification', step: 'test_report', jobRef: 'J000245', priority: 'High', roleKey: 'qa_inspector', due: 'Tomorrow, 11:00 AM' },
     { id: 'TD-07', title: 'Complete Pre-dispatch Checklist & Generate DN', subtitle: 'Job #J000245 • Cleaning, painting, accessories & packing verify', step: 'pre_dispatch', jobRef: 'J000245', priority: 'Normal', roleKey: 'qa_inspector', due: '28-Nov-2026' }
+  ],
+
+  confidentialityDoc: {
+    docNumber: 'NEX-IMS-CONF-2026-REV3',
+    title: 'Enterprise Technical Non-Disclosure & Confidentiality Protocol',
+    classification: 'STRICTLY CONFIDENTIAL / PROPRIETARY',
+    effectiveDate: '01-Jan-2026',
+    reviewDate: '31-Dec-2026',
+    authorizedBy: 'Marcus Sterling (Country Manager)',
+    governanceStandards: ['ISO 9001:2015 Clause 8.5.3', 'ISO/IEC 27001 Data Security', 'ITAR / Industrial Proprietary Law'],
+    sections: [
+      {
+        number: '1.0',
+        title: 'Customer Proprietary Drawings & Equipment Specifications',
+        content: 'All hydraulic cylinder drawings, piston bore tolerances, seal profiles, pump curves, and operational telemetry furnished by clients (including ABC Mining Corp, Petro Energy LLC, Gulf Power) are protected trade secrets. No schematics or dimensions may be photographed or shared externally without written authorization from the Country Manager.'
+      },
+      {
+        number: '2.0',
+        title: 'Workshop Engineering Overhaul Methodologies & Formulations',
+        content: 'The proprietary dismantling procedures, 3-stage ultrasonic bath chemical formulas, 850 Nm precision torque staging, and 350-Bar hydrostatic proof pressure certification techniques developed by NEXUS are confidential intellectual property.'
+      },
+      {
+        number: '3.0',
+        title: 'Commercial Quotations, Bill of Materials (BOM) & Margin Pricing',
+        content: 'Parts procurement rates, supplier discounts from Parker/Rexroth, labor charge rates, and gross margin calculations (18% - 25%) are confidential commercial data accessible solely through authenticated role-based channels.'
+      },
+      {
+        number: '4.0',
+        title: 'Digital Signatures & Engineering Integrity Undertaking',
+        content: 'Each employee logging into NEXUS ERP agrees that digital sign-offs applied to Initial Inspection Reports, Assessment Sheets, Test Certificates, and PDIR documents hold legal validity and certify compliance with this NDA.'
+      }
+    ],
+    acknowledgments: [
+      { empId: 'NEX-EMP-1001', name: 'Marcus Sterling', role: 'Country Manager', signedDate: '02-Jan-2026 09:15', status: 'Active & Binding', ip: '192.168.1.10' },
+      { empId: 'NEX-EMP-2041', name: 'David Miller (S. Patel)', role: 'Workshop Manager', signedDate: '03-Jan-2026 08:30', status: 'Active & Binding', ip: '192.168.1.45' },
+      { empId: 'NEX-EMP-9082', name: 'Raj Kumar', role: 'Lead Hydraulic Technician', signedDate: '04-Jan-2026 07:45', status: 'Active & Binding', ip: '192.168.1.112' },
+      { empId: 'NEX-EMP-4022', name: 'Alex Turner', role: 'Sales Executive', signedDate: '05-Jan-2026 10:10', status: 'Active & Binding', ip: '192.168.1.88' },
+      { empId: 'NEX-EMP-5109', name: 'Carter Higgins', role: 'Receiving Officer', signedDate: '05-Jan-2026 11:20', status: 'Active & Binding', ip: '192.168.1.64' },
+      { empId: 'NEX-EMP-7721', name: 'John Doe', role: 'QA / QC Lead Inspector', signedDate: '06-Jan-2026 08:00', status: 'Active & Binding', ip: '192.168.1.95' }
+    ]
+  },
+
+  calibrationEquipment: [
+    {
+      id: 'CAL-001',
+      code: 'RIG-350-01',
+      name: 'Hydrostatic Test Rig Digital Pressure Transducer',
+      type: 'Pressure Transmitter',
+      range: '0 - 400 Bar',
+      accuracy: '±0.1% F.S.',
+      serialNo: 'WIKA-TR-88910',
+      manufacturer: 'WIKA Instruments Germany',
+      certNo: 'CERT-2026-CAL-0419',
+      calibratedDate: '15-Oct-2026',
+      dueDate: '15-Oct-2027',
+      status: 'Valid',
+      lab: 'National Metrology Accreditation Board (ISO/IEC 17025)',
+      location: 'Test Bay #1 (350-Bar Proof Rig)',
+      traceability: 'NIST Standard TR-092-2026'
+    },
+    {
+      id: 'CAL-002',
+      code: 'TORQ-CW-09',
+      name: 'Precision Digital Click Torque Wrench (Heavy Duty)',
+      type: 'Torque Wrench',
+      range: '200 - 1,500 Nm',
+      accuracy: '±1.0%',
+      serialNo: 'NOR-HD-99214',
+      manufacturer: 'Norbar Torque Tools UK',
+      certNo: 'CERT-2026-CAL-0288',
+      calibratedDate: '02-Nov-2026',
+      dueDate: '02-Nov-2027',
+      status: 'Valid',
+      lab: 'Apex Precision Metrology Labs Ltd',
+      location: 'Cylinder Assembly Bay #2',
+      traceability: 'UKAS Lab #0192 Traceable'
+    },
+    {
+      id: 'CAL-003',
+      code: 'MIC-INT-04',
+      name: 'Digital Three-Point Internal Bore Micrometer Set',
+      type: 'Internal Micrometer',
+      range: '50 - 250 mm',
+      accuracy: '±0.002 mm (2 µm)',
+      serialNo: 'MIT-568-368-01',
+      manufacturer: 'Mitutoyo Corporation Japan',
+      certNo: 'CERT-2026-CAL-0114',
+      calibratedDate: '20-Sep-2026',
+      dueDate: '20-Sep-2027',
+      status: 'Valid',
+      lab: 'Mitutoyo Calibration Center Dubai',
+      location: 'Inspection Bay #1 (Clean Room)',
+      traceability: 'JCSS / ISO 17025 Reference Standard'
+    },
+    {
+      id: 'CAL-004',
+      code: 'DIAL-CON-02',
+      name: 'High-Precision Dial Concentricity & Runout Indicator',
+      type: 'Dial Test Indicator',
+      range: '0 - 10 mm / 0.001 mm Grad.',
+      accuracy: '±0.001 mm',
+      serialNo: 'MIT-543-392B',
+      manufacturer: 'Mitutoyo Corporation Japan',
+      certNo: 'CERT-2026-CAL-0305',
+      calibratedDate: '10-Aug-2026',
+      dueDate: '10-Aug-2027',
+      status: 'Valid',
+      lab: 'Apex Precision Metrology Labs Ltd',
+      location: 'Lathe Alignment Station #3',
+      traceability: 'NIST Standard DI-5510'
+    },
+    {
+      id: 'CAL-005',
+      code: 'FLOW-TR-01',
+      name: 'Digital Turbine Flow Meter for Hydraulic Return Line',
+      type: 'Flow Meter',
+      range: '5 - 350 L/min',
+      accuracy: '±0.5% of reading',
+      serialNo: 'KROHNE-FM-4412',
+      manufacturer: 'KROHNE Messtechnik Germany',
+      certNo: 'CERT-2026-CAL-0199',
+      calibratedDate: '12-May-2026',
+      dueDate: '12-May-2027',
+      status: 'Valid',
+      lab: 'National Metrology Accreditation Board',
+      location: 'Test Bay #2 (Flow & Dynamic Rig)',
+      traceability: 'DKD / ISO 17025 Standard'
+    },
+    {
+      id: 'CAL-006',
+      code: 'TEMP-IR-03',
+      name: 'Infrared Thermal Imaging Pyrometer & Sensor',
+      type: 'Temperature Sensor',
+      range: '-20°C to +350°C',
+      accuracy: '±0.5°C',
+      serialNo: 'FLK-568-901',
+      manufacturer: 'Fluke Corporation USA',
+      certNo: 'CERT-2026-CAL-0072',
+      calibratedDate: '18-Dec-2025',
+      dueDate: '18-Dec-2026',
+      status: 'Due Soon',
+      lab: 'Fluke Certified Calibration Lab',
+      location: 'Hydraulic Power Unit Diagnostics Station',
+      traceability: 'NIST Traceable Radiometric Standard'
+    }
   ]
 };
 
@@ -878,6 +1025,12 @@ function getERPData() {
     parsed.commonModules = COMMON_ERP_MODULES;
     if (!parsed.todoList) {
       parsed.todoList = DEFAULT_DATA.todoList;
+    }
+    if (!parsed.confidentialityDoc) {
+      parsed.confidentialityDoc = DEFAULT_DATA.confidentialityDoc;
+    }
+    if (!parsed.calibrationEquipment) {
+      parsed.calibrationEquipment = DEFAULT_DATA.calibrationEquipment;
     }
     if (!parsed.rbac || !parsed.users) {
       parsed.rbac = RBAC_CONFIG;
