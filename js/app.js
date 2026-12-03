@@ -116,7 +116,7 @@ function renderMobileNavForRole(roleConfig) {
     </a>
     <a class="mobile-nav-tab ${currentTab === 'technician' ? 'active' : ''}" onclick="switchTab('technician')">
       <span class="m-icon">🔧</span>
-      <span class="m-text">Job Holder</span>
+      <span class="m-text">Job</span>
     </a>
     <a class="mobile-nav-tab" onclick="toggleMobileSidebar()">
       <span class="m-icon">☰</span>
@@ -754,7 +754,7 @@ function getExecutiveDashboardHTML() {
 function getTechnicianConsoleHTML() {
   if (!erpState && typeof getERPData === 'function') {
     erpState = getERPData();
-  if (typeof window !== 'undefined') window.erpState = erpState;
+    if (typeof window !== 'undefined') window.erpState = erpState;
   }
   const allJobs = (erpState && erpState.jobs) ? erpState.jobs : [];
   const activeJobId = selectedOpJobId || (allJobs[0] ? allJobs[0].id : 'J000248');
@@ -778,7 +778,7 @@ function getTechnicianConsoleHTML() {
   return `
     <div class="page-header">
       <div>
-        <h2>Lead Technician Workshop Console (Job Holder Bay)</h2>
+        <h2>Lead Technician Workshop Console (Job Bay)</h2>
         <p>Active bay workbench, 3-stage dismantling & cleaning logs, torque assembly specs, and 350-Bar test rig calibration.</p>
       </div>
       <div style="display: flex; gap: 10px; align-items: center;">
@@ -796,8 +796,8 @@ function getTechnicianConsoleHTML() {
         </div>
         <div style="display: flex; flex-direction: column; gap: 10px;">
           ${displayJobs.map(j => {
-            const isSelected = j.id === myJob.id;
-            return `
+    const isSelected = j.id === myJob.id;
+    return `
               <div style="background: ${isSelected ? 'rgba(6, 182, 212, 0.12)' : 'rgba(255, 255, 255, 0.03)'}; border: 1px solid ${isSelected ? 'var(--cyan)' : 'var(--border-color)'}; border-radius: 8px; padding: 12px; cursor: pointer; transition: all 0.2s ease;"
                    onclick="loadTechnicianJobDetail('${j.id}')">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -808,7 +808,7 @@ function getTechnicianConsoleHTML() {
                 <div style="font-size: 11px; color: var(--text-muted);">${j.customer || 'Client'} | Due: ${j.targetDate || j.date || 'Today'}</div>
               </div>
             `;
-          }).join('')}
+  }).join('')}
         </div>
       </div>
 
@@ -1289,7 +1289,7 @@ function getReportsModuleHTML() {
     <div class="page-header">
       <div>
         <h2>Executive & Workshop Operations Reports</h2>
-        <p>Daily workshop status, weekly technician performance, and monthly enquiry-to-job conversion funnels.</p>
+        <p>Weekly workshop status and monthly enquiry-to-job conversion funnels.</p>
       </div>
       <div style="display: flex; gap: 10px;">
         <button class="quick-action-btn btn-outline" onclick="triggerEmailReportAlert()">📧 Email Management Report</button>
@@ -1297,16 +1297,10 @@ function getReportsModuleHTML() {
       </div>
     </div>
 
-    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px;">
+    <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px;">
       <div class="content-card">
-        <div class="card-header"><h3>📅 Daily Workshop Status</h3></div>
-        <p style="font-size: 12.5px; line-height: 1.8;">Active: <strong>${erpState.jobs.length + 143}</strong><br>In Assembly: <strong>6</strong><br>Completed Today: <strong>8</strong><br>Awaiting Parts: <strong>3</strong></p>
-        <button class="quick-action-btn btn-outline" style="width: 100%; margin-top: 10px;" onclick="downloadCSVReport('daily')">Download CSV</button>
-      </div>
-
-      <div class="content-card">
-        <div class="card-header"><h3>👥 Weekly Tech Performance</h3></div>
-        <p style="font-size: 12.5px; line-height: 1.8;">Raj Kumar: <strong>12 Jobs (94% On-time)</strong><br>A. Chen: <strong>9 Jobs (100% On-time)</strong><br>M. Tariq: <strong>5 Jobs (88% On-time)</strong></p>
+        <div class="card-header"><h3>📅 Weekly Workshop Status</h3></div>
+        <p style="font-size: 12.5px; line-height: 1.8;">Active: <strong>${erpState.jobs.length + 143}</strong><br>In Assembly: <strong>6</strong><br>Completed This Week: <strong>8</strong><br>Awaiting Parts: <strong>3</strong></p>
         <button class="quick-action-btn btn-outline" style="width: 100%; margin-top: 10px;" onclick="downloadCSVReport('weekly')">Download CSV</button>
       </div>
 
@@ -1504,7 +1498,7 @@ function signConfidentialityDoc() {
   const currentUser = erpState.currentUser || { name: 'Active User', empId: 'NEX-EMP-9082', role: 'Lead Hydraulic Technician' };
   const acks = erpState.confidentialityDoc.acknowledgments || [];
   const now = new Date();
-  const dateStr = `${now.getDate().toString().padStart(2, '0')}-${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][now.getMonth()]}-${now.getFullYear()} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+  const dateStr = `${now.getDate().toString().padStart(2, '0')}-${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][now.getMonth()]}-${now.getFullYear()} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
 
   const existingIdx = acks.findIndex(a => a.name === currentUser.name || a.empId === currentUser.empId);
   const entry = {
@@ -2053,7 +2047,7 @@ function renderTodoList() {
 
   if (!erpState && typeof getERPData === 'function') {
     erpState = getERPData();
-  if (typeof window !== 'undefined') window.erpState = erpState;
+    if (typeof window !== 'undefined') window.erpState = erpState;
   }
   let list = (erpState && erpState.todoList) ? erpState.todoList : (typeof DEFAULT_DATA !== 'undefined' ? DEFAULT_DATA.todoList : []);
   const currentRole = (erpState && erpState.currentUser) ? erpState.currentUser.roleKey : 'workshop_manager';
@@ -2135,7 +2129,7 @@ function filterTodoList(filterType) {
 function toggleTodoComplete(todoId) {
   if (!erpState && typeof getERPData === 'function') {
     erpState = getERPData();
-  if (typeof window !== 'undefined') window.erpState = erpState;
+    if (typeof window !== 'undefined') window.erpState = erpState;
   }
   const item = (erpState && erpState.todoList) ? erpState.todoList.find(t => t.id === todoId) : null;
   if (item) {

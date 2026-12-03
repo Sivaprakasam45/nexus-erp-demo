@@ -12,7 +12,7 @@ const COMMON_ERP_MODULES = [
   { id: 'operations', num: '2', label: '2. Operation', icon: '⚙️', badge: '5', primaryRoles: ['workshop_manager'] },
   { id: 'inventory', num: '3', label: '3. Inventory', icon: '📦', badge: 'Stores', primaryRoles: ['purchaser'] },
   { id: 'purchase', num: '4', label: '4. Purchase', icon: '🛒', badge: '2', primaryRoles: ['purchaser', 'country_manager'] },
-  { id: 'technician', num: '5', label: '5. Job Holder', icon: '🔧', badge: 'Tech', primaryRoles: ['technician'] },
+  { id: 'technician', num: '5', label: '5. Job', icon: '🔧', badge: 'Tech', primaryRoles: ['technician'] },
   { id: 'reports', num: '6', label: '6. Reports', icon: '📑', badge: '', primaryRoles: ['workshop_manager', 'country_manager'] },
   { id: 'assets', num: '7', label: '7. Asset', icon: '🏭', badge: '', primaryRoles: ['receiving'] },
   { id: 'settings', num: '8', label: '8. Setting', icon: '🛡️', badge: 'IMS', primaryRoles: ['workshop_manager', 'qa_inspector', 'country_manager'] },
