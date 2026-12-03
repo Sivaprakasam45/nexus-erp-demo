@@ -581,19 +581,36 @@ window.updateStageUnitProgress = updateStageUnitProgress;
 
 function renderUnitProgressInputsHTML(stageKey, job) {
   const prog = getStageUnitProgress(job, stageKey);
+  const totalReceived = (job && job.quantityReceived) ? job.quantityReceived : '8 Units';
+  const stageActionVerbs = {
+    dismantling: 'dismantled',
+    cleaning: 'cleaned',
+    assembly_checklist: 'assembled',
+    test_report: 'tested',
+    pre_dispatch: 'cleared for dispatch'
+  };
+  const verb = stageActionVerbs[stageKey] || 'processed';
+
   return `
-    <div class="unit-progress-grid">
-      <div>
-        <label style="display:block; font-size: 11px; color: #34d399; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">Completed Unit:</label>
-        <input type="text" class="erp-input" value="${prog.completed}" oninput="updateStageUnitProgress('${job.id}', '${stageKey}', 'completed', this.value)" placeholder="e.g. 5 Units" style="width: 100%;" />
+    <div style="margin-top: 14px; padding: 12px; background: rgba(255, 255, 255, 0.025); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 6px;">
+        <span style="font-size: 11px; color: #38bdf8; text-transform: uppercase; font-weight: 800; letter-spacing: 0.4px;">
+          📊 Equipment Activity Count (Out of ${totalReceived} Received — ${verb} so far)
+        </span>
       </div>
-      <div>
-        <label style="display:block; font-size: 11px; color: #38bdf8; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">In Progress:</label>
-        <input type="text" class="erp-input" value="${prog.inProgress}" oninput="updateStageUnitProgress('${job.id}', '${stageKey}', 'inProgress', this.value)" placeholder="e.g. 2 Units" style="width: 100%;" />
-      </div>
-      <div>
-        <label style="display:block; font-size: 11px; color: #fbbf24; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">Pending Unit:</label>
-        <input type="text" class="erp-input" value="${prog.pending}" oninput="updateStageUnitProgress('${job.id}', '${stageKey}', 'pending', this.value)" placeholder="e.g. 1 Unit" style="width: 100%;" />
+      <div class="unit-progress-grid" style="margin-top: 0; padding: 0; border: none; background: transparent;">
+        <div>
+          <label style="display:block; font-size: 11px; color: #34d399; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">Completed Unit:</label>
+          <input type="text" class="erp-input" value="${prog.completed}" oninput="updateStageUnitProgress('${job.id}', '${stageKey}', 'completed', this.value)" placeholder="e.g. 5 / ${totalReceived}" style="width: 100%;" />
+        </div>
+        <div>
+          <label style="display:block; font-size: 11px; color: #38bdf8; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">In Progress:</label>
+          <input type="text" class="erp-input" value="${prog.inProgress}" oninput="updateStageUnitProgress('${job.id}', '${stageKey}', 'inProgress', this.value)" placeholder="e.g. 2" style="width: 100%;" />
+        </div>
+        <div>
+          <label style="display:block; font-size: 11px; color: #fbbf24; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">Pending Unit:</label>
+          <input type="text" class="erp-input" value="${prog.pending}" oninput="updateStageUnitProgress('${job.id}', '${stageKey}', 'pending', this.value)" placeholder="e.g. 1" style="width: 100%;" />
+        </div>
       </div>
     </div>
   `;
@@ -1081,9 +1098,6 @@ function getOpStepReceivingHTML(job) {
           <textarea id="recTechRemarks" class="erp-input" rows="2" oninput="updateJobField('${job.id}', 'technicianRemarks', this.value)" style="width: 100%; margin-top: 4px;">${job.technicianRemarks || 'Need approval'}</textarea>
         </div>
 
-        <!-- Issue 9: Completed Unit, In Progress, Pending Unit above Signature -->
-        ${renderUnitProgressInputsHTML('receiving', job)}
-
         <!-- Sign and Submit Flow -->
         <div style="margin-top: 16px;">
           ${job.receivingSigned ? `
@@ -1398,9 +1412,6 @@ function getOpStepInspectionHTML(job) {
         <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Remarks / Engineering Evaluation:</label>
         <textarea class="erp-input" rows="2" oninput="updateJobField('${job.id}', 'inspectionRemarks', this.value)" style="width: 100%; margin-top: 4px;">${job.inspectionRemarks || 'Comprehensive NDT liquid penetrant testing completed on weld joints. Bore honing to +0.25mm oversize is structurally approved within manufacturer allowable envelope. New induction hardened 4140 chrome rod and complete Viton seal kit mandatory to achieve 350-bar certified pressure rating.'}</textarea>
       </div>
-
-      <!-- Issue 9: Completed Unit, In Progress, Pending Unit above Signature -->
-      ${renderUnitProgressInputsHTML('initial_inspection', job)}
 
       <!-- Digital Signature Card -->
       <div class="digital-sign-card">
@@ -2378,7 +2389,6 @@ function generateInspectionReportPDF(jobId) {
   const body = document.getElementById('modalBody');
   const footer = document.getElementById('modalFooter');
   const observations = getInspectionObservations(job);
-  const prog = getStageUnitProgress(job, 'initial_inspection');
 
   title.textContent = `Initial Inspection Report (PDF Preview) - ${job.id}`;
   body.innerHTML = `
@@ -2441,13 +2451,6 @@ function generateInspectionReportPDF(jobId) {
 
       <div style="margin-top: 12px; font-size: 11.5px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 8px;">
         <strong>Engineering Remarks:</strong> ${job.inspectionRemarks || 'Comprehensive NDT liquid penetrant testing completed on weld joints. Bore honing approved.'}
-      </div>
-
-      <!-- Unit Status Above Signatures (Issue 9) -->
-      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; padding: 8px; background: #f1f5f9; border-radius: 4px; font-size: 11px;">
-        <div><strong>Completed unit:</strong> ${prog.completed}</div>
-        <div><strong>In progress:</strong> ${prog.inProgress}</div>
-        <div><strong>Pending unit:</strong> ${prog.pending}</div>
       </div>
 
       <!-- Digital Signature Stamps -->
@@ -2745,7 +2748,9 @@ function openStageReportModal(stageKey, jobId) {
 
   const stageTitle = stageNames[stageKey] || 'Stage';
   const materials = getJobReceivedMaterials(job);
-  const prog = getStageUnitProgress(job, stageKey);
+  const activityStages = ['dismantling', 'cleaning', 'assembly_checklist', 'test_report', 'pre_dispatch'];
+  const showUnitProgress = activityStages.includes(stageKey);
+  const prog = showUnitProgress ? getStageUnitProgress(job, stageKey) : null;
   const remarksVal = stageKey === 'dismantling'
     ? (job.dismantlingRemarks || 'Piston rod scored at 450mm mark. Honing and new induction hardened rod required.')
     : (stageKey === 'initial_inspection'
@@ -2813,10 +2818,11 @@ function openStageReportModal(stageKey, jobId) {
             <td class="label-col">Technician remarks</td>
             <td class="val-col">${remarksVal}</td>
           </tr>
-          <!-- Issue 9: Completed unit, In progress, Pending unit above Signature -->
+          ${showUnitProgress && prog ? `
+          <!-- Issue 9: Completed unit, In progress, Pending unit above Signature (Workshop Activities) -->
           <tr>
             <td class="label-col">Completed unit</td>
-            <td class="val-col" style="color: #16a34a;">${prog.completed}</td>
+            <td class="val-col" style="color: #16a34a;">${prog.completed} <span style="font-size:11px; color:#64748b; font-weight:normal;">(Out of ${job.quantityReceived || '8 Units'} received)</span></td>
           </tr>
           <tr>
             <td class="label-col">In progress</td>
@@ -2826,6 +2832,7 @@ function openStageReportModal(stageKey, jobId) {
             <td class="label-col">Pending unit</td>
             <td class="val-col" style="color: #d97706;">${prog.pending}</td>
           </tr>
+          ` : ''}
           <tr>
             <td class="label-col">Signatures</td>
             <td class="val-col" style="color: #16a34a;">
@@ -2884,7 +2891,13 @@ function openFullJobReportModal(jobId) {
   const footer = document.getElementById('modalFooter');
   const materials = getJobReceivedMaterials(job);
   const observations = getInspectionObservations(job);
-  const prog = getStageUnitProgress(job, currentOpStep || 'receiving');
+  const activitySummaries = [
+    { key: 'dismantling', label: 'Dismantling' },
+    { key: 'cleaning', label: 'Cleaning' },
+    { key: 'assembly_checklist', label: 'Assembly & Repair' },
+    { key: 'test_report', label: 'Testing' },
+    { key: 'pre_dispatch', label: 'Pre-dispatch' }
+  ].map(a => ({ ...a, prog: getStageUnitProgress(job, a.key) }));
 
   title.textContent = `Full Job Report - ${job.id}`;
 
@@ -3017,12 +3030,30 @@ function openFullJobReportModal(jobId) {
       <!-- Issue 14 & 18: Attached Proofing Pictures across all stages -->
       ${renderReportProofingPicturesHTML(job, null)}
 
-      <!-- Issue 9: Completed unit, In progress, Pending unit above Signature -->
-      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; padding: 10px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
-        <div><strong>Completed unit:</strong> <span style="color: #16a34a; font-weight: 800;">${prog.completed}</span></div>
-        <div><strong>In progress:</strong> <span style="color: #0284c7; font-weight: 800;">${prog.inProgress}</span></div>
-        <div><strong>Pending unit:</strong> <span style="color: #d97706; font-weight: 800;">${prog.pending}</span></div>
+      <!-- Issue 9: Activity Unit Progress Breakdown above Signature -->
+      <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin: 16px 0 6px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">
+        4. ACTIVITY UNIT PROGRESS (OUT OF ${job.quantityReceived || '8 UNITS'} RECEIVED):
       </div>
+      <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 14px; border: 1px solid #cbd5e1;">
+        <thead>
+          <tr style="background: #f1f5f9;">
+            <th style="padding: 5px; border: 1px solid #cbd5e1; text-align:left;">Workshop Activity</th>
+            <th style="padding: 5px; border: 1px solid #cbd5e1; text-align:center;">Completed Unit</th>
+            <th style="padding: 5px; border: 1px solid #cbd5e1; text-align:center;">In Progress</th>
+            <th style="padding: 5px; border: 1px solid #cbd5e1; text-align:center;">Pending Unit</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${activitySummaries.map(a => `
+            <tr>
+              <td style="padding: 5px; border: 1px solid #cbd5e1; font-weight:700;">${a.label}</td>
+              <td style="padding: 5px; border: 1px solid #cbd5e1; text-align:center; color:#16a34a; font-weight:700;">${a.prog.completed}</td>
+              <td style="padding: 5px; border: 1px solid #cbd5e1; text-align:center; color:#0284c7; font-weight:700;">${a.prog.inProgress}</td>
+              <td style="padding: 5px; border: 1px solid #cbd5e1; text-align:center; color:#d97706; font-weight:700;">${a.prog.pending}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
 
       <div style="display: flex; justify-content: space-between; margin-top: 20px; padding-top: 12px; border-top: 1px solid #cbd5e1; font-size: 11px;">
         <div>Signed by Lead Technician: <strong>${job.leadTechnician || 'Raj Kumar'} (Emp #TK-802)</strong></div>
