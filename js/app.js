@@ -191,8 +191,9 @@ function updateUserHeader() {
 // Permission Gate Checker
 function hasPermission(permissionKey) {
   const roleKey = erpState.currentUser.roleKey;
+  if (roleKey === 'country_manager') return true; // Country Manager has full application access
   const roleConfig = erpState.rbac[roleKey];
-  return roleConfig && roleConfig.permissions.includes(permissionKey);
+  return roleConfig && (roleConfig.permissions.includes('full_system_access') || roleConfig.permissions.includes(permissionKey));
 }
 
 function enforcePermission(permissionKey, callback) {
@@ -312,10 +313,10 @@ function renderCurrentTab() {
       viewHTML = getInvoicingViewHTML();
       break;
 
-    // Receiving Officer Views
+    // Asset Manager Views (Assets only — no Inward DN access)
     case 'receiving':
     case 'inward_dn':
-      viewHTML = getReceivingHubHTML();
+      viewHTML = roleKey === 'asset_manager' ? getAssetsViewHTML() : getReceivingHubHTML();
       break;
     case 'equipment_register':
       viewHTML = getAssetsViewHTML();
@@ -382,6 +383,7 @@ function renderCurrentTab() {
 }
 
 function formatPermissionTag(p) {
+  if (p === 'convert_job_to_service') return 'Convert Enquiry To Job';
   return p.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
 }
 
@@ -526,7 +528,7 @@ function getWorkshopDashboardHTML() {
           <div class="urgent-action-item">
             <div class="urgent-num">1.</div>
             <div style="flex: 1;">
-              <strong>Job #J000247 - Hard Chromed Rod Supplier Delay</strong>
+              <strong>Job #${idLinkHTML('J000247', 'job')} - Hard Chromed Rod Supplier Delay</strong>
               <p style="font-size: 11.5px; color: #cbd5e1; margin-top: 2px;">Cylinder induction-hardened rod delayed. PO-2026-782 requires authorization.</p>
             </div>
             <button class="quick-action-btn btn-accent" style="padding: 4px 10px; font-size: 11px;" onclick="switchTab('purchase')">Review PO →</button>
@@ -535,7 +537,7 @@ function getWorkshopDashboardHTML() {
           <div class="urgent-action-item">
             <div class="urgent-num">2.</div>
             <div style="flex: 1;">
-              <strong>Job #J000248 - Technical Assessment Ready</strong>
+              <strong>Job #${idLinkHTML('J000248', 'job')} - Technical Assessment Ready</strong>
               <p style="font-size: 11.5px; color: #cbd5e1; margin-top: 2px;">Lead Tech Raj Kumar completed dismantling & micrometer runout inspection. Costing pending.</p>
             </div>
             <button class="quick-action-btn btn-primary" style="padding: 4px 10px; font-size: 11px;" onclick="openCostEstimationModal('J000248')">Prepare Costing →</button>
@@ -544,12 +546,57 @@ function getWorkshopDashboardHTML() {
           <div class="urgent-action-item">
             <div class="urgent-num">3.</div>
             <div style="flex: 1;">
-              <strong>Enquiry #ENQ-2026-089 - Hydraulic Motor Arrived</strong>
+              <strong>Enquiry #${idLinkHTML('ENQ-2026-089', 'enquiry')} - Hydraulic Motor Arrived</strong>
               <p style="font-size: 11.5px; color: #cbd5e1; margin-top: 2px;">Inward DN registered by Alex Carter. Handover to Workshop Manager needed.</p>
             </div>
             <button class="quick-action-btn btn-success" style="padding: 4px 10px; font-size: 11px;" onclick="handoverToWorkshop('ENQ-2026-089')">Accept Handover →</button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Incoming Workshop Enquiries Assessment Queue -->
+    <div class="content-card" style="margin-bottom: 22px;">
+      <div class="card-header">
+        <h3>📥 Incoming Enquiries for Workshop Assessment</h3>
+        <span style="font-size: 12px; color: var(--cyan);">Accept / Reject Handovers &amp; Review Lead Tech Inspections</span>
+      </div>
+      <div class="table-responsive">
+        <table class="erp-table">
+          <thead>
+            <tr>
+              <th>Enquiry Ref</th>
+              <th>Customer</th>
+              <th>Equipment</th>
+              <th>Status</th>
+              <th>Workshop Manager Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${(erpState.enquiries || []).filter(e => ['Handed over to Workshop', 'Workshop Accepted', 'Workshop Rejected', 'Workshop Inprogress', 'Inspection Submitted to Manager'].includes(e.status)).map(enq => `
+              <tr>
+                <td>${idLinkHTML(enq.id, 'enquiry')}</td>
+                <td><strong>${enq.customer}</strong></td>
+                <td>${enq.equipment}</td>
+                <td><span class="status-pill ${getStatusClass(enq.status)}">${enq.status}</span></td>
+                <td>
+                  <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    ${enq.status === 'Handed over to Workshop' ? `
+                      <button class="quick-action-btn btn-success" style="padding: 3px 9px; font-size: 11px;" onclick="workshopAcceptEnquiry('${enq.id}')">✓ Workshop Accepted</button>
+                      <button class="quick-action-btn btn-danger" style="padding: 3px 9px; font-size: 11px;" onclick="workshopRejectEnquiry('${enq.id}')">✕ Workshop Rejected</button>
+                    ` : ''}
+                    ${['Workshop Accepted', 'Workshop Inprogress'].includes(enq.status) ? `
+                      <button class="quick-action-btn btn-outline" style="padding: 3px 9px; font-size: 11px;" onclick="selectedOpJobId='${enq.jobNo || enq.id}'; switchTab('operations');">⚙️ Assess in Operations ➔</button>
+                    ` : ''}
+                    ${enq.status === 'Inspection Submitted to Manager' ? `
+                      <button class="quick-action-btn btn-primary" style="padding: 3px 9px; font-size: 11px;" onclick="selectedOpJobId='${enq.jobNo || enq.id}'; currentOpStep='cost_estimations'; switchTab('operations');">💰 Review &amp; Estimate Cost ➔</button>
+                    ` : ''}
+                  </div>
+                </td>
+              </tr>
+            `).join('') || `<tr><td colspan="5" style="text-align:center; color:#64748b;">No enquiries pending workshop assessment.</td></tr>`}
+          </tbody>
+        </table>
       </div>
     </div>
 
@@ -576,7 +623,7 @@ function getWorkshopDashboardHTML() {
           <tbody>
             ${erpState.jobs.map(j => `
               <tr>
-                <td style="font-weight: 700; color: #38bdf8;">${j.id}</td>
+                <td>${idLinkHTML(j.id, 'job')}</td>
                 <td>${j.customer || 'Client'}</td>
                 <td>${j.equipment || 'Hydraulic Component'}</td>
                 <td><code>${j.serialNo || j.serialNumber || 'SN-8912'}</code></td>
@@ -682,7 +729,7 @@ function getExecutiveDashboardHTML() {
 
     return `
               <tr>
-                <td style="font-weight: 700; color: #38bdf8;">${j.id}</td>
+                <td>${idLinkHTML(j.id, 'job')}</td>
                 <td><strong>${j.customer}</strong></td>
                 <td>${j.equipment}</td>
                 <td>$${Number(subTotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
@@ -727,7 +774,7 @@ function getExecutiveDashboardHTML() {
             ${erpState.purchaseOrders.map(po => `
               <tr>
                 <td style="font-weight: 700; color: #38bdf8;">${po.poNo}</td>
-                <td>${po.jobNo}</td>
+                <td>${idLinkHTML(po.jobNo, 'job')}</td>
                 <td>${po.prNo}</td>
                 <td>${po.supplier}</td>
                 <td style="font-weight: 800;">$${po.amount.toLocaleString()}</td>
@@ -801,7 +848,7 @@ function getTechnicianConsoleHTML() {
               <div style="background: ${isSelected ? 'rgba(6, 182, 212, 0.12)' : 'rgba(255, 255, 255, 0.03)'}; border: 1px solid ${isSelected ? 'var(--cyan)' : 'var(--border-color)'}; border-radius: 8px; padding: 12px; cursor: pointer; transition: all 0.2s ease;"
                    onclick="loadTechnicianJobDetail('${j.id}')">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
-                  <strong style="color: #38bdf8;">${j.id}</strong>
+                  <strong>${idLinkHTML(j.id, 'job')}</strong>
                   <span class="status-pill ${getStatusClass(j.status)}">${j.status || 'In Progress'}</span>
                 </div>
                 <div style="font-size: 13px; font-weight: 600; margin: 4px 0; color: #f8fafc;">${j.equipment || 'Hydraulic Overhaul'}</div>
@@ -816,7 +863,7 @@ function getTechnicianConsoleHTML() {
       <div class="content-card" id="techJobConsoleArea">
         <div class="card-header">
           <div>
-            <h3>Active Bench: Job #${myJob.id}</h3>
+            <h3>Active Bench: Job #${idLinkHTML(myJob.id, 'job')}</h3>
             <p style="font-size: 12px; color: var(--text-muted);">${myJob.equipment || 'Hydraulic Cylinder'} (${myJob.model || 'Heavy Duty'}) | S/N: ${myJob.serialNo || myJob.serialNumber || '2026-HC-8912'}</p>
           </div>
           <span class="status-pill in-progress">Wrench-Time Active</span>
@@ -885,6 +932,8 @@ window.loadTechnicianJobDetail = loadTechnicianJobDetail;
 
 // 3D. SALES EXECUTIVE DASHBOARD
 function getSalesDashboardHTML() {
+  const convertedToJobCount = (erpState.jobs || []).filter(j => !j.isEnquiryAssessment && j.enquiryId).length;
+  const totalEnquiries = Math.max((erpState.enquiries || []).length, convertedToJobCount);
   return `
     <div class="page-header">
       <div>
@@ -893,6 +942,27 @@ function getSalesDashboardHTML() {
       </div>
       <div>
         <button class="quick-action-btn btn-primary" onclick="openNewEnquiryModal()">+ Create Customer Enquiry</button>
+      </div>
+    </div>
+
+    <!-- Sales KPI Flash Cards -->
+    <div class="kpi-grid-6" style="grid-template-columns: repeat(2, 1fr); margin-bottom: 22px;">
+      <div class="kpi-card amber">
+        <div class="kpi-info">
+          <span class="title">Total Customer Enquiries</span>
+          <h3 class="value">${totalEnquiries}</h3>
+          <span class="delta warning">Logged Commercial Requests</span>
+        </div>
+        <div class="kpi-icon-wrap">📩</div>
+      </div>
+
+      <div class="kpi-card cyan">
+        <div class="kpi-info">
+          <span class="title">Enquiries Converted to Job</span>
+          <h3 class="value">${convertedToJobCount}</h3>
+          <span class="delta positive">Active Service Jobs Created</span>
+        </div>
+        <div class="kpi-icon-wrap">⚙️</div>
       </div>
     </div>
 
@@ -917,20 +987,35 @@ function getSalesDashboardHTML() {
           <tbody>
             ${erpState.enquiries.map(enq => `
               <tr>
-                <td style="font-weight: 700; color: #38bdf8;">${enq.id}</td>
+                <td>${idLinkHTML(enq.id, 'enquiry')}</td>
                 <td><strong>${enq.customer}</strong></td>
                 <td>${enq.contactPerson}</td>
                 <td>${enq.equipment}</td>
                 <td><code>${enq.serialNo}</code></td>
                 <td><span class="status-pill ${getStatusClass(enq.status)}">${enq.status}</span></td>
                 <td>
-                  ${enq.status === 'Equipment Arrived' ? `
-                    <button class="quick-action-btn btn-accent" style="padding: 3px 8px; font-size: 11px;" onclick="handoverToWorkshop('${enq.id}', '${enq.receiptNo}')">
-                      Handover to Workshop ➔
-                    </button>
-                  ` : `
-                    <span style="font-size: 11.5px; color: var(--text-dim);">${enq.status}</span>
-                  `}
+                  <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                    <select class="erp-inline-select" style="width: auto; min-width: 175px; padding: 3px 6px; font-size: 11px;" onchange="updateEnquiryStatus('${enq.id}', this.value)">
+                      ${['Enquiry Created', 'Equipment Arrived', 'Handed over to Workshop', 'Workshop Accepted', 'Workshop Rejected', 'Workshop Inprogress', 'Inspection Submitted to Manager', 'Costing Sent to Sales', 'Quotation Sent', 'Customer Approved', 'Converted to Job', 'On Hold / Cancelled'].map(st => `
+                        <option value="${st}" ${enq.status === st ? 'selected' : ''}>${st}</option>
+                      `).join('')}
+                    </select>
+                    ${['Enquiry Created', 'Equipment Arrived', 'Workshop Rejected'].includes(enq.status) ? `
+                      <button class="quick-action-btn btn-accent" style="padding: 3px 8px; font-size: 11px;" onclick="handoverToWorkshop('${enq.id}')">
+                        Handover to Workshop ➔
+                      </button>
+                    ` : ''}
+                    ${enq.status === 'Costing Sent to Sales' ? `
+                      <button class="quick-action-btn btn-primary" style="padding: 3px 8px; font-size: 11px;" onclick="generateQuoteFromEnquiry('${enq.id}')">
+                        Generate Quote ➔
+                      </button>
+                    ` : ''}
+                    ${enq.status !== 'Converted to Job' ? `
+                      <button class="quick-action-btn btn-success" style="padding: 3px 8px; font-size: 11px;" onclick="openConvertEnquiryToJobModal('${enq.id}')">
+                        Convert to Job (Upload PO) ➔
+                      </button>
+                    ` : ''}
+                  </div>
                 </td>
               </tr>
             `).join('')}
@@ -962,9 +1047,9 @@ function getSalesDashboardHTML() {
             ${erpState.jobs.filter(j => j.quotations && j.quotations.length > 0).map(j => {
     return j.quotations.map(q => `
                 <tr>
-                  <td style="font-weight: 700; color: #38bdf8;">${q.quoteNo}</td>
+                  <td>${idLinkHTML(q.quoteNo, 'quotation')}</td>
                   <td><strong>${q.version}</strong></td>
-                  <td>${j.id}</td>
+                  <td>${idLinkHTML(j.id, 'job')}</td>
                   <td>${j.customer}</td>
                   <td style="font-weight: 800; color: #fbbf24;">$${(q.total || 0).toLocaleString()}</td>
                   <td>${q.discountPct}%</td>
@@ -1119,7 +1204,7 @@ function getInventoryPurchasingHTML() {
             ${erpState.jobs.filter(j => j.materialRequest && j.materialRequest.items).map(j => {
     return j.materialRequest.items.map(it => `
                 <tr>
-                  <td style="font-weight: 700; color: #38bdf8;">${j.id}</td>
+                  <td>${idLinkHTML(j.id, 'job')}</td>
                   <td><strong>${it.desc}</strong></td>
                   <td>${it.requestedQty}</td>
                   <td>${it.orderedQty}</td>
@@ -1172,7 +1257,7 @@ function getQADashboardHTML() {
           <tbody>
             ${erpState.jobs.filter(j => j.testing).map(j => `
               <tr>
-                <td style="font-weight: 700; color: #38bdf8;">${j.id}</td>
+                <td>${idLinkHTML(j.id, 'job')}</td>
                 <td><strong>${j.equipment}</strong></td>
                 <td>${j.customer}</td>
                 <td>350 Bar / 120 LPM / 10 Min</td>
@@ -1246,8 +1331,9 @@ function getAssetsViewHTML() {
         <h2>Equipment Master & Previous Service History</h2>
         <p>Serial Number, QR Code, and Barcode lookup for repeat equipment overhauls.</p>
       </div>
-      <div>
-        <button class="quick-action-btn btn-primary" onclick="simulateScanQR()">📷 Scan QR / Serial</button>
+      <div style="display: flex; gap: 10px;">
+        <button class="quick-action-btn btn-outline" onclick="simulateScanQR()">📷 Scan QR / Serial</button>
+        <button class="quick-action-btn btn-primary" onclick="openRegisterAssetModal()">+ Register Asset</button>
       </div>
     </div>
 
@@ -2090,13 +2176,13 @@ function renderTodoList() {
           <div style="flex: 1;" onclick="jumpToTodoStep('${item.jobRef}', '${item.step}')">
             <div style="display: flex; justify-content: space-between; align-items: flex-start;">
               <h4 style="margin: 0; font-size: 13px; font-weight: 700; color: #fff; text-decoration: ${isDone ? 'line-through' : 'none'}; cursor: pointer;">
-                ${item.title}
+                ${linkifyIds(item.title)}
               </h4>
               <span style="font-size: 10px; font-weight: 800; color: ${prioColor}; background: rgba(255, 255, 255, 0.05); padding: 2px 6px; border-radius: 4px;">
                 ${item.priority}
               </span>
             </div>
-            <p style="margin: 3px 0 0; font-size: 11.5px; color: #94a3b8;">${item.subtitle}</p>
+            <p style="margin: 3px 0 0; font-size: 11.5px; color: #94a3b8;">${linkifyIds(item.subtitle)}</p>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 10.5px; color: #64748b;">
               <span>Target: <strong>${item.due}</strong></span>
               <span style="color: #38bdf8; font-weight: 700; cursor: pointer;">Jump to Step ➔</span>
@@ -2167,7 +2253,11 @@ function openModal() {
 
 function closeModal() {
   const modal = document.getElementById('globalModal');
-  if (modal) modal.classList.remove('active');
+  if (modal) {
+    modal.classList.remove('active');
+    const card = modal.querySelector('.modal-card');
+    if (card) card.classList.remove('modal-wide');
+  }
 }
 
 function toggleUserDropdown() {
@@ -2199,8 +2289,8 @@ function renderNotificationList() {
 
   container.innerHTML = erpState.notifications.map(n => `
     <div class="notif-item ${n.unread ? 'unread' : ''}" onclick="markSingleNotifRead(${n.id})">
-      <div style="font-weight: 700; font-size: 12px; color: #ffffff;">${n.title}</div>
-      <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${n.desc}</div>
+      <div style="font-weight: 700; font-size: 12px; color: #ffffff;">${linkifyIds(n.title)}</div>
+      <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${linkifyIds(n.desc)}</div>
     </div>
   `).join('');
 }
@@ -2459,7 +2549,6 @@ function openNewEnquiryModal() {
 function handleNewEnquirySave() {
   const nextEnqNum = (erpState.enquiries ? erpState.enquiries.length + 1 : 2).toString().padStart(4, '0');
   const enqId = 'ENQ-' + nextEnqNum;
-  const jobId = 'J000' + (249 + (erpState.jobs ? erpState.jobs.length : 0));
 
   const cust = document.getElementById('mCust').value;
   const contact = document.getElementById('mContact').value;
@@ -2475,64 +2564,28 @@ function handleNewEnquirySave() {
   const newEnq = {
     id: enqId,
     customer: cust,
+    contactPerson: contact,
     contactNumber: contact,
     salesPerson: sales,
     priority: priority,
+    serialNo: serial,
     serialNumber: serial,
     equipment: equipType,
     manufacturer: manufacturer,
     model: model,
+    complaint: complaint,
     problem: complaint,
     targetDate: targetDate,
-    status: 'Inward Receiving',
-    date: '28-Nov-2026'
-  };
-
-  const newJob = {
-    id: jobId,
-    enquiryId: enqId,
-    customer: cust,
-    contactNumber: contact,
-    salesPerson: sales,
-    priority: priority,
-    equipment: equipType,
-    manufacturer: manufacturer,
-    model: model,
-    serialNumber: serial,
-    problem: complaint,
-    targetDate: targetDate,
-    status: 'In Progress',
-    stage: 'Receiving',
-    technician: 'Raj Kumar',
-    date: '28-Nov-2026',
-    customerDnNo: 'Thabk / DN-2026-991',
-    quantityReceived: '8 Units',
-    conditionAtReceiving: 'Right',
-    accessoriesReceived: 'Ghjjb / Port Plugs & Hardware',
-    missingAccessories: '-NA-',
-    technicianRemarks: 'Need approval',
-    bore: '180 mm',
-    rod: '80 mm',
-    stroke: '1,200 mm',
-    testPressure: '310 Bar',
-    sealKit: 'Need new (Viton heavy-duty)',
-    labourCharge: '$1,530.00',
-    partsUsed: [
-      { name: 'Parker PVP Viton Seal Kit', qty: '1 Kit' },
-      { name: 'FAG High-Load Shaft Bearing', qty: '2 Pcs' }
-    ]
+    status: 'Enquiry Created',
+    date: new Date().toISOString().slice(0, 10)
   };
 
   erpState.enquiries.unshift(newEnq);
-  erpState.jobs.unshift(newJob);
-  selectedOpJobId = jobId;
-  currentOpStep = 'receiving';
   saveERPData(erpState);
   closeModal();
-  showToast(`Enquiry ${enqId} created & Job ${jobId} initialized in Receiving!`, 'success');
+  showToast(`Enquiry ${enqId} created! Handover to Workshop for technical assessment before converting to Job.`, 'success');
 
-  // Jump straight to the job stage report workflow
-  currentTab = 'operations';
+  currentTab = 'sales';
   renderSidebarForActiveRole();
   renderCurrentTab();
 }
@@ -2786,13 +2839,422 @@ function viewInwardDNDoc(recNo) {
   showToast(`Inward Delivery Note for ${recNo} displayed.`, 'info');
 }
 
-function viewQuotationDoc(jobId) {
-  showToast(`Quotation document for ${jobId} displayed.`, 'info');
+/**
+ * Build a clickable ID link for Enquiries, Jobs, or Quotations.
+ */
+function idLinkHTML(id, kind, displayLabel) {
+  if (!id) return '-';
+  const escId = String(id).replace(/'/g, "\\'");
+  const label = displayLabel !== undefined ? displayLabel : id;
+  let fn = 'openJobDetailModal';
+  if (kind === 'enquiry') fn = 'openEnquiryDetailModal';
+  else if (kind === 'quotation') fn = 'openQuotationDetailModal';
+  return `<span class="id-link" role="button" tabindex="0" onclick="event.stopPropagation(); ${fn}('${escId}')" title="View full details for ${String(id).replace(/"/g, '&quot;')}">${label}</span>`;
+}
+
+/**
+ * Turn inline Enquiry (ENQ-...), Job (J000...), and Quotation (QT-...) IDs inside text into clickable links.
+ */
+function linkifyIds(text) {
+  if (!text) return '';
+  return String(text)
+    .replace(/\b(ENQ-[A-Z0-9-]+)\b/gi, m => idLinkHTML(m, 'enquiry'))
+    .replace(/\b(QT-[A-Z0-9-]+)\b/gi, m => idLinkHTML(m, 'quotation'))
+    .replace(/\b(J0\d{4,})\b/g, m => idLinkHTML(m, 'job'));
+}
+
+/**
+ * Open full-detail popup modal for a Customer Enquiry ID.
+ */
+function openEnquiryDetailModal(enqId) {
+  if (!erpState && typeof getERPData === 'function') erpState = getERPData();
+  const enquiries = (erpState && erpState.enquiries) ? erpState.enquiries : [];
+  const jobs = (erpState && erpState.jobs) ? erpState.jobs : [];
+  const receipts = (erpState && erpState.equipmentReceipts) ? erpState.equipmentReceipts : [];
+
+  const enq = enquiries.find(e => e.id === enqId);
+  const linkedJob = enq && enq.jobNo
+    ? jobs.find(j => j.id === enq.jobNo)
+    : jobs.find(j => j.enquiryId === enqId);
+  const linkedReceipt = receipts.find(r => r.enquiryId === enqId || (enq && r.receiptNo === enq.receiptNo));
+
+  const title = document.getElementById('modalTitle');
+  const body = document.getElementById('modalBody');
+  const footer = document.getElementById('modalFooter');
+  const modal = document.getElementById('globalModal');
+  const card = modal ? modal.querySelector('.modal-card') : null;
+  if (card) card.classList.add('modal-wide');
+
+  if (!enq && !linkedJob) {
+    title.textContent = `Enquiry Details: ${enqId}`;
+    body.innerHTML = `<p style="color: #cbd5e1;">No detailed record found for Enquiry <strong>${enqId}</strong>.</p>`;
+    footer.innerHTML = `<button class="quick-action-btn btn-outline" onclick="closeModal()">Close</button>`;
+    openModal();
+    return;
+  }
+
+  const record = enq || linkedJob;
+  title.textContent = `Customer Enquiry Details - ${record.id || enqId}`;
+
+  body.innerHTML = `
+    <div class="detail-banner">
+      <div>
+        <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Customer Enquiry Reference</div>
+        <div style="font-size: 20px; font-weight: 800; color: #38bdf8;">${enq ? enq.id : enqId}</div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <span class="status-pill ${getStatusClass(record.status)}">${record.status || 'Active'}</span>
+        ${record.priority ? `<span class="badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; padding: 4px 10px; border-radius: 6px; font-size: 11px;">Priority: ${record.priority}</span>` : ''}
+      </div>
+    </div>
+
+    <div class="detail-section-title">📩 Customer & Enquiry Overview</div>
+    <div class="detail-kv-grid">
+      <div class="detail-kv-item"><label>Customer Name</label><div class="val">${record.customer || '-'}</div></div>
+      <div class="detail-kv-item"><label>Contact Person / No</label><div class="val">${record.contactPerson || record.contactNumber || '-'}</div></div>
+      <div class="detail-kv-item"><label>Phone / Email</label><div class="val">${[record.phone, record.email].filter(Boolean).join(' • ') || '-'}</div></div>
+      <div class="detail-kv-item"><label>Enquiry Date</label><div class="val">${record.date || record.createdDate || '-'}</div></div>
+      <div class="detail-kv-item"><label>Sales Representative</label><div class="val">${record.salesPerson || record.salesperson || 'Alex Turner'}</div></div>
+      <div class="detail-kv-item"><label>Target Completion</label><div class="val">${record.targetDate || 'Pending Confirmation'}</div></div>
+      <div class="detail-kv-item"><label>Equipment Type</label><div class="val">${record.equipment || '-'}</div></div>
+      <div class="detail-kv-item"><label>Manufacturer &amp; Model</label><div class="val">${[record.manufacturer, record.model].filter(Boolean).join(' / ') || '-'}</div></div>
+      <div class="detail-kv-item"><label>Serial Number</label><div class="val"><code>${record.serialNo || record.serialNumber || '-'}</code></div></div>
+    </div>
+
+    <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px;">
+      <div style="font-size: 10.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">Reported Issue / Scope of Enquiry</div>
+      <div style="font-size: 13px; color: #f8fafc; margin-top: 4px; line-height: 1.5;">${record.complaint || record.problem || 'Standard inspection and overhaul required.'}</div>
+    </div>
+
+    ${linkedReceipt ? `
+      <div class="detail-section-title">📦 Inward Receiving &amp; Delivery Note</div>
+      <div class="detail-kv-grid">
+        <div class="detail-kv-item"><label>Receipt No</label><div class="val" style="color: #38bdf8;">${linkedReceipt.receiptNo}</div></div>
+        <div class="detail-kv-item"><label>Customer Inward DN</label><div class="val" style="color: #fbbf24;">${linkedReceipt.inwardDeliveryNoteNo || '-'}</div></div>
+        <div class="detail-kv-item"><label>Received By / Date</label><div class="val">${linkedReceipt.receivedBy || '-'} (${linkedReceipt.receivedDate || '-'})</div></div>
+      </div>
+    ` : ''}
+
+    ${linkedJob ? `
+      <div class="detail-section-title">⚙️ Linked Workshop Service Job</div>
+      <div class="detail-kv-grid">
+        <div class="detail-kv-item"><label>Linked Job ID</label><div class="val">${idLinkHTML(linkedJob.id, 'job')}</div></div>
+        <div class="detail-kv-item"><label>Current Stage / Status</label><div class="val">${linkedJob.stage || linkedJob.status || 'In Progress'}</div></div>
+        <div class="detail-kv-item"><label>Lead Technician</label><div class="val" style="color: #34d399;">${linkedJob.leadTechnician || linkedJob.technician || 'Raj Kumar'}</div></div>
+      </div>
+    ` : ''}
+  `;
+
+  footer.innerHTML = `
+    <button class="quick-action-btn btn-outline" onclick="closeModal()">Close</button>
+    ${enq && enq.status === 'Equipment Arrived' ? `
+      <button class="quick-action-btn btn-success" onclick="handoverToWorkshop('${enq.id}'); closeModal();">Handover to Workshop ➔</button>
+    ` : ''}
+    ${linkedJob ? `
+      <button class="quick-action-btn btn-primary" onclick="openJobDetailModal('${linkedJob.id}')">View Job ${linkedJob.id} ➔</button>
+    ` : ''}
+  `;
+
+  openModal();
+}
+
+/**
+ * Open full-detail popup modal for a Service Job ID.
+ */
+function openJobDetailModal(jobId) {
+  if (!erpState && typeof getERPData === 'function') erpState = getERPData();
+  const jobs = (erpState && erpState.jobs) ? erpState.jobs : [];
+  const job = jobs.find(j => j.id === jobId);
+
+  const title = document.getElementById('modalTitle');
+  const body = document.getElementById('modalBody');
+  const footer = document.getElementById('modalFooter');
+  const modal = document.getElementById('globalModal');
+  const card = modal ? modal.querySelector('.modal-card') : null;
+  if (card) card.classList.add('modal-wide');
+
+  if (!job) {
+    title.textContent = `Job Details: ${jobId}`;
+    body.innerHTML = `<p style="color: #cbd5e1;">No detailed record found for Job <strong>${jobId}</strong>.</p>`;
+    footer.innerHTML = `<button class="quick-action-btn btn-outline" onclick="closeModal()">Close</button>`;
+    openModal();
+    return;
+  }
+
+  const materials = typeof getJobReceivedMaterials === 'function'
+    ? getJobReceivedMaterials(job)
+    : (job.receivedMaterials || job.partsUsed || []);
+  const completedStages = Array.isArray(job.completedStages) ? job.completedStages : [];
+  const quotes = Array.isArray(job.quotations) ? job.quotations : [];
+
+  title.textContent = `Service Job Full Details - ${job.id}`;
+
+  body.innerHTML = `
+    <div class="detail-banner">
+      <div>
+        <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Service Job Reference</div>
+        <div style="font-size: 20px; font-weight: 800; color: #38bdf8;">
+          ${job.id}
+          ${job.enquiryId ? `<span style="font-size: 13px; color: #94a3b8; font-weight: 600; margin-left: 8px;">(Enquiry: ${idLinkHTML(job.enquiryId, 'enquiry')})</span>` : ''}
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <span class="status-pill ${getStatusClass(job.status)}">${job.status || 'In Progress'}</span>
+        ${job.stage ? `<span class="badge" style="background: rgba(6, 182, 212, 0.2); color: #38bdf8; padding: 4px 10px; border-radius: 6px; font-size: 11px;">Stage: ${job.stage}</span>` : ''}
+        ${job.priority ? `<span class="badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; padding: 4px 10px; border-radius: 6px; font-size: 11px;">${job.priority} Priority</span>` : ''}
+      </div>
+    </div>
+
+    <div class="detail-section-title">📋 Client, Equipment &amp; Operations Profile</div>
+    <div class="detail-kv-grid">
+      <div class="detail-kv-item"><label>Customer</label><div class="val">${job.customer || '-'}</div></div>
+      <div class="detail-kv-item"><label>Equipment &amp; Type</label><div class="val">${job.equipment || '-'}</div></div>
+      <div class="detail-kv-item"><label>Manufacturer &amp; Model</label><div class="val">${[job.manufacturer, job.model].filter(Boolean).join(' / ') || '-'}</div></div>
+      <div class="detail-kv-item"><label>Serial Number</label><div class="val"><code>${job.serialNo || job.serialNumber || '-'}</code></div></div>
+      <div class="detail-kv-item"><label>Lead Technician</label><div class="val" style="color: #34d399;">${job.leadTechnician || job.technician || 'Raj Kumar'}</div></div>
+      <div class="detail-kv-item"><label>Sales Executive</label><div class="val">${job.salesperson || job.salesPerson || 'Alex Turner'}</div></div>
+      <div class="detail-kv-item"><label>Created / Intake Date</label><div class="val">${job.createdDate || job.date || '-'}</div></div>
+      <div class="detail-kv-item"><label>Target Completion</label><div class="val">${job.targetDate || '-'}</div></div>
+      <div class="detail-kv-item"><label>Receipt / Customer DN</label><div class="val">${[job.receiptNo, job.customerDnNo].filter(Boolean).join(' / ') || '-'}</div></div>
+      <div class="detail-kv-item"><label>Quantity Received</label><div class="val">${job.quantityReceived || '1 Unit'}</div></div>
+      <div class="detail-kv-item"><label>Dimensions (Bore / Rod / Stroke)</label><div class="val">${job.bore || '-'} / ${job.rod || '-'} / ${job.stroke || '-'}</div></div>
+      <div class="detail-kv-item"><label>Test Pressure</label><div class="val">${job.testPressure || '350 Bar'}</div></div>
+    </div>
+
+    <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px;">
+      <div style="font-size: 10.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">Reported Complaint &amp; Technical Remarks</div>
+      <div style="font-size: 13px; color: #f8fafc; margin-top: 4px; line-height: 1.5;">
+        <strong>Complaint:</strong> ${job.complaint || job.problem || '-'}<br>
+        ${job.inspectionRemarks || job.technicianRemarks ? `<span style="color: #cbd5e1;"><strong>Remarks:</strong> ${job.inspectionRemarks || job.technicianRemarks}</span>` : ''}
+      </div>
+    </div>
+
+    ${completedStages.length > 0 ? `
+      <div style="margin-bottom: 14px;">
+        <div class="detail-section-title">✓ Completed Workflow Stages (${completedStages.length})</div>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+          ${completedStages.map(st => `<span class="rbac-tag" style="border-color: rgba(16,185,129,0.4); color: #34d399;">✓ ${st.replace(/_/g, ' ')}</span>`).join('')}
+        </div>
+      </div>
+    ` : ''}
+
+    ${materials.length > 0 ? `
+      <div class="detail-section-title">📦 Materials / Received Items (${materials.length})</div>
+      <div class="table-responsive" style="margin-bottom: 14px;">
+        <table class="erp-table">
+          <thead><tr><th>Item / Description</th><th>Serial / Part No</th><th>Qty</th></tr></thead>
+          <tbody>
+            ${materials.map(m => `
+              <tr>
+                <td><strong>${m.name || 'Component'}</strong></td>
+                <td><code>${m.serialNo || '-'}</code></td>
+                <td>${m.qty || '1'} ${m.uom || ''}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    ` : ''}
+
+    ${quotes.length > 0 ? `
+      <div class="detail-section-title">📑 Linked Commercial Quotations (${quotes.length})</div>
+      <div class="table-responsive">
+        <table class="erp-table">
+          <thead><tr><th>Quote Ref</th><th>Revision</th><th>Date</th><th>Total</th><th>Status</th></tr></thead>
+          <tbody>
+            ${quotes.map(q => `
+              <tr>
+                <td>${idLinkHTML(q.quoteNo, 'quotation')}</td>
+                <td>${q.version}</td>
+                <td>${q.date}</td>
+                <td style="font-weight: 800; color: #fbbf24;">$${(q.total || 0).toLocaleString()}</td>
+                <td><span class="status-pill ${getStatusClass(q.status)}">${q.status}</span></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    ` : ''}
+  `;
+
+  footer.innerHTML = `
+    <button class="quick-action-btn btn-outline" onclick="closeModal()">Close</button>
+    ${typeof openFullJobReportModal === 'function' ? `
+      <button class="quick-action-btn btn-outline" onclick="openFullJobReportModal('${job.id}')">📄 Full Job Report</button>
+    ` : ''}
+    <button class="quick-action-btn btn-primary" onclick="closeModal(); selectedOpJobId='${job.id}'; if (typeof selectOpJob === 'function') { switchTab('operations'); selectOpJob('${job.id}'); } else { switchTab('operations'); }">
+      ⚙️ Open in Operations ➔
+    </button>
+  `;
+
+  openModal();
+}
+
+/**
+ * Open full-detail popup modal for a Quotation ID (Quote Ref).
+ */
+function openQuotationDetailModal(quoteNoOrJobId, quoteNoOpt) {
+  if (!erpState && typeof getERPData === 'function') erpState = getERPData();
+  const jobs = (erpState && erpState.jobs) ? erpState.jobs : [];
+  let targetJob = null;
+  let targetQuote = null;
+
+  if (quoteNoOpt) {
+    targetJob = jobs.find(j => j.id === quoteNoOrJobId) || null;
+    if (targetJob && Array.isArray(targetJob.quotations)) {
+      targetQuote = targetJob.quotations.find(q => q.quoteNo === quoteNoOpt) || targetJob.quotations[0];
+    }
+  }
+  if (!targetQuote) {
+    for (const j of jobs) {
+      if (!Array.isArray(j.quotations)) continue;
+      const found = j.quotations.find(q => q.quoteNo === quoteNoOrJobId);
+      if (found) {
+        targetJob = j;
+        targetQuote = found;
+        break;
+      }
+    }
+  }
+
+  const title = document.getElementById('modalTitle');
+  const body = document.getElementById('modalBody');
+  const footer = document.getElementById('modalFooter');
+  const modal = document.getElementById('globalModal');
+  const card = modal ? modal.querySelector('.modal-card') : null;
+  if (card) card.classList.add('modal-wide');
+
+  if (!targetQuote || !targetJob) {
+    title.textContent = `Quotation Details: ${quoteNoOpt || quoteNoOrJobId}`;
+    body.innerHTML = `<p style="color: #cbd5e1;">No detailed quotation found for <strong>${quoteNoOpt || quoteNoOrJobId}</strong>.</p>`;
+    footer.innerHTML = `<button class="quick-action-btn btn-outline" onclick="closeModal()">Close</button>`;
+    openModal();
+    return;
+  }
+
+  title.textContent = `Commercial Quotation Details - ${targetQuote.quoteNo}`;
+
+  body.innerHTML = `
+    <div class="detail-banner">
+      <div>
+        <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Quotation Reference &amp; Revision</div>
+        <div style="font-size: 20px; font-weight: 800; color: #38bdf8;">
+          ${targetQuote.quoteNo}
+          <span style="font-size: 13px; color: #cbd5e1; font-weight: 600; margin-left: 8px;">• ${targetQuote.version}</span>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span class="status-pill ${getStatusClass(targetQuote.status)}">${targetQuote.status}</span>
+      </div>
+    </div>
+
+    <div class="detail-section-title">💼 Commercial &amp; Job Reference</div>
+    <div class="detail-kv-grid">
+      <div class="detail-kv-item"><label>Customer</label><div class="val">${targetJob.customer || '-'}</div></div>
+      <div class="detail-kv-item"><label>Linked Job ID</label><div class="val">${idLinkHTML(targetJob.id, 'job')}</div></div>
+      <div class="detail-kv-item"><label>Linked Enquiry ID</label><div class="val">${targetJob.enquiryId ? idLinkHTML(targetJob.enquiryId, 'enquiry') : '-'}</div></div>
+      <div class="detail-kv-item"><label>Quotation Date</label><div class="val">${targetQuote.date || '-'}</div></div>
+      <div class="detail-kv-item"><label>Equipment &amp; Model</label><div class="val">${targetJob.equipment || '-'} (${targetJob.model || 'STD'})</div></div>
+      <div class="detail-kv-item"><label>Sales Executive</label><div class="val">${targetJob.salesperson || targetJob.salesPerson || 'Alex Turner'}</div></div>
+      <div class="detail-kv-item"><label>Customer PO</label><div class="val">${targetQuote.customerPO || 'Pending PO'}</div></div>
+      <div class="detail-kv-item"><label>Approved By (CM)</label><div class="val" style="color: #34d399;">${targetQuote.approvedByCM || 'Pending Review'}</div></div>
+      <div class="detail-kv-item"><label>Timestamp</label><div class="val">${targetQuote.approvedDate || targetQuote.sentDate || '-'}</div></div>
+    </div>
+
+    <div class="detail-section-title">💰 Financial Summary</div>
+    <div class="detail-kv-grid" style="grid-template-columns: repeat(4, 1fr);">
+      <div class="detail-kv-item"><label>Subtotal</label><div class="val">$${Number(targetQuote.subtotal || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div></div>
+      <div class="detail-kv-item"><label>Discount (${targetQuote.discountPct || 0}%)</label><div class="val" style="color: #f87171;">-$${Number(targetQuote.discountAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div></div>
+      <div class="detail-kv-item"><label>VAT (${targetQuote.vatPct || 5}%)</label><div class="val">$${Number(targetQuote.vatAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div></div>
+      <div class="detail-kv-item"><label>Total Amount</label><div class="val" style="font-size: 16px; font-weight: 900; color: #fbbf24;">$${Number(targetQuote.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div></div>
+    </div>
+
+    ${targetJob.quotations && targetJob.quotations.length > 1 ? `
+      <div class="detail-section-title">🗂️ Revision History for ${targetJob.id}</div>
+      <div class="table-responsive">
+        <table class="erp-table">
+          <thead><tr><th>Quote Ref</th><th>Revision</th><th>Discount</th><th>Total</th><th>Status</th></tr></thead>
+          <tbody>
+            ${targetJob.quotations.map(q => `
+              <tr>
+                <td>${idLinkHTML(q.quoteNo, 'quotation')}</td>
+                <td>${q.version}</td>
+                <td>${q.discountPct}%</td>
+                <td style="font-weight: 700; color: #fbbf24;">$${(q.total || 0).toLocaleString()}</td>
+                <td><span class="status-pill ${getStatusClass(q.status)}">${q.status}</span></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    ` : ''}
+  `;
+
+  footer.innerHTML = `
+    <button class="quick-action-btn btn-outline" onclick="closeModal()">Close</button>
+    <button class="quick-action-btn btn-outline" onclick="window.print(); showToast('Printing Quotation ${targetQuote.quoteNo}...', 'info');">🖨️ Print</button>
+    <button class="quick-action-btn btn-primary" onclick="openJobDetailModal('${targetJob.id}')">View Job ${targetJob.id} ➔</button>
+  `;
+
+  openModal();
+}
+
+window.openEnquiryDetailModal = openEnquiryDetailModal;
+window.openJobDetailModal = openJobDetailModal;
+window.openQuotationDetailModal = openQuotationDetailModal;
+window.linkifyIds = linkifyIds;
+
+function viewQuotationDoc(jobId, quoteNo) {
+  openQuotationDetailModal(jobId, quoteNo);
 }
 
 function viewAssetHistoryModal(astId) {
   showToast(`Asset historical overhaul log for ${astId} loaded.`, 'info');
 }
+
+function openRegisterAssetModal() {
+  const title = document.getElementById('modalTitle');
+  const body = document.getElementById('modalBody');
+  const footer = document.getElementById('modalFooter');
+  const nextNum = (erpState.assets ? erpState.assets.length + 1 : 1).toString().padStart(3, '0');
+  const assetId = `AST-2026-${nextNum}`;
+
+  title.textContent = 'Register Equipment Asset';
+  body.innerHTML = `
+    <div class="form-grid">
+      <div class="form-group"><label>Asset ID</label><input type="text" id="mAssetId" value="${assetId}" readonly></div>
+      <div class="form-group"><label>Serial Number</label><input type="text" id="mAssetSerial" value="SN-${Date.now().toString().slice(-5)}"></div>
+      <div class="form-group"><label>Equipment Description</label><input type="text" id="mAssetDesc" placeholder="e.g. Hydraulic Cylinder 350-Bar" value="Hydraulic Cylinder 350-Bar"></div>
+      <div class="form-group"><label>Customer / Owner</label><input type="text" id="mAssetCustomer" placeholder="e.g. Riverside Plant" value="Riverside Plant"></div>
+    </div>
+  `;
+  footer.innerHTML = `
+    <button class="quick-action-btn btn-outline" onclick="closeModal()">Cancel</button>
+    <button class="quick-action-btn btn-primary" onclick="handleRegisterAssetSave()">Save Asset</button>
+  `;
+  openModal();
+}
+
+function handleRegisterAssetSave() {
+  const assetId = document.getElementById('mAssetId').value;
+  const serialNo = document.getElementById('mAssetSerial').value;
+  const description = document.getElementById('mAssetDesc').value;
+  const customer = document.getElementById('mAssetCustomer').value;
+  if (!erpState.assets) erpState.assets = [];
+  erpState.assets.unshift({
+    assetId,
+    serialNo,
+    description,
+    customer,
+    lastServiceDate: new Date().toISOString().slice(0, 10)
+  });
+  saveERPData(erpState);
+  closeModal();
+  renderCurrentTab();
+  showToast(`Asset ${assetId} registered in Assets Master!`, 'success');
+}
+window.openRegisterAssetModal = openRegisterAssetModal;
+window.handleRegisterAssetSave = handleRegisterAssetSave;
 
 function openLGRNModal() {
   enforcePermission('create_lgrn', () => {
@@ -2823,11 +3285,252 @@ function handoverToWorkshop(enqId) {
 }
 
 function convertQuoteToJob(jobId) {
-  enforcePermission('convert_job_to_service', () => {
-    showToast(`Job ${jobId} confirmed by customer and converted to Service Job!`, 'success');
-    renderCurrentTab();
+  enforcePermission('convert_service_to_job', () => {
+    const job = (erpState.jobs || []).find(j => j.id === jobId);
+    const enqId = (job && job.enquiryId) ? job.enquiryId : jobId;
+    openConvertEnquiryToJobModal(enqId);
   });
 }
+
+function updateEnquiryStatus(enqId, newStatus) {
+  if (newStatus === 'Converted to Job') {
+    openConvertEnquiryToJobModal(enqId);
+    return;
+  }
+  if (newStatus === 'Workshop Accepted') {
+    return workshopAcceptEnquiry(enqId);
+  }
+  if (newStatus === 'Workshop Rejected') {
+    return workshopRejectEnquiry(enqId);
+  }
+  const enq = (erpState.enquiries || []).find(e => e.id === enqId);
+  if (!enq) return;
+  enq.status = newStatus;
+  saveERPData(erpState);
+  renderCurrentTab();
+  showToast(`Enquiry ${enqId} status updated to "${newStatus}".`, 'success');
+}
+
+function workshopAcceptEnquiry(enqId) {
+  enforcePermission('accept_handover', () => {
+    const enq = (erpState.enquiries || []).find(e => e.id === enqId);
+    if (!enq) return;
+    enq.status = 'Workshop Accepted';
+
+    let assessRec = (erpState.jobs || []).find(j => j.enquiryId === enq.id || j.id === enq.id);
+    if (!assessRec) {
+      assessRec = {
+        id: enq.id,
+        enquiryId: enq.id,
+        isEnquiryAssessment: true,
+        customer: enq.customer,
+        contactNumber: enq.phone || enq.contactNumber || '',
+        salesPerson: enq.salesPerson || 'Alex Turner',
+        priority: enq.priority || 'High',
+        equipment: enq.equipment || 'Hydraulic Equipment',
+        manufacturer: enq.manufacturer || 'Parker Hannifin',
+        model: enq.model || 'STD-HYD',
+        serialNo: enq.serialNo || enq.serialNumber || 'SN-ASSESS',
+        complaint: enq.complaint || enq.problem || 'Technical inspection & assessment',
+        targetDate: enq.targetDate || '05-Dec-2026',
+        status: 'Workshop Accepted',
+        stage: 'Receiving',
+        leadTechnician: 'Raj Kumar',
+        date: enq.date || new Date().toISOString().slice(0, 10)
+      };
+      erpState.jobs.unshift(assessRec);
+      enq.jobNo = assessRec.id;
+    } else {
+      assessRec.status = 'Workshop Accepted';
+    }
+
+    if (erpState.notifications) {
+      erpState.notifications.unshift({
+        id: `NT-${Date.now()}`,
+        title: `Enquiry ${enq.id} Accepted by Workshop Manager`,
+        desc: `Passed to Lead Technician for inspection & assessment in Operations.`,
+        time: 'Just now',
+        unread: true
+      });
+    }
+    saveERPData(erpState);
+    if (typeof updateTopbarNotifications === 'function') updateTopbarNotifications();
+    renderCurrentTab();
+    showToast(`Enquiry ${enqId} marked "Workshop Accepted" & passed to Lead Technician for assessment!`, 'success');
+  });
+}
+
+function workshopRejectEnquiry(enqId) {
+  enforcePermission('accept_handover', () => {
+    const enq = (erpState.enquiries || []).find(e => e.id === enqId);
+    if (!enq) return;
+    enq.status = 'Workshop Rejected';
+    if (erpState.notifications) {
+      erpState.notifications.unshift({
+        id: `NT-${Date.now()}`,
+        title: `Enquiry ${enq.id} Rejected by Workshop Manager`,
+        desc: `Returned to Sales Executive for commercial review.`,
+        time: 'Just now',
+        unread: true
+      });
+    }
+    saveERPData(erpState);
+    if (typeof updateTopbarNotifications === 'function') updateTopbarNotifications();
+    renderCurrentTab();
+    showToast(`Enquiry ${enqId} marked "Workshop Rejected".`, 'warning');
+  });
+}
+
+function generateQuoteFromEnquiry(enqId) {
+  enforcePermission('send_quotation', () => {
+    const enq = (erpState.enquiries || []).find(e => e.id === enqId);
+    if (!enq) return;
+    enq.status = 'Quotation Sent';
+    const assessRec = (erpState.jobs || []).find(j => j.enquiryId === enqId || j.id === enqId);
+    if (assessRec) {
+      if (!Array.isArray(assessRec.quotations)) assessRec.quotations = [];
+      const quoteNo = `QT-2026-${enq.id.replace(/[^0-9]/g, '').slice(-4) || '0999'}-R0`;
+      if (!assessRec.quotations.some(q => q.quoteNo === quoteNo)) {
+        assessRec.quotations.push({
+          version: 'Rev 0 (Initial)',
+          quoteNo,
+          date: new Date().toISOString().slice(0, 10),
+          subtotal: 4863.88,
+          discountPct: 0,
+          discountAmount: 0,
+          vatPct: 5,
+          vatAmount: 243.19,
+          total: 5376.74,
+          status: 'Sent for Customer Approval',
+          sentDate: new Date().toLocaleString()
+        });
+      }
+    }
+    saveERPData(erpState);
+    renderCurrentTab();
+    showToast(`Quotation generated for ${enqId} and sent for customer approval!`, 'success');
+  });
+}
+
+function openConvertEnquiryToJobModal(enqId) {
+  enforcePermission('convert_service_to_job', () => {
+    const enq = (erpState.enquiries || []).find(e => e.id === enqId);
+    if (!enq) return;
+
+    const title = document.getElementById('modalTitle');
+    const body = document.getElementById('modalBody');
+    const footer = document.getElementById('modalFooter');
+
+    title.textContent = `Convert Enquiry ${enq.id} to Service Job (Client PO Mandatory)`;
+    body.innerHTML = `
+      <div style="background: rgba(6, 182, 212, 0.08); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; font-size: 12.5px; color: #e2e8f0;">
+        <strong>Mandatory Client Purchase Order (PO):</strong> Please enter the customer's Purchase Order number and upload the signed PO document before converting <strong>${enq.id}</strong> (${enq.customer}) into a Service Job.
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Client Purchase Order (PO) Number *</label>
+          <input type="text" id="convertPoNumber" class="erp-input" placeholder="e.g. PO-RIV-2026-9951" required>
+        </div>
+        <div class="form-group">
+          <label>Upload Signed Client PO Document (PDF / Image) *</label>
+          <input type="file" id="convertPoFile" accept=".pdf,image/*" class="erp-input" required>
+        </div>
+        <div class="form-group col-span-2">
+          <label>Commercial Notes</label>
+          <textarea id="convertPoNotes" class="erp-input" rows="2" placeholder="Optional PO confirmation notes...">Customer approved quotation and issued formal PO.</textarea>
+        </div>
+      </div>
+    `;
+    footer.innerHTML = `
+      <button class="quick-action-btn btn-outline" onclick="closeModal(); renderCurrentTab();">Cancel</button>
+      <button class="quick-action-btn btn-success" onclick="handleConvertEnquiryWithPO('${enq.id}')">✓ Upload PO &amp; Convert to Job</button>
+    `;
+    openModal();
+  });
+}
+
+function handleConvertEnquiryWithPO(enqId) {
+  const poNo = (document.getElementById('convertPoNumber')?.value || '').trim();
+  const poFileInput = document.getElementById('convertPoFile');
+  const poFile = poFileInput && poFileInput.files && poFileInput.files[0];
+
+  if (!poNo) {
+    showToast('Client PO Number is mandatory before converting to Job!', 'warning');
+    return;
+  }
+  if (!poFile) {
+    showToast('Please upload the signed Client PO document before converting to Job!', 'warning');
+    return;
+  }
+
+  const enq = (erpState.enquiries || []).find(e => e.id === enqId);
+  if (!enq) return;
+  enq.status = 'Converted to Job';
+  enq.customerPO = poNo;
+  enq.customerPoFileName = poFile.name;
+
+  const jobId = 'J000' + (249 + (erpState.jobs || []).filter(j => !j.isEnquiryAssessment).length);
+  let linkedJob = (erpState.jobs || []).find(j => j.enquiryId === enqId || j.id === enqId);
+  if (linkedJob) {
+    linkedJob.id = jobId;
+    linkedJob.isEnquiryAssessment = false;
+    linkedJob.status = 'Converted to Job - Pending Tech Assignment';
+    linkedJob.customerPO = poNo;
+    linkedJob.customerPoFileName = poFile.name;
+  } else {
+    linkedJob = {
+      id: jobId,
+      enquiryId: enq.id,
+      isEnquiryAssessment: false,
+      customer: enq.customer,
+      contactNumber: enq.phone || enq.contactNumber || '',
+      salesPerson: enq.salesPerson || 'Alex Turner',
+      priority: enq.priority || 'High',
+      equipment: enq.equipment || 'Hydraulic Equipment',
+      manufacturer: enq.manufacturer || 'Parker Hannifin',
+      model: enq.model || 'STD-HYD',
+      serialNo: enq.serialNo || enq.serialNumber || 'SN-NEW',
+      complaint: enq.complaint || enq.problem || 'Overhaul requested',
+      targetDate: enq.targetDate || '05-Dec-2026',
+      status: 'Converted to Job - Pending Tech Assignment',
+      stage: 'Assign Job',
+      leadTechnician: 'Raj Kumar',
+      customerPO: poNo,
+      customerPoFileName: poFile.name,
+      date: new Date().toISOString().slice(0, 10)
+    };
+    erpState.jobs.unshift(linkedJob);
+  }
+  enq.jobNo = jobId;
+
+  if (erpState.notifications) {
+    erpState.notifications.unshift({
+      id: `NT-${Date.now()}`,
+      title: `Enquiry ${enq.id} Converted to Job ${jobId} (PO: ${poNo})`,
+      desc: `Client PO (${poFile.name}) uploaded by Sales. Ready for Workshop Manager to assign technician.`,
+      time: 'Just now',
+      unread: true
+    });
+  }
+
+  saveERPData(erpState);
+  if (typeof updateTopbarNotifications === 'function') updateTopbarNotifications();
+  closeModal();
+  renderCurrentTab();
+  showToast(`PO ${poNo} uploaded! Enquiry ${enq.id} converted to Service Job ${jobId}.`, 'success');
+}
+
+function convertEnquiryToJob(enqId) {
+  openConvertEnquiryToJobModal(enqId);
+}
+
+window.updateEnquiryStatus = updateEnquiryStatus;
+window.convertEnquiryToJob = convertEnquiryToJob;
+window.openConvertEnquiryToJobModal = openConvertEnquiryToJobModal;
+window.handleConvertEnquiryWithPO = handleConvertEnquiryWithPO;
+window.workshopAcceptEnquiry = workshopAcceptEnquiry;
+window.workshopRejectEnquiry = workshopRejectEnquiry;
+window.generateQuoteFromEnquiry = generateQuoteFromEnquiry;
 
 function openDiscountRevisionModal(jobId) {
   enforcePermission('request_discount', () => {

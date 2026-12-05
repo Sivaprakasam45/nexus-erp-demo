@@ -3,18 +3,18 @@
  * Implements strict Role-Based Access Control (RBAC) across 7 distinct personas.
  */
 
-const STORAGE_KEY = 'NEXUS_ERP_DEMO_DATA_V3_3';
+const STORAGE_KEY = 'NEXUS_ERP_DEMO_DATA_V3_5';
 
 // 9 Standard Unified ERP Modules (From System Design Sketch)
 const COMMON_ERP_MODULES = [
   { id: 'dashboard', num: '0', label: 'Dashboard', icon: '📊', badge: '' },
   { id: 'sales', num: '1', label: '1. Sales', icon: '💼', badge: '3', primaryRoles: ['sales'] },
   { id: 'operations', num: '2', label: '2. Operation', icon: '⚙️', badge: '5', primaryRoles: ['workshop_manager'] },
-  { id: 'inventory', num: '3', label: '3. Inventory', icon: '📦', badge: 'Stores', primaryRoles: ['purchaser'] },
+  { id: 'inventory', num: '3', label: '3. Inventory', icon: '📦', badge: 'Stores', primaryRoles: ['warehouse_manager'] },
   { id: 'purchase', num: '4', label: '4. Purchase', icon: '🛒', badge: '2', primaryRoles: ['purchaser', 'country_manager'] },
   { id: 'technician', num: '5', label: '5. Job', icon: '🔧', badge: 'Tech', primaryRoles: ['technician'] },
   { id: 'reports', num: '6', label: '6. Reports', icon: '📑', badge: '', primaryRoles: ['workshop_manager', 'country_manager'] },
-  { id: 'assets', num: '7', label: '7. Asset', icon: '🏭', badge: '', primaryRoles: ['receiving'] },
+  { id: 'assets', num: '7', label: '7. Asset', icon: '🏭', badge: '', primaryRoles: ['asset_manager'] },
   { id: 'settings', num: '8', label: '8. Setting', icon: '🛡️', badge: 'IMS', primaryRoles: ['workshop_manager', 'qa_inspector', 'country_manager'] },
   { id: 'confidentiality_doc', num: '9', label: '9. DMS', icon: '🔒', badge: 'Doc', primaryRoles: ['country_manager', 'workshop_manager', 'qa_inspector'] },
   { id: 'calibration_equipment', num: '10', label: '10. Calibrated Equipment', icon: '📐', badge: 'ISO', primaryRoles: ['qa_inspector', 'technician', 'workshop_manager'] }
@@ -41,31 +41,29 @@ const RBAC_CONFIG = {
       'handover_to_workshop',
       'send_quotation',
       'request_discount',
-      'convert_job_to_service'
+      'convert_service_to_job'
     ],
     description: 'Authorized for customer enquiries, equipment handover, quote preparation, discount revision, and customer invoicing.'
   },
 
-  receiving: {
-    key: 'receiving',
+  asset_manager: {
+    key: 'asset_manager',
     name: 'Alex Carter',
-    title: 'Receiving Officer',
-    avatar: '📦',
-    badge: 'Inward Logistics',
-    department: 'Inward Logistics',
+    title: 'Asset Manager',
+    avatar: '🏭',
+    badge: 'Asset Management',
+    department: 'Asset Management',
     allowedTabs: [
-      { id: 'receiving', label: 'Inward Receiving Hub', icon: '📦', badge: 'New' },
-      { id: 'inward_dn', label: 'Customer Inward DNs', icon: '📄' },
-      { id: 'equipment_register', label: 'Equipment Master Register', icon: '🏭' }
+      { id: 'assets', label: 'Equipment & Assets Master', icon: '🏭', badge: 'Assets' }
     ],
-    defaultTab: 'receiving',
+    defaultTab: 'assets',
     permissions: [
-      'register_equipment',
-      'upload_inward_dn',
-      'upload_equipment_photos',
+      'manage_assets',
+      'view_asset_history',
+      'scan_asset_qr',
       'tag_serial_numbers'
     ],
-    description: 'Authorized for equipment intake, customer delivery note (DN) verification, photo capture, and initial specifications.'
+    description: 'Authorized exclusively for equipment master register, serial/QR tracking, and asset service history. No access to inward delivery notes (DN).'
   },
 
   workshop_manager: {
@@ -128,27 +126,43 @@ const RBAC_CONFIG = {
   purchaser: {
     key: 'purchaser',
     name: 'David Vance',
-    title: 'Purchaser & Storekeeper',
+    title: 'Purchaser',
     avatar: '📑',
-    badge: 'Procurement & Stores',
-    department: 'Procurement & Stores',
+    badge: 'Procurement',
+    department: 'Procurement',
+    allowedTabs: [
+      { id: 'purchase', label: 'Purchase Orders (PO)', icon: '🛒' },
+      { id: 'material_requests', label: 'Job Material Requests', icon: '📝' }
+    ],
+    defaultTab: 'purchase',
+    permissions: [
+      'create_po_from_pr',
+      'receive_supplier_goods',
+      'manage_vendors'
+    ],
+    description: 'Handles supplier procurement, converts job purchase requests (PR) into Purchase Orders (PO), and tracks vendor deliveries.'
+  },
+
+  warehouse_manager: {
+    key: 'warehouse_manager',
+    name: 'Maya Lin',
+    title: 'Warehouse Manager',
+    avatar: '📦',
+    badge: 'Warehouse & Stores',
+    department: 'Warehouse',
     allowedTabs: [
       { id: 'inventory', label: 'Warehouse Stock Master', icon: '📦' },
-      { id: 'material_requests', label: 'Job Material Requests', icon: '📝' },
-      { id: 'purchase', label: 'Purchase Orders (PO)', icon: '🛒' },
       { id: 'lgrn_inward', label: 'Inward LGRN Goods Notes', icon: '📥' },
       { id: 'issuance', label: 'Material Issuance & Returns', icon: '🔄' }
     ],
     defaultTab: 'inventory',
     permissions: [
-      'create_po_from_pr',
       'create_lgrn',
-      'receive_supplier_goods',
       'issue_material_to_job',
       'process_part_returns',
       'adjust_stock_inventory'
     ],
-    description: 'Manages spare parts inventory, converts job PRs to supplier POs, verifies received goods (LGRN), and tracks issued/consumed quantities.'
+    description: 'Manages warehouse spare parts inventory, Local Goods Received Notes (LGRN), job material issuance, and stock adjustments.'
   },
 
   country_manager: {
@@ -156,7 +170,7 @@ const RBAC_CONFIG = {
     name: 'Marcus Sterling',
     title: 'Country Manager',
     avatar: '⭐',
-    badge: 'Executive Management',
+    badge: 'Full System Access',
     department: 'Executive Management',
     allowedTabs: [
       { id: 'executive_dashboard', label: 'Executive Command Center', icon: '👑', badge: 'Action' },
@@ -167,13 +181,14 @@ const RBAC_CONFIG = {
     ],
     defaultTab: 'executive_dashboard',
     permissions: [
+      'full_system_access',
       'approve_repair_costing',
       'approve_quotation_discount',
       'approve_purchase_orders',
       'view_executive_financials',
       'export_management_reports'
     ],
-    description: 'High-level executive authority to approve repair costings, commercial client discounts, supplier POs, and review profit conversions.'
+    description: 'Full unrestricted executive access across all ERP modules, approvals, sales, operations, warehouse, purchasing, assets, and reports.'
   },
 
   qa_inspector: {
@@ -230,13 +245,13 @@ const DEFAULT_USERS = [
   {
     id: 'USR-003',
     name: 'Alex Carter',
-    email: 'receiving@nexus-erp.com',
+    email: 'assets@nexus-erp.com',
     password: 'password123',
-    roleKey: 'receiving',
-    role: 'Receiving Officer',
-    avatar: '📦',
-    badge: 'Inward Logistics',
-    department: 'Inward Logistics',
+    roleKey: 'asset_manager',
+    role: 'Asset Manager',
+    avatar: '🏭',
+    badge: 'Asset Management',
+    department: 'Asset Management',
     lastLogin: '2026-11-24 08:00',
     empId: 'NEX-EMP-1090'
   },
@@ -903,7 +918,7 @@ const DEFAULT_DATA = {
       { empId: 'NEX-EMP-2041', name: 'David Miller (S. Patel)', role: 'Workshop Manager', signedDate: '03-Jan-2026 08:30', status: 'Active & Binding', ip: '192.168.1.45' },
       { empId: 'NEX-EMP-9082', name: 'Raj Kumar', role: 'Lead Hydraulic Technician', signedDate: '04-Jan-2026 07:45', status: 'Active & Binding', ip: '192.168.1.112' },
       { empId: 'NEX-EMP-4022', name: 'Alex Turner', role: 'Sales Executive', signedDate: '05-Jan-2026 10:10', status: 'Active & Binding', ip: '192.168.1.88' },
-      { empId: 'NEX-EMP-5109', name: 'Carter Higgins', role: 'Receiving Officer', signedDate: '05-Jan-2026 11:20', status: 'Active & Binding', ip: '192.168.1.64' },
+      { empId: 'NEX-EMP-5109', name: 'Carter Higgins', role: 'Asset Manager', signedDate: '05-Jan-2026 11:20', status: 'Active & Binding', ip: '192.168.1.64' },
       { empId: 'NEX-EMP-7721', name: 'John Doe', role: 'QA / QC Lead Inspector', signedDate: '06-Jan-2026 08:00', status: 'Active & Binding', ip: '192.168.1.95' }
     ]
   },
