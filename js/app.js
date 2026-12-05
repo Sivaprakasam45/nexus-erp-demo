@@ -167,6 +167,8 @@ function switchPersona(roleKey) {
   initRoleSwitcher();
   renderSidebarForActiveRole();
   updateUserHeader();
+  updateTopbarNotifications();
+  if (typeof renderTodoList === 'function') renderTodoList();
   closeMobileSidebar();
 
   showToast(`Active persona changed to: ${roleConfig.title} (${roleConfig.name}). Navigation updated.`, 'info');
@@ -518,39 +520,71 @@ function getWorkshopDashboardHTML() {
         </div>
       </div>
 
-      <!-- Right: Urgent Required Actions -->
+      <!-- Right: Urgent Required Actions (Live Role-Synced Queue) -->
       <div class="content-card">
         <div class="card-header">
           <h3>⚡ Urgent Required Actions</h3>
           <span class="badge" style="background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); padding: 2px 8px; border-radius: 8px;">Action Queue</span>
         </div>
         <div style="display: flex; flex-direction: column; gap: 10px;">
-          <div class="urgent-action-item">
-            <div class="urgent-num">1.</div>
-            <div style="flex: 1;">
-              <strong>Job #${idLinkHTML('J000247', 'job')} - Hard Chromed Rod Supplier Delay</strong>
-              <p style="font-size: 11.5px; color: #cbd5e1; margin-top: 2px;">Cylinder induction-hardened rod delayed. PO-2026-782 requires authorization.</p>
-            </div>
-            <button class="quick-action-btn btn-accent" style="padding: 4px 10px; font-size: 11px;" onclick="switchTab('purchase')">Review PO →</button>
-          </div>
-
-          <div class="urgent-action-item">
-            <div class="urgent-num">2.</div>
-            <div style="flex: 1;">
-              <strong>Job #${idLinkHTML('J000248', 'job')} - Technical Assessment Ready</strong>
-              <p style="font-size: 11.5px; color: #cbd5e1; margin-top: 2px;">Lead Tech Raj Kumar completed dismantling & micrometer runout inspection. Costing pending.</p>
-            </div>
-            <button class="quick-action-btn btn-primary" style="padding: 4px 10px; font-size: 11px;" onclick="openCostEstimationModal('J000248')">Prepare Costing →</button>
-          </div>
-
-          <div class="urgent-action-item">
-            <div class="urgent-num">3.</div>
-            <div style="flex: 1;">
-              <strong>Enquiry #${idLinkHTML('ENQ-2026-089', 'enquiry')} - Hydraulic Motor Arrived</strong>
-              <p style="font-size: 11.5px; color: #cbd5e1; margin-top: 2px;">Inward DN registered by Alex Carter. Handover to Workshop Manager needed.</p>
-            </div>
-            <button class="quick-action-btn btn-success" style="padding: 4px 10px; font-size: 11px;" onclick="handoverToWorkshop('ENQ-2026-089')">Accept Handover →</button>
-          </div>
+          ${(() => {
+            const dynamicItems = [];
+            (erpState.enquiries || []).filter(e => e.status === 'Handed over to Workshop').forEach(e => {
+              dynamicItems.push(`
+                <div class="urgent-action-item">
+                  <div class="urgent-num">${dynamicItems.length + 1}.</div>
+                  <div style="flex: 1;">
+                    <strong>Enquiry #${idLinkHTML(e.id, 'enquiry')} - Handed Over to Workshop</strong>
+                    <p style="font-size: 11.5px; color: #cbd5e1; margin-top: 2px;">${e.customer} • ${e.equipment}. Pending Workshop Manager acceptance.</p>
+                  </div>
+                  <button class="quick-action-btn btn-success" style="padding: 4px 10px; font-size: 11px;" onclick="workshopAcceptEnquiry('${e.id}')">✓ Accept →</button>
+                </div>
+              `);
+            });
+            (erpState.enquiries || []).filter(e => e.status === 'Inspection Submitted to Manager').forEach(e => {
+              dynamicItems.push(`
+                <div class="urgent-action-item">
+                  <div class="urgent-num">${dynamicItems.length + 1}.</div>
+                  <div style="flex: 1;">
+                    <strong>Enquiry #${idLinkHTML(e.id, 'enquiry')} - Inspection Submitted for Costing</strong>
+                    <p style="font-size: 11.5px; color: #cbd5e1; margin-top: 2px;">Lead Technician submitted Initial Inspection Report for ${e.customer}.</p>
+                  </div>
+                  <button class="quick-action-btn btn-primary" style="padding: 4px 10px; font-size: 11px;" onclick="selectedOpJobId='${e.jobNo || e.id}'; currentOpStep='cost_estimations'; switchTab('operations');">Estimate Cost →</button>
+                </div>
+              `);
+            });
+            (erpState.jobs || []).filter(j => (j.status || '').includes('Pending Tech Assignment')).forEach(j => {
+              dynamicItems.push(`
+                <div class="urgent-action-item">
+                  <div class="urgent-num">${dynamicItems.length + 1}.</div>
+                  <div style="flex: 1;">
+                    <strong>Job #${idLinkHTML(j.id, 'job')} - Client PO Received (${j.customerPO || 'PO'})</strong>
+                    <p style="font-size: 11.5px; color: #cbd5e1; margin-top: 2px;">Converted by Sales for ${j.customer}. Assign Lead Technician to start repair.</p>
+                  </div>
+                  <button class="quick-action-btn btn-accent" style="padding: 4px 10px; font-size: 11px;" onclick="selectedOpJobId='${j.id}'; currentOpStep='assign_job'; switchTab('operations');">Assign Tech →</button>
+                </div>
+              `);
+            });
+            if (dynamicItems.length > 0) return dynamicItems.join('');
+            return `
+              <div class="urgent-action-item">
+                <div class="urgent-num">1.</div>
+                <div style="flex: 1;">
+                  <strong>Job #${idLinkHTML('J000247', 'job')} - Hard Chromed Rod Supplier Delay</strong>
+                  <p style="font-size: 11.5px; color: #cbd5e1; margin-top: 2px;">Cylinder induction-hardened rod delayed. PO-2026-782 requires authorization.</p>
+                </div>
+                <button class="quick-action-btn btn-accent" style="padding: 4px 10px; font-size: 11px;" onclick="switchTab('purchase')">Review PO →</button>
+              </div>
+              <div class="urgent-action-item">
+                <div class="urgent-num">2.</div>
+                <div style="flex: 1;">
+                  <strong>Job #${idLinkHTML('J000248', 'job')} - Technical Assessment Ready</strong>
+                  <p style="font-size: 11.5px; color: #cbd5e1; margin-top: 2px;">Lead Tech Raj Kumar completed dismantling & micrometer runout inspection. Costing pending.</p>
+                </div>
+                <button class="quick-action-btn btn-primary" style="padding: 4px 10px; font-size: 11px;" onclick="openCostEstimationModal('J000248')">Prepare Costing →</button>
+              </div>
+            `;
+          })()}
         </div>
       </div>
     </div>
@@ -2031,18 +2065,71 @@ function showToast(message, type = 'info') {
   }, 4000);
 }
 
+function getRoleNotifications() {
+  const roleKey = (erpState && erpState.currentUser) ? erpState.currentUser.roleKey : 'workshop_manager';
+  const all = (erpState && Array.isArray(erpState.notifications)) ? erpState.notifications : [];
+  if (roleKey === 'country_manager') return all;
+  return all.filter(n => !n.targetRole || n.targetRole === roleKey);
+}
+
+function getRoleTodos() {
+  const roleKey = (erpState && erpState.currentUser) ? erpState.currentUser.roleKey : 'workshop_manager';
+  const all = (erpState && Array.isArray(erpState.todoList)) ? erpState.todoList : (typeof DEFAULT_DATA !== 'undefined' ? DEFAULT_DATA.todoList : []);
+  if (roleKey === 'country_manager') return all;
+  return all.filter(t => !t.roleKey || t.roleKey === roleKey);
+}
+
+function pushWorkflowEvent({ targetRole, title, desc, type = 'info', tab = 'operations', jobRef = '', step = 'receiving', todoTitle, todoSubtitle, todoPriority = 'High', todoDue = 'Today' }) {
+  if (!erpState) return;
+  if (!Array.isArray(erpState.notifications)) erpState.notifications = [];
+  if (!Array.isArray(erpState.todoList)) erpState.todoList = [];
+
+  erpState.notifications.unshift({
+    id: `NT-${Date.now()}-${Math.floor(Math.random() * 100)}`,
+    title,
+    desc,
+    time: 'Just now',
+    unread: true,
+    type,
+    targetRole,
+    tab,
+    jobRef,
+    step
+  });
+
+  if (todoTitle) {
+    erpState.todoList.unshift({
+      id: `TD-${Date.now()}-${Math.floor(Math.random() * 100)}`,
+      title: todoTitle,
+      subtitle: todoSubtitle || desc,
+      step,
+      tab,
+      jobRef,
+      priority: todoPriority,
+      roleKey: targetRole,
+      due: todoDue,
+      completed: false
+    });
+  }
+
+  saveERPData(erpState);
+  updateTopbarNotifications();
+  if (typeof renderTodoList === 'function') renderTodoList();
+}
+window.pushWorkflowEvent = pushWorkflowEvent;
+
 function updateTopbarNotifications() {
   const badge = document.getElementById('notificationBadgeCount');
-  const unreadCount = erpState.notifications ? erpState.notifications.filter(n => n.unread).length : 0;
+  const unreadCount = getRoleNotifications().filter(n => n.unread).length;
   if (badge) {
-    badge.textContent = unreadCount || 3;
+    badge.textContent = unreadCount;
     badge.style.display = unreadCount === 0 ? 'none' : 'flex';
   }
 
-  // Update prominent Operations To-Do Pill Badge
+  // Update prominent Operations To-Do Pill Badge for active user role
   const todoBadge = document.getElementById('topbarTodoBadge');
   if (todoBadge) {
-    const pendingTodos = erpState.todoList ? erpState.todoList.filter(t => !t.completed).length : 7;
+    const pendingTodos = getRoleTodos().filter(t => !t.completed).length;
     todoBadge.textContent = pendingTodos;
     todoBadge.style.display = pendingTodos === 0 ? 'none' : 'flex';
   }
@@ -2144,16 +2231,15 @@ function renderTodoList() {
     list = list.filter(t => t.priority === 'Urgent');
   }
 
-  // Update counts
   const allList = (erpState && erpState.todoList) ? erpState.todoList : (typeof DEFAULT_DATA !== 'undefined' ? DEFAULT_DATA.todoList : []);
-  const allCount = allList.filter(t => !t.completed).length;
+  const rolePendingCount = getRoleTodos().filter(t => !t.completed).length;
   const countSpan = document.getElementById('todoCountAll');
-  if (countSpan) countSpan.textContent = allCount;
+  if (countSpan) countSpan.textContent = allList.filter(t => !t.completed).length;
 
   const badge = document.getElementById('topbarTodoBadge');
   if (badge) {
-    badge.textContent = allCount;
-    badge.style.display = allCount === 0 ? 'none' : 'flex';
+    badge.textContent = rolePendingCount;
+    badge.style.display = rolePendingCount === 0 ? 'none' : 'flex';
   }
 
   if (list.length === 0) {
@@ -2168,12 +2254,13 @@ function renderTodoList() {
   container.innerHTML = list.map(item => {
     const isDone = item.completed === true;
     const prioColor = item.priority === 'Urgent' ? '#f87171' : (item.priority === 'High' ? '#fbbf24' : '#38bdf8');
+    const targetTab = item.tab || 'operations';
 
     return `
       <div class="todo-item-card" style="opacity: ${isDone ? 0.6 : 1}; border-left: 3px solid ${prioColor};">
         <div style="display: flex; gap: 10px; align-items: flex-start;">
           <input type="checkbox" ${isDone ? 'checked' : ''} style="margin-top: 4px; cursor: pointer;" onchange="toggleTodoComplete('${item.id}')" />
-          <div style="flex: 1;" onclick="jumpToTodoStep('${item.jobRef}', '${item.step}')">
+          <div style="flex: 1;" onclick="jumpToTodoStep('${item.jobRef || ''}', '${item.step || 'receiving'}', '${targetTab}')">
             <div style="display: flex; justify-content: space-between; align-items: flex-start;">
               <h4 style="margin: 0; font-size: 13px; font-weight: 700; color: #fff; text-decoration: ${isDone ? 'line-through' : 'none'}; cursor: pointer;">
                 ${linkifyIds(item.title)}
@@ -2226,16 +2313,18 @@ function toggleTodoComplete(todoId) {
   }
 }
 
-function jumpToTodoStep(jobRef, stepKey) {
-  currentTab = 'operations';
-  selectedOpJobId = jobRef;
-  currentOpStep = stepKey;
+function jumpToTodoStep(jobRef, stepKey, targetTab) {
+  const destTab = targetTab || 'operations';
+  currentTab = destTab;
+  if (jobRef) selectedOpJobId = jobRef;
+  if (destTab === 'operations' && stepKey) {
+    currentOpStep = stepKey;
+  }
   closeTodoPanel();
 
-  // Re-render sidebar to highlight Operations
   renderSidebarForActiveRole();
   renderCurrentTab();
-  showToast(`Jumped to Operations: ${stepKey} for Job #${jobRef}`, 'info');
+  showToast(`Navigated to ${destTab === 'operations' ? `Operations (${stepKey})` : destTab}${jobRef ? ` for ${jobRef}` : ''}`, 'info');
 }
 
 // Global window bindings
@@ -2287,16 +2376,25 @@ function renderNotificationList() {
   const container = document.getElementById('notifListContainer');
   if (!container) return;
 
-  container.innerHTML = erpState.notifications.map(n => `
-    <div class="notif-item ${n.unread ? 'unread' : ''}" onclick="markSingleNotifRead(${n.id})">
-      <div style="font-weight: 700; font-size: 12px; color: #ffffff;">${linkifyIds(n.title)}</div>
+  const list = getRoleNotifications();
+  if (list.length === 0) {
+    container.innerHTML = `<div style="padding: 16px; text-align: center; font-size: 12px; color: var(--text-muted);">No notifications for your role yet.</div>`;
+    return;
+  }
+
+  container.innerHTML = list.map(n => `
+    <div class="notif-item ${n.unread ? 'unread' : ''}" onclick="markSingleNotifRead('${String(n.id).replace(/'/g, "\\'")}')">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+        <div style="font-weight: 700; font-size: 12px; color: #ffffff;">${linkifyIds(n.title)}</div>
+        <span style="font-size: 10px; color: #64748b; white-space: nowrap;">${n.time || 'Just now'}</span>
+      </div>
       <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${linkifyIds(n.desc)}</div>
     </div>
   `).join('');
 }
 
 function markAllNotificationsRead() {
-  erpState.notifications.forEach(n => n.unread = false);
+  getRoleNotifications().forEach(n => n.unread = false);
   saveERPData(erpState);
   renderNotificationList();
   updateTopbarNotifications();
@@ -2304,9 +2402,16 @@ function markAllNotificationsRead() {
 }
 
 function markSingleNotifRead(id) {
-  const n = erpState.notifications.find(x => x.id === id);
-  if (n) n.unread = false;
-  saveERPData(erpState);
+  const n = erpState.notifications.find(x => String(x.id) === String(id));
+  if (n) {
+    n.unread = false;
+    saveERPData(erpState);
+    if (n.tab) {
+      const panel = document.getElementById('notificationPanelCard');
+      if (panel) panel.classList.remove('active');
+      jumpToTodoStep(n.jobRef || '', n.step || 'receiving', n.tab);
+    }
+  }
   renderNotificationList();
   updateTopbarNotifications();
 }
@@ -2581,7 +2686,17 @@ function handleNewEnquirySave() {
   };
 
   erpState.enquiries.unshift(newEnq);
-  saveERPData(erpState);
+  pushWorkflowEvent({
+    targetRole: 'sales',
+    title: `New Enquiry Created: ${enqId}`,
+    desc: `${cust} (${equipType}) logged. Handover to Workshop when ready for assessment.`,
+    type: 'info',
+    tab: 'sales',
+    jobRef: enqId,
+    todoTitle: `Handover ${enqId} to Workshop`,
+    todoSubtitle: `${cust} • ${equipType}. Forward for technical assessment.`,
+    todoPriority: 'High'
+  });
   closeModal();
   showToast(`Enquiry ${enqId} created! Handover to Workshop for technical assessment before converting to Job.`, 'success');
 
@@ -2724,50 +2839,49 @@ function approvePO(poNo) {
   });
 }
 
-function generateTestCertificatePDF(jobId) {
+function generateTestCertificatePDF(jobId, itemIdx = 0) {
   const job = erpState.jobs.find(j => j.id === jobId) || erpState.jobs[0];
   const title = document.getElementById('modalTitle');
   const body = document.getElementById('modalBody');
   const footer = document.getElementById('modalFooter');
+  const items = (typeof getJobReceivedMaterials === 'function') ? getJobReceivedMaterials(job) : [];
+  const safeIdx = (typeof itemIdx === 'number' && items[itemIdx]) ? itemIdx : 0;
+  const item = items[safeIdx] || { name: job.equipment, serialNo: job.serialNo || job.serialNumber, model: job.model, qty: '1', uom: 'EA' };
+  const testState = (typeof getItemStageState === 'function' && items[safeIdx]) ? getItemStageState(item, 'test_report') : { details: {}, status: 'Passed' };
+  const testPressure = (testState.details && testState.details.testPressure) || '350 Bar (15 Mins Sustained)';
+  const holdTime = (testState.details && testState.details.holdTime) || '15 Min @ 120 LPM';
+  const leakageCheck = (testState.details && testState.details.leakageCheck) || '0 Drops • 10 Cycles Smooth';
   const proofingHTML = (typeof renderReportProofingPicturesHTML === 'function')
-    ? renderReportProofingPicturesHTML(job, 'test_report')
+    ? renderReportProofingPicturesHTML(job, `test_report_item_${safeIdx}`)
     : '';
-  const prog = (typeof getStageUnitProgress === 'function')
-    ? getStageUnitProgress(job, 'test_report')
-    : { completed: '1', inProgress: '0', pending: '0' };
 
-  title.textContent = "Official Equipment Quality & Test Certificate";
+  title.textContent = `Test Certificate - ${job.id} (${item.name || 'Equipment'})`;
   body.innerHTML = `
     <div class="printable-doc">
       <div class="doc-header-strip">
         <div class="doc-logo">
-          <h2>NEXUS INDUSTRIAL OVERHAUL & TESTING RIG</h2>
-          <small style="color: var(--text-muted);">Accredited 350-Bar Hydrostatic & Dynamic Test Laboratory</small>
+          <h2>NEXUS INDUSTRIAL OVERHAUL &amp; TESTING RIG</h2>
+          <small style="color: var(--text-muted);">Accredited 350-Bar Hydrostatic &amp; Dynamic Test Laboratory</small>
         </div>
         <div style="text-align: right;">
           <h1>TEST CERTIFICATE</h1>
-          <span style="color: var(--emerald); font-weight: 800;">CERT: TC-2026-883</span>
+          <span style="color: var(--emerald); font-weight: 800;">CERT: TC-2026-883-${safeIdx + 1}</span>
         </div>
       </div>
 
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
         <div>
           <p><strong>Job Ref:</strong> ${job.id}</p>
-          <p><strong>Equipment:</strong> ${job.equipment} (${job.model || 'Heavy-Duty'})</p>
-          <p><strong>Serial No:</strong> <code>${job.serialNo || job.serialNumber || '2026-HC-8912'}</code></p>
+          <p><strong>Equipment / Item:</strong> ${item.name || job.equipment} (${item.model || job.model || 'Heavy-Duty'}) • Qty: ${item.qty || '1'} ${item.uom || 'EA'}</p>
+          <p><strong>Serial No:</strong> <code>${item.serialNo || job.serialNo || job.serialNumber || '2026-HC-8912'}</code></p>
           <p><strong>Customer:</strong> ${job.customer}</p>
-          <p><strong>Test Pressure Applied:</strong> <span style="color: var(--cyan); font-weight: 800;">350 Bar (10 Mins Sustained)</span></p>
+          <p><strong>Test Pressure Applied:</strong> <span style="color: var(--cyan); font-weight: 800;">${testPressure}</span></p>
+          <p><strong>Holding Time &amp; Leakage:</strong> ${holdTime} • ${leakageCheck}</p>
         </div>
-        <div class="passed-stamp">PASSED</div>
+        <div class="passed-stamp">${(testState.status && testState.status !== 'Pending') ? testState.status.toUpperCase() : 'PASSED'}</div>
       </div>
 
       ${proofingHTML ? `<div class="clean-report-sheet" style="padding: 14px; margin-bottom: 16px;">${proofingHTML}</div>` : ''}
-
-      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; padding: 10px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-color); border-radius: 6px; font-size: 12px;">
-        <div><strong>Completed unit:</strong> <span style="color: #34d399;">${prog.completed}</span></div>
-        <div><strong>In progress:</strong> <span style="color: #38bdf8;">${prog.inProgress}</span></div>
-        <div><strong>Pending unit:</strong> <span style="color: #fbbf24;">${prog.pending}</span></div>
-      </div>
 
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; border-top: 1px solid var(--border-color); padding-top: 16px;">
         <div class="signature-box">
@@ -3279,7 +3393,17 @@ function handoverToWorkshop(enqId) {
     showToast(`Enquiry ${enqId} handed over digitally to Workshop Manager!`, 'success');
     const enq = erpState.enquiries.find(e => e.id === enqId);
     if (enq) enq.status = 'Handed over to Workshop';
-    saveERPData(erpState);
+    pushWorkflowEvent({
+      targetRole: 'workshop_manager',
+      title: `New Workshop Handover: ${enqId}`,
+      desc: `${enq ? enq.customer : 'Customer'} (${enq ? enq.equipment : 'Equipment'}) awaiting Workshop Manager acceptance.`,
+      type: 'urgent',
+      tab: 'dashboard',
+      jobRef: enqId,
+      todoTitle: `Accept or Reject Handover (${enqId})`,
+      todoSubtitle: `${enq ? enq.customer : 'Client'} • Review in Workshop Dashboard & pass to Lead Tech.`,
+      todoPriority: 'Urgent'
+    });
     renderCurrentTab();
   });
 }
@@ -3344,17 +3468,18 @@ function workshopAcceptEnquiry(enqId) {
       assessRec.status = 'Workshop Accepted';
     }
 
-    if (erpState.notifications) {
-      erpState.notifications.unshift({
-        id: `NT-${Date.now()}`,
-        title: `Enquiry ${enq.id} Accepted by Workshop Manager`,
-        desc: `Passed to Lead Technician for inspection & assessment in Operations.`,
-        time: 'Just now',
-        unread: true
-      });
-    }
-    saveERPData(erpState);
-    if (typeof updateTopbarNotifications === 'function') updateTopbarNotifications();
+    pushWorkflowEvent({
+      targetRole: 'technician',
+      title: `Enquiry ${enq.id} Accepted by Workshop Manager`,
+      desc: `Passed to Lead Technician for inspection & assessment in Operations.`,
+      type: 'info',
+      tab: 'operations',
+      jobRef: assessRec.id,
+      step: 'receiving',
+      todoTitle: `Assess ${enq.id} in Operations`,
+      todoSubtitle: `${enq.customer} • ${enq.equipment}. Set Workshop Inprogress & complete Receiving through Initial Inspection.`,
+      todoPriority: 'Urgent'
+    });
     renderCurrentTab();
     showToast(`Enquiry ${enqId} marked "Workshop Accepted" & passed to Lead Technician for assessment!`, 'success');
   });
@@ -3365,17 +3490,17 @@ function workshopRejectEnquiry(enqId) {
     const enq = (erpState.enquiries || []).find(e => e.id === enqId);
     if (!enq) return;
     enq.status = 'Workshop Rejected';
-    if (erpState.notifications) {
-      erpState.notifications.unshift({
-        id: `NT-${Date.now()}`,
-        title: `Enquiry ${enq.id} Rejected by Workshop Manager`,
-        desc: `Returned to Sales Executive for commercial review.`,
-        time: 'Just now',
-        unread: true
-      });
-    }
-    saveERPData(erpState);
-    if (typeof updateTopbarNotifications === 'function') updateTopbarNotifications();
+    pushWorkflowEvent({
+      targetRole: 'sales',
+      title: `Enquiry ${enq.id} Rejected by Workshop Manager`,
+      desc: `Returned to Sales Executive for commercial review.`,
+      type: 'warning',
+      tab: 'sales',
+      jobRef: enq.id,
+      todoTitle: `Review Rejected Enquiry ${enq.id}`,
+      todoSubtitle: `${enq.customer} • Workshop Manager rejected handover.`,
+      todoPriority: 'High'
+    });
     renderCurrentTab();
     showToast(`Enquiry ${enqId} marked "Workshop Rejected".`, 'warning');
   });
@@ -3503,18 +3628,19 @@ function handleConvertEnquiryWithPO(enqId) {
   }
   enq.jobNo = jobId;
 
-  if (erpState.notifications) {
-    erpState.notifications.unshift({
-      id: `NT-${Date.now()}`,
-      title: `Enquiry ${enq.id} Converted to Job ${jobId} (PO: ${poNo})`,
-      desc: `Client PO (${poFile.name}) uploaded by Sales. Ready for Workshop Manager to assign technician.`,
-      time: 'Just now',
-      unread: true
-    });
-  }
+  pushWorkflowEvent({
+    targetRole: 'workshop_manager',
+    title: `Enquiry ${enq.id} Converted to Job ${jobId} (PO: ${poNo})`,
+    desc: `Client PO (${poFile.name}) uploaded by Sales. Ready for Workshop Manager to assign technician.`,
+    type: 'success',
+    tab: 'operations',
+    jobRef: jobId,
+    step: 'assign_job',
+    todoTitle: `Assign Technician for Job ${jobId}`,
+    todoSubtitle: `${enq.customer} • PO ${poNo} verified. Allocate Lead Tech & Work Bay.`,
+    todoPriority: 'Urgent'
+  });
 
-  saveERPData(erpState);
-  if (typeof updateTopbarNotifications === 'function') updateTopbarNotifications();
   closeModal();
   renderCurrentTab();
   showToast(`PO ${poNo} uploaded! Enquiry ${enq.id} converted to Service Job ${jobId}.`, 'success');

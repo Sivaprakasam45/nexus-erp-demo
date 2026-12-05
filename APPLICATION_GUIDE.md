@@ -84,44 +84,57 @@ NEXUS ERP enforces strict Role-Based Access Control (RBAC). Switching user roles
 
 | Role Key | Name | Email | Password | Role Badge / Dept | Primary Responsibility |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `workshop_manager` | **S. Patel** | `manager@nexus-erp.com` | `password123` | Operations Head | Full floor supervisory authority, costing formulation, job assignment, final dispatch approval. |
-| `sales` | **Alex Turner** | `sales@nexus-erp.com` | `password123` | Sales & Commercial | Customer enquiries, job handover, quotation pricing, commercial discount requests, invoicing. |
-| `receiving` | **Alex Carter** | `receiving@nexus-erp.com` | `password123` | Inward Logistics | Intake receiving, customer DN verification, photo capture, serial tagging, equipment register. |
-| `technician` | **Raj Kumar** | `technician@nexus-erp.com` | `password123` | Lead Technician | Dismantling, ultrasonic cleaning, micrometer tolerances, parts requests, assembly torque, bench test. |
-| `purchaser` | **David Vance** | `purchase@nexus-erp.com` | `password123` | Procurement & Stores | Spare parts stock master, job PR-to-PO conversions, LGRN goods receipts, warehouse issuance. |
-| `country_manager` | **Marcus Sterling** | `director@nexus-erp.com` | `password123` | Executive Management | Executive sign-off for repair costings, commercial discount approvals, purchase order authorizations. |
-| `qa_inspector` | **John Doe** | `qa@nexus-erp.com` | `password123` | Quality Assurance | Independent audit, 350-bar pressure test curve sign-off, pre-dispatch QA checklist, 3rd party certs. |
+| `workshop_manager` | **S. Patel** | `manager@nexus-erp.com` | `password123` | Operations Head | Accept/Reject workshop handovers, review Lead Tech inspections, costing formulation, job assignment, final dispatch approval. |
+| `sales` | **Alex Turner** | `sales@nexus-erp.com` | `password123` | Sales & Commercial | Create customer enquiries, handover to workshop, generate/send quotations, upload mandatory Client PO & convert to Job. |
+| `asset_manager` | **Alex Carter** | `assets@nexus-erp.com` | `password123` | Asset Management | Equipment & Assets Master register, serial/QR tracking, and historical service logs (no Inward DN access). |
+| `technician` | **Raj Kumar** | `technician@nexus-erp.com` | `password123` | Lead Technician | Assess accepted enquiries (`Workshop Inprogress`), Receiving (`Lead Technician`), Dismantling, Cleaning, Initial Inspection & submit report to Manager, Assembly & Consume Spare. |
+| `purchaser` | **David Vance** | `purchase@nexus-erp.com` | `password123` | Procurement | Supplier procurement, convert job PRs to Purchase Orders (PO), and track vendor deliveries. |
+| `warehouse_manager` | **Maya Lin** | `warehouse@nexus-erp.com` | `password123` | Warehouse & Stores | Spare parts inventory, Local Goods Received Notes (LGRN), job material issuance, and stock adjustments. |
+| `country_manager` | **Marcus Sterling** | `director@nexus-erp.com` | `password123` | Full System Access | Unrestricted full access across all ERP modules, approvals, sales, operations, warehouse, purchasing, assets, and reports. |
+| `qa_inspector` | **John Doe** | `qa@nexus-erp.com` | `password123` | Quality Assurance | Independent audit, 350-bar pressure test curve sign-off, per-item Test Certificate PDFs, pre-dispatch QA checklist, 3rd party certs. |
 
 ### Role Permissions & Authorized Scopes Table
 
 ```
-┌──────────────────┬────────────────────────────────────────────────────────────────────────┐
-│ Role Key         │ Authorized Scopes & Permitted Actions                                  │
-├──────────────────┼────────────────────────────────────────────────────────────────────────┤
-│ workshop_manager │ • Accept Handover        • Assign Technician    • Approve Initial Insp │
-│                  │ • Approve Tech Assessment• Prepare Costing      • Raise Purchase Request│
-│                  │ • Approve Pre-dispatch                                                  │
-├──────────────────┼────────────────────────────────────────────────────────────────────────┤
-│ sales            │ • Create Enquiry         • Handover to Workshop • Send Quotation        │
-│                  │ • Request Discount       • Convert Job to Service                       │
-├──────────────────┼────────────────────────────────────────────────────────────────────────┤
-│ receiving        │ • Register Equipment     • Upload Inward DN     • Upload Photos         │
-│                  │ • Tag Serial Numbers                                                   │
-├──────────────────┼────────────────────────────────────────────────────────────────────────┤
-│ technician       │ • Accept Assigned Job    • Stage 1 Dismantling  • Stage 2 Cleaning      │
-│                  │ • Stage 3 Inspection     • Submit Tech Report   • Request Parts         │
-│                  │ • Log Assembly Work      • Run 350-Bar Test Rig • Sign Tech Certificate │
-├──────────────────┼────────────────────────────────────────────────────────────────────────┤
-│ purchaser        │ • Create PO from PR      • Create LGRN Inward   • Receive Supplier Goods│
-│                  │ • Issue Parts to Job     • Process Returns      • Adjust Stock          │
-├──────────────────┼────────────────────────────────────────────────────────────────────────┤
-│ country_manager  │ • Approve Repair Costing • Approve Quotation Discount                   │
-│                  │ • Approve Purchase Orders• View Financial Margins• Export Reports       │
-├──────────────────┼────────────────────────────────────────────────────────────────────────┤
-│ qa_inspector     │ • Verify Test Readings   • Sign QA Test Cert    • Approve Pre-Dispatch  │
-│                  │ • Reject for Rework/Retest                                              │
-└──────────────────┴────────────────────────────────────────────────────────────────────────┘
+┌───────────────────┬────────────────────────────────────────────────────────────────────────┐
+│ Role Key          │ Authorized Scopes & Permitted Actions                                  │
+├───────────────────┼────────────────────────────────────────────────────────────────────────┤
+│ workshop_manager  │ • Accept Handover        • Assign Technician    • Approve Initial Insp │
+│                   │ • Approve Tech Assessment• Prepare Costing      • Raise Purchase Request│
+│                   │ • Approve Pre-dispatch                                                  │
+├───────────────────┼────────────────────────────────────────────────────────────────────────┤
+│ sales             │ • Create Enquiry         • Handover to Workshop • Send Quotation        │
+│                   │ • Request Discount       • Convert Service to Job (PO Upload Mandatory) │
+├───────────────────┼────────────────────────────────────────────────────────────────────────┤
+│ asset_manager     │ • Manage Assets          • View Asset History   • Scan Asset QR         │
+│                   │ • Tag Serial Numbers                                                    │
+├───────────────────┼────────────────────────────────────────────────────────────────────────┤
+│ technician        │ • Accept Assigned Job    • Stage 1 Dismantling  • Stage 2 Cleaning      │
+│                   │ • Stage 3 Inspection     • Submit Tech Report   • Request Parts         │
+│                   │ • Log Assembly Work      • Run 350-Bar Test Rig • Sign Tech Certificate │
+├───────────────────┼────────────────────────────────────────────────────────────────────────┤
+│ purchaser         │ • Create PO from PR      • Receive Supplier Goods • Manage Vendors      │
+├───────────────────┼────────────────────────────────────────────────────────────────────────┤
+│ warehouse_manager │ • Create LGRN            • Issue Material to Job • Process Part Returns │
+│                   │ • Adjust Stock Inventory                                                │
+├───────────────────┼────────────────────────────────────────────────────────────────────────┤
+│ country_manager   │ • Full System Access across all modules, approvals & reports           │
+├───────────────────┼────────────────────────────────────────────────────────────────────────┤
+│ qa_inspector      │ • Verify Test Readings   • Sign QA Test Cert    • Approve Pre-Dispatch  │
+│                   │ • Reject for Rework/Retest                                              │
+└───────────────────┴────────────────────────────────────────────────────────────────────────┘
 ```
+
+### Updated Operational Workflows & Key Capabilities
+- **Enquiry-to-Job Lifecycle (PO Mandatory):**
+  1. **Sales Executive** creates a Customer Enquiry (no premature Job created) and hands it over to Workshop (`Handed over to Workshop`).
+  2. **Workshop Manager** reviews the incoming enquiry on the Workshop Dashboard and marks it **`Workshop Accepted`** or **`Workshop Rejected`**.
+  3. **Lead Technician** opens the accepted enquiry in **2. Operation**, sets status to **`Workshop Inprogress`**, completes **Receiving** (`Lead Technician`), **Dismantling**, **Cleaning**, and **Initial Inspection**, then clicks **`Submit Report to Workshop Manager`**.
+  4. **Workshop Manager** reviews, formulates **Cost Estimation** (with full-width **Cost Estimation Report** preview & real A4 Landscape **PDF download**), and dispatches costing to **Sales** (`Costing Sent to Sales`).
+  5. **Sales Executive** generates/sends the quotation for customer approval, then uploads the **mandatory Client PO Number & PO Document** to convert the enquiry into a confirmed **Service Job** (`Converted to Job`).
+  6. **Workshop Manager** assigns a Lead Technician in **3. Assign Job** to execute **Repair** (`Assembly Check list` + `Consume Spare`), **Testing**, **Pre-dispatch**, and **Delivery**.
+- **Continuous Item-Wise Accordions & Per-Item PDFs:** Line items logged in Receiving carry forward continuously across Dismantling, Cleaning, Initial Inspection, Costing, Repair (`Assembly Check list`), Testing, and Pre-dispatch inside title-only expandable accordions with live item-wise counts (`Total Received`, `Completed`, `Passed`, `Failed`, `Rejected`, `Pending`). Inspection Report PDFs and Test Certificate PDFs are generated separately per item.
+- **Role-Synced Notifications, To-Dos & Clickable IDs:** Notifications, To-Do tasks, and dashboard Urgent Action queues are synchronized per active persona (`getRoleNotifications`, `getRoleTodos`, `pushWorkflowEvent`), and every Enquiry (`ENQ-...`), Job (`J000...`), and Quotation (`QT-...`) ID opens a cross-linked full-detail popup.
 
 ---
 
