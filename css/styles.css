@@ -2567,6 +2567,16 @@ code,
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
+.erp-inline-select {
+  color-scheme: dark;
+  cursor: pointer;
+}
+
+.erp-inline-select option {
+  background: #0f172a !important;
+  color: #f8fafc !important;
+}
+
 .erp-inline-input:focus,
 .erp-inline-textarea:focus,
 .erp-inline-select:focus {
@@ -2674,4 +2684,210 @@ code,
   font-size: 14px;
   font-weight: 900;
   line-height: 1;
+}
+
+/* Wide Modal & Cost Estimation PDF Preview Layout */
+.modal-card.modal-wide {
+  max-width: 1120px;
+  width: 94%;
+}
+
+.cost-report-meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 18px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+}
+
+.cost-report-meta-item label {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.cost-report-meta-item .val {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-top: 2px;
+}
+
+.cost-report-bom-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10.5px;
+  border: 1px solid #cbd5e1;
+  margin-bottom: 14px;
+}
+
+.cost-report-bom-table thead tr {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.cost-report-bom-table th {
+  padding: 7px 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  border: 1px solid #334155;
+}
+
+.cost-report-bom-table td {
+  padding: 7px 6px;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+}
+
+.cost-report-bom-table tbody tr:nth-child(even) {
+  background: #f8fafc;
+}
+
+.cost-report-bom-table tfoot tr.summary-row {
+  background: #dcfce7;
+}
+
+.cost-report-bom-table tfoot tr.summary-row-strong {
+  background: #bbf7d0;
+}
+
+.cost-report-sign-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 12px;
+  margin-bottom: 10px;
+}
+
+.cost-report-sign-box {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 10px 14px;
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #globalModal,
+  #globalModal .modal-card,
+  #globalModal .modal-body,
+  #globalModal .clean-report-sheet,
+  #globalModal .clean-report-sheet * {
+    visibility: visible !important;
+  }
+  #globalModal {
+    position: absolute !important;
+    inset: 0 !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+  #globalModal .modal-card {
+    max-width: 100% !important;
+    width: 100% !important;
+    max-height: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+  #globalModal .modal-header,
+  #globalModal .modal-footer {
+    display: none !important;
+  }
+  #globalModal .modal-body {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  #globalModal .clean-report-sheet {
+    box-shadow: none !important;
+    padding: 12px !important;
+  }
+}
+
+/* Clickable Unique ID Links (Enquiry, Job, Quotation) */
+.id-link {
+  color: #38bdf8;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  border-bottom: 1px dashed rgba(56, 189, 248, 0.45);
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+.id-link:hover {
+  color: #7dd3fc;
+  border-bottom-color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.12);
+}
+
+/* Record Full-Detail Popup Styles */
+.detail-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 16px;
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.12) 0%, rgba(15, 23, 42, 0.9) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+
+.detail-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 14px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 720px) {
+  .detail-kv-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.detail-kv-item label {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.detail-kv-item .val {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f8fafc;
+  margin-top: 3px;
+  word-break: break-word;
+}
+
+.detail-section-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #38bdf8;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin: 14px 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }

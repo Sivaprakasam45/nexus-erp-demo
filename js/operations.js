@@ -245,7 +245,7 @@ function getOperationsModuleHTML() {
         <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
           <div>
             <span style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Job Number</span>
-            <div style="font-size: 15px; font-weight: 800; color: #38bdf8;">${job.id}</div>
+            <div style="font-size: 15px;">${typeof idLinkHTML === 'function' ? idLinkHTML(job.id, 'job') : `<span style="font-weight: 800; color: #38bdf8;">${job.id}</span>`}</div>
           </div>
           <div style="height: 24px; width: 1px; background: rgba(255, 255, 255, 0.1);"></div>
           <div>
@@ -269,6 +269,11 @@ function getOperationsModuleHTML() {
           <span class="badge ${(job.status || '').includes('Completed') ? 'badge-success' : 'badge-info'}" style="padding: 5px 12px; font-size: 12px;">
             ${job.status || 'In Progress'}
           </span>
+          ${job.status !== 'Workshop Inprogress' ? `
+            <button class="quick-action-btn btn-accent" onclick="startWorkshopInprogress('${job.id}')" style="padding: 5px 10px; font-size: 11.5px;">
+              ▶ Set Workshop Inprogress
+            </button>
+          ` : ''}
           <button class="quick-action-btn btn-primary" onclick="openFullJobReportModal('${job.id}')" style="padding: 5px 12px; font-size: 12px;">
             <span>📄</span> Full Job Report
           </button>
@@ -903,7 +908,7 @@ function getOpStepReceivingHTML(job) {
       <div class="sheet-meta-grid">
         <div class="sheet-meta-item">
           <label>Job/Enquiry Number:</label>
-          <div class="val" style="color: #38bdf8;">${job.id} / ${job.enquiryId || 'ENQ-2026-088'}</div>
+          <div class="val">${typeof idLinkHTML === 'function' ? `${idLinkHTML(job.id, 'job')} / ${idLinkHTML(job.enquiryId || 'ENQ-2026-089', 'enquiry')}` : `${job.id} / ${job.enquiryId || 'ENQ-2026-089'}`}</div>
         </div>
         <div class="sheet-meta-item">
           <label>Receiving Date:</label>
@@ -1006,8 +1011,8 @@ function getOpStepReceivingHTML(job) {
           <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Received By:</span>
           <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 6px;">
             <div>
-              <div style="font-size: 14px; font-weight: 700; color: #f8fafc;">Alex Carter (Receiving Team)</div>
-              <div style="font-size: 11px; color: #94a3b8;">Emp ID: EMP-RC-104 • Logged: 24-Nov-2026 09:15</div>
+              <div style="font-size: 14px; font-weight: 700; color: #f8fafc;">${(erpState.currentUser && erpState.currentUser.roleKey === 'technician') ? erpState.currentUser.name : (job.leadTechnician || 'Raj Kumar')} (Lead Technician)</div>
+              <div style="font-size: 11px; color: #94a3b8;">Emp ID: EMP-TK-802 • Logged: ${job.date || '24-Nov-2026'}</div>
             </div>
             <span class="badge badge-success">✓ Inward Verified</span>
           </div>
@@ -1029,7 +1034,7 @@ function getOpStepReceivingHTML(job) {
       <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 18px; margin: 20px 0;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
           <h4 style="margin: 0; font-size: 14px; font-weight: 800; color: #38bdf8; display: flex; align-items: center; gap: 8px;">
-            <span>📦</span> Inward Registration Parameters (Video Flow)
+            <span>📦</span> Inward Registration Parameters
           </h4>
           <div style="display: flex; gap: 8px;">
             <button type="button" class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px;" onclick="openStageReportModal('receiving', '${job.id}')">
@@ -1062,30 +1067,6 @@ function getOpStepReceivingHTML(job) {
           <div>
             <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Missing or Damaged Accessories:</label>
             <input type="text" id="recMissingAcc" class="erp-input" value="${job.missingAccessories || '-NA-'}" oninput="updateJobField('${job.id}', 'missingAccessories', this.value)" style="width: 100%; margin-top: 4px;" />
-          </div>
-        </div>
-
-        <!-- Additional Materials Summary Strip -->
-        <div style="margin-top: 14px; padding: 12px; background: rgba(255, 255, 255, 0.02); border: 1px dashed rgba(56, 189, 248, 0.28); border-radius: 6px;">
-          <div style="margin-bottom: 8px;">
-            <span style="font-size: 11px; color: #38bdf8; text-transform: uppercase; font-weight: 700;">Customer Materials Logged (${materials.length}):</span>
-          </div>
-          <div style="display: flex; flex-direction: column; gap: 6px;">
-            ${materials.map((m, idx) => `
-              <div style="display: grid; grid-template-columns: 2fr 1.2fr 80px 80px 32px; gap: 8px; align-items: center;">
-                <input type="text" class="erp-inline-input" value="${(m.name || '').replace(/"/g, '&quot;')}" placeholder="Material / Component Name" oninput="updateJobMaterialField('${job.id}', ${idx}, 'name', this.value)" />
-                <input type="text" class="erp-inline-input" value="${(m.serialNo || '').replace(/"/g, '&quot;')}" placeholder="Serial / Part No" oninput="updateJobMaterialField('${job.id}', ${idx}, 'serialNo', this.value)" />
-                <input type="text" class="erp-inline-input" value="${(m.qty || '1').replace(/"/g, '&quot;')}" placeholder="Qty" oninput="updateJobMaterialField('${job.id}', ${idx}, 'qty', this.value)" style="text-align:center;" />
-                <input type="text" class="erp-inline-input" value="${(m.uom || 'EA').replace(/"/g, '&quot;')}" placeholder="UOM" oninput="updateJobMaterialField('${job.id}', ${idx}, 'uom', this.value)" style="text-align:center;" />
-                <button type="button" onclick="removeJobMaterialRow('${job.id}', ${idx})" style="background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.35); color: #f87171; border-radius: 4px; padding: 5px 0; cursor: pointer; font-size: 11px;" title="Remove">✕</button>
-              </div>
-            `).join('')}
-          </div>
-          <div style="display: flex; justify-content: flex-start; margin-top: 10px;">
-            <button type="button" class="btn-add-more" onclick="addJobMaterialRow('${job.id}')">
-              <span>Add more</span>
-              <span class="add-plus-badge">+</span>
-            </button>
           </div>
         </div>
 
@@ -1338,7 +1319,7 @@ function getOpStepInspectionHTML(job) {
         </div>
         <div class="sheet-meta-item">
           <label>Your Reference / Job Number:</label>
-          <div class="val" style="color: #38bdf8; font-weight: 800;">${job.id}</div>
+          <div class="val">${typeof idLinkHTML === 'function' ? idLinkHTML(job.id, 'job') : job.id}</div>
         </div>
         <div class="sheet-meta-item">
           <label>Type:</label>
@@ -1453,13 +1434,18 @@ function getOpStepInspectionHTML(job) {
       </div>
 
       <!-- Bottom Step Progression -->
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px; flex-wrap: wrap; gap: 10px;">
         <button class="quick-action-btn btn-outline" onclick="switchOpStep('cleaning')">
           ⬅ Back to Cleaning
         </button>
-        <button class="quick-action-btn btn-primary" onclick="markCurrentStageCompleted('inspection', 'cost_estimations')" style="padding: 10px 20px; font-size: 13.5px;">
-          Proceed to 2.2 Cost Estimations ➔
-        </button>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button class="quick-action-btn btn-success" onclick="submitInspectionToManager('${job.id}')" style="padding: 10px 18px; font-size: 13px;">
+            📤 Submit Report to Workshop Manager
+          </button>
+          <button class="quick-action-btn btn-primary" onclick="markCurrentStageCompleted('inspection', 'cost_estimations')" style="padding: 10px 20px; font-size: 13.5px;">
+            Proceed to 2.2 Cost Estimations ➔
+          </button>
+        </div>
       </div>
     </div>
   `;
@@ -1468,14 +1454,57 @@ function getOpStepInspectionHTML(job) {
 // ==========================================
 // 2C. STEP 2.2: COST ESTIMATIONS (Image: 82ed5bd4)
 // ==========================================
+function getCostEstimationData(job) {
+  const safeJob = job || {};
+  return {
+    reportNo: `CER-${safeJob.id || 'J000248'}`,
+    reportDate: '25-Nov-2026',
+    meta: [
+      { label: 'Job/Enquiry Number:', value: safeJob.id || 'J000248', highlight: '#0284c7', darkHighlight: '#38bdf8' },
+      { label: 'Receiving Date:', value: '24-Nov-2026' },
+      { label: 'Client Receipt No:', value: safeJob.customerReceiptNo || 'CRN-88219' },
+      { label: 'Sales Person:', value: safeJob.salesPerson || 'David Miller' },
+      { label: 'Client Name:', value: safeJob.customer || 'Riverside Plant' },
+      { label: 'Client Reference:', value: safeJob.clientReference || 'PO-REF-2026-991' },
+      { label: 'Job Description:', value: safeJob.jobDescription || 'Heavy Duty Hydraulic Cylinder 350-Bar Overhaul' },
+      { label: 'Scope:', value: safeJob.scope || 'Overhaul, hard chroming, rod replacement, precision honing & hydro-testing' },
+      { label: 'Job Completion:', value: safeJob.targetDate || '02-Dec-2026' },
+      { label: 'Manpower Details:', value: '18 Tech Hours + 8 Lathe Hours' }
+    ],
+    bomRows: [
+      { sno: 1, desc: 'High-Precision Rod Honing & Micro-finishing', qty: '1', uom: 'Lot', unitPrice: '$1,200.00', totalCost: '$1,200.00', margin: '18%', sellingPrice: '$1,463.41', totalSelling: '$1,463.41', remark: 'In-house Bay Lathe 3' },
+      { sno: 2, desc: 'Induction Hardened Chrome Rod (Dia 80mm x 1200mm)', qty: '1', uom: 'Pc', unitPrice: '$1,450.00', totalCost: '$1,450.00', margin: '20%', sellingPrice: '$1,812.50', totalSelling: '$1,812.50', remark: 'Hard Chrome International' },
+      { sno: 3, desc: 'Heavy Duty Viton/PTFE Hydraulic Seal Kit', qty: '1', uom: 'Kit', unitPrice: '$480.00', totalCost: '$480.00', margin: '25%', sellingPrice: '$640.00', totalSelling: '$640.00', remark: 'Parker Authorized Stock' },
+      { sno: 4, desc: 'Phosphor Bronze Gland Bushing Machining', qty: '1', uom: 'Pc', unitPrice: '$320.00', totalCost: '$320.00', margin: '18%', sellingPrice: '$390.24', totalSelling: '$390.24', remark: 'Precision CNC Turning' },
+      { sno: 5, desc: 'Disassembly, Degreasing & Ultrasonic Cleaning', qty: '8', uom: 'Hrs', unitPrice: '$45.00', totalCost: '$360.00', margin: '15%', sellingPrice: '$52.94', totalSelling: '$423.53', remark: 'Lead Tech Manpower' },
+      { sno: 6, desc: 'Assembly, Torquing & 350-Bar Hydrostatic Testing', qty: '10', uom: 'Hrs', unitPrice: '$55.00', totalCost: '$550.00', margin: '15%', sellingPrice: '$64.71', totalSelling: '$647.06', remark: 'QA Certified Test Bay' }
+    ],
+    summary: {
+      sellingPrice: '$4,863.88',
+      totalJobQty: '1 Unit',
+      totalSellingPrice: '$5,376.74'
+    },
+    preparedBy: {
+      title: 'Service Manager (S. Patel)',
+      subtitle: 'Costing Formulated: 25-Nov-2026 15:45'
+    },
+    approvedBy: {
+      title: 'Manager (Marcus Sterling)',
+      subtitle: '✓ Approved & Submitted to Country Management'
+    },
+    taxNote: "Note: The above mentioned price we're not including TAX"
+  };
+}
+
 function getOpStepCostingHTML(job) {
   const isDone = getJobCompletedStages(job).has('repair_quote');
+  const costData = getCostEstimationData(job);
   return `
     <div class="op-sheet-card">
       <div class="op-sheet-header" style="justify-content: flex-end; align-items: center;">
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-          <button class="quick-action-btn btn-primary" onclick="openStageReportModal('cost_estimations', '${job.id}')">
-            <span>📑</span> Stage Report
+          <button class="quick-action-btn btn-primary" onclick="openCostEstimationReportModal('${job.id}')">
+            <span>📑</span> Cost Estimation Report
           </button>
           <button class="btn-red-action" onclick="sendCostingEmailToSales('${job.id}')">
             <span style="font-size: 16px;">✉️</span> Click here for send mail to Sales person
@@ -1488,46 +1517,12 @@ function getOpStepCostingHTML(job) {
 
       <!-- Top Metadata Grid matching uploaded Excel Sheet -->
       <div class="sheet-meta-grid">
-        <div class="sheet-meta-item">
-          <label>Job/Enquiry Number:</label>
-          <div class="val" style="color: #38bdf8; font-weight: 800;">${job.id}</div>
-        </div>
-        <div class="sheet-meta-item">
-          <label>Receiving Date:</label>
-          <div class="val">24-Nov-2026</div>
-        </div>
-        <div class="sheet-meta-item">
-          <label>Client Receipt No:</label>
-          <div class="val">CRN-88219</div>
-        </div>
-        <div class="sheet-meta-item">
-          <label>Sales Person:</label>
-          <div class="val">${job.salesPerson || 'David Miller'}</div>
-        </div>
-        <div class="sheet-meta-item">
-          <label>Client Name:</label>
-          <div class="val">${job.customer}</div>
-        </div>
-        <div class="sheet-meta-item">
-          <label>Client Reference:</label>
-          <div class="val">PO-REF-2026-991</div>
-        </div>
-        <div class="sheet-meta-item">
-          <label>Job Description:</label>
-          <div class="val">Heavy Duty Hydraulic Cylinder 350-Bar Overhaul</div>
-        </div>
-        <div class="sheet-meta-item">
-          <label>Scope:</label>
-          <div class="val">Overhaul, hard chroming, rod replacement, precision honing & hydro-testing</div>
-        </div>
-        <div class="sheet-meta-item">
-          <label>Job Completion:</label>
-          <div class="val">02-Dec-2026</div>
-        </div>
-        <div class="sheet-meta-item">
-          <label>Manpower Details:</label>
-          <div class="val">18 Tech Hours + 8 Lathe Hours</div>
-        </div>
+        ${costData.meta.map((m, idx) => `
+          <div class="sheet-meta-item">
+            <label>${m.label}</label>
+            <div class="val" style="${m.darkHighlight ? `color: ${m.darkHighlight}; font-weight: 800;` : ''}">${idx === 0 && typeof idLinkHTML === 'function' ? idLinkHTML(m.value, 'job') : m.value}</div>
+          </div>
+        `).join('')}
       </div>
 
       <!-- BOM Costing Table matching Excel Sheet -->
@@ -1551,92 +1546,34 @@ function getOpStepCostingHTML(job) {
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>1</td>
-              <td><strong>High-Precision Rod Honing & Micro-finishing</strong></td>
-              <td style="text-align: center;">1</td>
-              <td style="text-align: center;">Lot</td>
-              <td style="text-align: right;">$1,200.00</td>
-              <td style="text-align: right;">$1,200.00</td>
-              <td style="text-align: center;"><span style="color: #34d399; font-weight: 700;">18%</span></td>
-              <td style="text-align: right;">$1,463.41</td>
-              <td style="text-align: right; font-weight: 700; color: #38bdf8;">$1,463.41</td>
-              <td style="font-size: 12px; color: #94a3b8;">In-house Bay Lathe 3</td>
-            </tr>
-            <tr>
-              <td>2</td>
-              <td><strong>Induction Hardened Chrome Rod (Dia 80mm x 1200mm)</strong></td>
-              <td style="text-align: center;">1</td>
-              <td style="text-align: center;">Pc</td>
-              <td style="text-align: right;">$1,450.00</td>
-              <td style="text-align: right;">$1,450.00</td>
-              <td style="text-align: center;"><span style="color: #34d399; font-weight: 700;">20%</span></td>
-              <td style="text-align: right;">$1,812.50</td>
-              <td style="text-align: right; font-weight: 700; color: #38bdf8;">$1,812.50</td>
-              <td style="font-size: 12px; color: #94a3b8;">Hard Chrome International</td>
-            </tr>
-            <tr>
-              <td>3</td>
-              <td><strong>Heavy Duty Viton/PTFE Hydraulic Seal Kit</strong></td>
-              <td style="text-align: center;">1</td>
-              <td style="text-align: center;">Kit</td>
-              <td style="text-align: right;">$480.00</td>
-              <td style="text-align: right;">$480.00</td>
-              <td style="text-align: center;"><span style="color: #34d399; font-weight: 700;">25%</span></td>
-              <td style="text-align: right;">$640.00</td>
-              <td style="text-align: right; font-weight: 700; color: #38bdf8;">$640.00</td>
-              <td style="font-size: 12px; color: #94a3b8;">Parker Authorized Stock</td>
-            </tr>
-            <tr>
-              <td>4</td>
-              <td><strong>Phosphor Bronze Gland Bushing Machining</strong></td>
-              <td style="text-align: center;">1</td>
-              <td style="text-align: center;">Pc</td>
-              <td style="text-align: right;">$320.00</td>
-              <td style="text-align: right;">$320.00</td>
-              <td style="text-align: center;"><span style="color: #34d399; font-weight: 700;">18%</span></td>
-              <td style="text-align: right;">$390.24</td>
-              <td style="text-align: right; font-weight: 700; color: #38bdf8;">$390.24</td>
-              <td style="font-size: 12px; color: #94a3b8;">Precision CNC Turning</td>
-            </tr>
-            <tr>
-              <td>5</td>
-              <td><strong>Disassembly, Degreasing & Ultrasonic Cleaning</strong></td>
-              <td style="text-align: center;">8</td>
-              <td style="text-align: center;">Hrs</td>
-              <td style="text-align: right;">$45.00</td>
-              <td style="text-align: right;">$360.00</td>
-              <td style="text-align: center;"><span style="color: #34d399; font-weight: 700;">15%</span></td>
-              <td style="text-align: right;">$52.94</td>
-              <td style="text-align: right; font-weight: 700; color: #38bdf8;">$423.53</td>
-              <td style="font-size: 12px; color: #94a3b8;">Lead Tech Manpower</td>
-            </tr>
-            <tr>
-              <td>6</td>
-              <td><strong>Assembly, Torquing & 350-Bar Hydrostatic Testing</strong></td>
-              <td style="text-align: center;">10</td>
-              <td style="text-align: center;">Hrs</td>
-              <td style="text-align: right;">$55.00</td>
-              <td style="text-align: right;">$550.00</td>
-              <td style="text-align: center;"><span style="color: #34d399; font-weight: 700;">15%</span></td>
-              <td style="text-align: right;">$64.71</td>
-              <td style="text-align: right; font-weight: 700; color: #38bdf8;">$647.06</td>
-              <td style="font-size: 12px; color: #94a3b8;">QA Certified Test Bay</td>
-            </tr>
+            ${costData.bomRows.map(r => `
+              <tr>
+                <td>${r.sno}</td>
+                <td><strong>${r.desc}</strong></td>
+                <td style="text-align: center;">${r.qty}</td>
+                <td style="text-align: center;">${r.uom}</td>
+                <td style="text-align: right;">${r.unitPrice}</td>
+                <td style="text-align: right;">${r.totalCost}</td>
+                <td style="text-align: center;"><span style="color: #34d399; font-weight: 700;">${r.margin}</span></td>
+                <td style="text-align: right;">${r.sellingPrice}</td>
+                <td style="text-align: right; font-weight: 700; color: #38bdf8;">${r.totalSelling}</td>
+                <td style="font-size: 12px; color: #94a3b8;">${r.remark}</td>
+              </tr>
+            `).join('')}
           </tbody>
           <!-- Green Shaded Summary Totals matching uploaded Excel Sheet -->
           <tfoot>
             <tr style="background: rgba(16, 185, 129, 0.15); border-top: 2px solid #10b981;">
               <td colspan="7" style="text-align: right; font-weight: 700; color: #e2e8f0;">Selling Price:</td>
-              <td colspan="3" style="font-weight: 800; font-size: 14px; color: #34d399;">$4,863.88</td>
+              <td colspan="3" style="font-weight: 800; font-size: 14px; color: #34d399;">${costData.summary.sellingPrice}</td>
             </tr>
             <tr style="background: rgba(16, 185, 129, 0.15);">
               <td colspan="7" style="text-align: right; font-weight: 700; color: #e2e8f0;">Total Job Qty:</td>
-              <td colspan="3" style="font-weight: 800; font-size: 14px; color: #34d399;">1 Unit</td>
+              <td colspan="3" style="font-weight: 800; font-size: 14px; color: #34d399;">${costData.summary.totalJobQty}</td>
             </tr>
             <tr style="background: rgba(16, 185, 129, 0.25);">
               <td colspan="7" style="text-align: right; font-weight: 800; font-size: 14px; color: #fff;">Total Selling Price:</td>
-              <td colspan="3" style="font-weight: 900; font-size: 16px; color: #10b981;">$5,376.74</td>
+              <td colspan="3" style="font-weight: 900; font-size: 16px; color: #10b981;">${costData.summary.totalSellingPrice}</td>
             </tr>
           </tfoot>
         </table>
@@ -1646,20 +1583,20 @@ function getOpStepCostingHTML(job) {
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 12px;">
         <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); padding: 12px 16px; border-radius: 8px;">
           <span style="font-size: 11px; color: #38bdf8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Prepared By:</span>
-          <div style="font-size: 14px; font-weight: 700; color: #f8fafc; margin-top: 4px;">Service Manager (S. Patel)</div>
-          <div style="font-size: 11px; color: #94a3b8;">Costing Formulated: 25-Nov-2026 15:45</div>
+          <div style="font-size: 14px; font-weight: 700; color: #f8fafc; margin-top: 4px;">${costData.preparedBy.title}</div>
+          <div style="font-size: 11px; color: #94a3b8;">${costData.preparedBy.subtitle}</div>
         </div>
 
         <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); padding: 12px 16px; border-radius: 8px;">
           <span style="font-size: 11px; color: #34d399; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Approved By:</span>
-          <div style="font-size: 14px; font-weight: 700; color: #f8fafc; margin-top: 4px;">Manager (Marcus Sterling)</div>
-          <div style="font-size: 11px; color: #34d399; font-weight: 700;">✓ Approved & Submitted to Country Management</div>
+          <div style="font-size: 14px; font-weight: 700; color: #f8fafc; margin-top: 4px;">${costData.approvedBy.title}</div>
+          <div style="font-size: 11px; color: #34d399; font-weight: 700;">${costData.approvedBy.subtitle}</div>
         </div>
       </div>
 
       <!-- Mandatory Tax Note explicitly written on the user's Excel sheet -->
       <div style="font-size: 12px; color: #94a3b8; font-style: italic; margin-top: 8px;">
-        Note: The above mentioned price we're not including TAX
+        ${costData.taxNote}
       </div>
 
       <!-- Bottom Step Progression -->
@@ -1700,7 +1637,7 @@ function getOpStepAssignHTML(job) {
       <div class="sheet-meta-grid">
         <div class="sheet-meta-item">
           <label>Job/Enquiry Number:</label>
-          <div class="val" style="color: #38bdf8; font-weight: 800;">${job.id}</div>
+          <div class="val">${typeof idLinkHTML === 'function' ? idLinkHTML(job.id, 'job') : job.id}</div>
         </div>
         <div class="sheet-meta-item">
           <label>Receiving Date:</label>
@@ -2291,7 +2228,7 @@ function getVideoJobCardsHTML(filterStage) {
         <!-- Top Row: Job ID & Status -->
         <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
           <div>
-            <div style="font-size: 16px; font-weight: 800; color: #38bdf8;">${j.id}</div>
+            <div style="font-size: 16px;">${typeof idLinkHTML === 'function' ? idLinkHTML(j.id, 'job') : `<span style="font-weight: 800; color: #38bdf8;">${j.id}</span>`}</div>
             <div style="font-size: 13.5px; font-weight: 700; color: #fff; margin-top: 2px;">${j.customer}</div>
             <div style="font-size: 12px; color: #94a3b8;">${j.equipment} • <span style="color: #cbd5e1;">${j.model || 'Heavy-Duty'}</span></div>
           </div>
@@ -2482,6 +2419,13 @@ function generateInspectionReportPDF(jobId) {
 // Costing Email Dispatch to Sales Person (Red Button in Sheet 2.2)
 function sendCostingEmailToSales(jobId) {
   const job = erpState.jobs.find(j => j.id === jobId) || erpState.jobs[0];
+
+  if (job && job.enquiryId && erpState.enquiries) {
+    const enq = erpState.enquiries.find(e => e.id === job.enquiryId);
+    if (enq && enq.status !== 'Converted to Job') {
+      enq.status = 'Costing Sent to Sales';
+    }
+  }
 
   // Add notification to ERP state
   erpState.notifications.unshift({
@@ -2728,6 +2672,9 @@ function saveNewJobCard(e) {
 // 6. VIDEO 2 FLOW: STAGE REPORTS & SIGN OFF
 // ==========================================
 function openStageReportModal(stageKey, jobId) {
+  if (stageKey === 'cost_estimations') {
+    return openCostEstimationReportModal(jobId);
+  }
   const job = erpState.jobs.find(j => j.id === jobId) || erpState.jobs[0];
   const title = document.getElementById('modalTitle');
   const body = document.getElementById('modalBody');
@@ -3194,7 +3141,459 @@ function confirmDeviceUserSwitch() {
   showToast(`Active device user set to: ${nameInput} (${roleKey})`, 'success');
 }
 
+/**
+ * Open wide printable preview modal for Cost Estimation Report matching Sheet 2.2 format.
+ */
+function openCostEstimationReportModal(jobId) {
+  const job = getOpJobById(jobId);
+  const costData = getCostEstimationData(job);
+  const modal = document.getElementById('globalModal');
+  const card = modal ? modal.querySelector('.modal-card') : null;
+  if (card) card.classList.add('modal-wide');
+
+  const title = document.getElementById('modalTitle');
+  const body = document.getElementById('modalBody');
+  const footer = document.getElementById('modalFooter');
+
+  title.textContent = `Cost Estimation Report Preview - ${job.id}`;
+
+  body.innerHTML = `
+    <div class="clean-report-sheet" id="costEstimationReportSheet">
+      <div class="clean-report-title">
+        <div>
+          <div style="font-size: 20px; font-weight: 900; color: #0284c7; letter-spacing: 0.5px;">NEXUS INDUSTRIAL SERVICES</div>
+          <div style="font-size: 11px; color: #64748b; font-weight: 500; margin-top: 2px;">Heavy Hydraulic Overhaul &amp; Cost Estimation Formulation</div>
+        </div>
+        <div style="text-align: right;">
+          <div style="font-size: 15px; font-weight: 800; color: #0f172a;">COST ESTIMATION REPORT</div>
+          <div style="font-size: 11px; color: #475569; font-weight: 500; margin-top: 2px;">
+            Report #: <strong>${costData.reportNo}</strong> &bull; Date: ${costData.reportDate}
+          </div>
+        </div>
+      </div>
+
+      <!-- Top 10-Field Metadata Grid -->
+      <div class="cost-report-meta-grid">
+        ${costData.meta.map(m => `
+          <div class="cost-report-meta-item">
+            <label>${m.label}</label>
+            <div class="val" style="${m.highlight ? `color: ${m.highlight}; font-weight: 800;` : ''}">${m.value}</div>
+          </div>
+        `).join('')}
+      </div>
+
+      <!-- Bill of Materials (BOM) & Overhaul Cost Formulation Table -->
+      <div style="font-size: 12.5px; font-weight: 800; color: #0f172a; margin-bottom: 8px;">
+        Bill of Materials (BOM) &amp; Overhaul Cost Formulation
+      </div>
+      <div style="overflow-x: auto;">
+        <table class="cost-report-bom-table">
+          <thead>
+            <tr>
+              <th style="width: 34px; text-align: center;">S.No</th>
+              <th>Description</th>
+              <th style="width: 38px; text-align: center;">Qty</th>
+              <th style="width: 42px; text-align: center;">UOM</th>
+              <th style="width: 72px; text-align: right;">Unit Price</th>
+              <th style="width: 72px; text-align: right;">Total Cost</th>
+              <th style="width: 76px; text-align: center;">Gross Margin (%)</th>
+              <th style="width: 74px; text-align: right;">Selling Price</th>
+              <th style="width: 84px; text-align: right;">Total Selling Price</th>
+              <th style="width: 128px;">Remark</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${costData.bomRows.map(r => `
+              <tr>
+                <td style="text-align: center;">${r.sno}</td>
+                <td style="font-weight: 700;">${r.desc}</td>
+                <td style="text-align: center;">${r.qty}</td>
+                <td style="text-align: center;">${r.uom}</td>
+                <td style="text-align: right;">${r.unitPrice}</td>
+                <td style="text-align: right;">${r.totalCost}</td>
+                <td style="text-align: center; color: #16a34a; font-weight: 700;">${r.margin}</td>
+                <td style="text-align: right;">${r.sellingPrice}</td>
+                <td style="text-align: right; font-weight: 800; color: #0284c7;">${r.totalSelling}</td>
+                <td style="color: #475569;">${r.remark}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+          <tfoot>
+            <tr class="summary-row" style="border-top: 2px solid #10b981;">
+              <td colspan="7" style="text-align: right; font-weight: 700;">Selling Price:</td>
+              <td colspan="3" style="font-weight: 800; font-size: 12px; color: #15803d;">${costData.summary.sellingPrice}</td>
+            </tr>
+            <tr class="summary-row">
+              <td colspan="7" style="text-align: right; font-weight: 700;">Total Job Qty:</td>
+              <td colspan="3" style="font-weight: 800; font-size: 12px; color: #15803d;">${costData.summary.totalJobQty}</td>
+            </tr>
+            <tr class="summary-row-strong">
+              <td colspan="7" style="text-align: right; font-weight: 800; font-size: 12px;">Total Selling Price:</td>
+              <td colspan="3" style="font-weight: 900; font-size: 13.5px; color: #047857;">${costData.summary.totalSellingPrice}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <!-- Prepared By & Approved By Signature Grid -->
+      <div class="cost-report-sign-grid">
+        <div class="cost-report-sign-box">
+          <div style="font-size: 10px; font-weight: 800; color: #0284c7; text-transform: uppercase;">Prepared By:</div>
+          <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin-top: 3px;">${costData.preparedBy.title}</div>
+          <div style="font-size: 10.5px; color: #475569; margin-top: 2px;">${costData.preparedBy.subtitle}</div>
+        </div>
+        <div class="cost-report-sign-box">
+          <div style="font-size: 10px; font-weight: 800; color: #16a34a; text-transform: uppercase;">Approved By:</div>
+          <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin-top: 3px;">${costData.approvedBy.title}</div>
+          <div style="font-size: 10.5px; color: #16a34a; font-weight: 700; margin-top: 2px;">${costData.approvedBy.subtitle}</div>
+        </div>
+      </div>
+
+      <!-- Mandatory Tax Note -->
+      <div style="font-size: 11px; color: #475569; font-style: italic; margin-top: 6px;">
+        ${costData.taxNote}
+      </div>
+    </div>
+  `;
+
+  footer.innerHTML = `
+    <button class="quick-action-btn btn-outline" onclick="closeModal()">Close Preview</button>
+    <button class="quick-action-btn btn-outline" onclick="window.print(); showToast('Opening Print / Save PDF dialog...', 'info');">
+      <span>🖨️</span> Print Preview
+    </button>
+    <button class="quick-action-btn btn-primary" onclick="downloadCostEstimationPDF('${job.id}')">
+      <span>⬇️</span> Download PDF
+    </button>
+  `;
+
+  openModal();
+}
+
+/**
+ * Measure approximate Helvetica / Helvetica-Bold string width in PDF points for right-alignment & wrapping.
+ */
+function pdfTextWidth(str, fontSize, bold) {
+  const factor = bold ? 1.05 : 1.0;
+  let w = 0;
+  for (let i = 0; i < str.length; i++) {
+    const c = str[i];
+    if ('ilIj.,:;|! '.indexOf(c) >= 0) w += 0.28;
+    else if ('mwMW@'.indexOf(c) >= 0) w += 0.82;
+    else if (c >= 'A' && c <= 'Z') w += 0.66;
+    else if (c >= '0' && c <= '9') w += 0.556;
+    else if (c === '$' || c === '%') w += 0.60;
+    else w += 0.50;
+  }
+  return w * fontSize * factor;
+}
+
+/**
+ * Escape text safely for single-byte PDF Type1 font literals.
+ */
+function pdfSafeStr(raw) {
+  return String(raw || '')
+    .replace(/\u2713/g, '[OK]')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\u2022/g, '|')
+    .replace(/[^\x20-\x7E]/g, ' ')
+    .replace(/\\/g, '\\\\')
+    .replace(/\(/g, '\\(')
+    .replace(/\)/g, '\\)');
+}
+
+/**
+ * Wrap string into lines that fit inside maxWidth at fontSize.
+ */
+function pdfWrapText(text, maxWidth, fontSize, bold) {
+  const words = String(text || '').split(/\s+/);
+  const lines = [];
+  let current = '';
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (pdfTextWidth(candidate, fontSize, bold) <= maxWidth) {
+      current = candidate;
+    } else {
+      if (current) lines.push(current);
+      current = word;
+    }
+  }
+  if (current) lines.push(current);
+  return lines.length ? lines : [''];
+}
+
+/**
+ * Generate a compliant A4 Landscape PDF 1.4 binary Uint8Array containing the Cost Estimation Report.
+ */
+function buildCostEstimationPdfBytes(job, costData) {
+  const PAGE_W = 842;
+  const PAGE_H = 595;
+  const MARGIN = 28;
+  const CONTENT_W = PAGE_W - MARGIN * 2; // 786 pt
+  const cmds = [];
+  const yOf = topY => (PAGE_H - topY).toFixed(2);
+  const setFill = (r, g, b) => cmds.push(`${(r / 255).toFixed(3)} ${(g / 255).toFixed(3)} ${(b / 255).toFixed(3)} rg`);
+  const setStroke = (r, g, b) => cmds.push(`${(r / 255).toFixed(3)} ${(g / 255).toFixed(3)} ${(b / 255).toFixed(3)} RG`);
+
+  const fillRect = (x, topY, w, h, rgb) => {
+    setFill(...rgb);
+    cmds.push(`${x.toFixed(2)} ${(PAGE_H - topY - h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`);
+  };
+  const strokeRect = (x, topY, w, h, rgb, lw = 0.6) => {
+    cmds.push(`${lw.toFixed(2)} w`);
+    setStroke(...rgb);
+    cmds.push(`${x.toFixed(2)} ${(PAGE_H - topY - h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re S`);
+  };
+  const drawLine = (x1, topY1, x2, topY2, rgb, lw = 0.8) => {
+    cmds.push(`${lw.toFixed(2)} w`);
+    setStroke(...rgb);
+    cmds.push(`${x1.toFixed(2)} ${yOf(topY1)} m ${x2.toFixed(2)} ${yOf(topY2)} l S`);
+  };
+  const drawText = (str, x, baselineTopY, size, fontKey, rgb) => {
+    const safe = pdfSafeStr(str);
+    setFill(...rgb);
+    cmds.push(`BT /${fontKey} ${size.toFixed(1)} Tf 1 0 0 1 ${x.toFixed(2)} ${yOf(baselineTopY)} Tm (${safe}) Tj ET`);
+  };
+  const drawAlignedText = (str, cellX, cellW, baselineTopY, size, fontKey, rgb, align = 'left', pad = 4) => {
+    const clean = String(str || '').replace(/[^\x20-\x7E]/g, ' ');
+    const bold = fontKey === 'F2';
+    const w = pdfTextWidth(clean, size, bold);
+    let tx = cellX + pad;
+    if (align === 'right') tx = cellX + cellW - pad - w;
+    else if (align === 'center') tx = cellX + (cellW - w) / 2;
+    drawText(str, Math.max(cellX + 2, tx), baselineTopY, size, fontKey, rgb);
+  };
+
+  // Header Banner
+  drawText('NEXUS INDUSTRIAL SERVICES', MARGIN, 42, 16, 'F2', [2, 132, 199]);
+  drawText('Heavy Hydraulic Overhaul & Cost Estimation Formulation', MARGIN, 56, 8.5, 'F1', [71, 85, 105]);
+  drawAlignedText('COST ESTIMATION REPORT', MARGIN, CONTENT_W, 42, 13, 'F2', [15, 23, 42], 'right', 0);
+  drawAlignedText(`Report #: ${costData.reportNo}  |  Date: ${costData.reportDate}`, MARGIN, CONTENT_W, 56, 8.5, 'F1', [71, 85, 105], 'right', 0);
+  drawLine(MARGIN, 66, PAGE_W - MARGIN, 66, [15, 23, 42], 1.5);
+
+  // 10-Field 2-Column Metadata Box
+  const metaTop = 76;
+  const rowH = 29;
+  const metaH = rowH * 5;
+  fillRect(MARGIN, metaTop, CONTENT_W, metaH, [248, 250, 252]);
+  strokeRect(MARGIN, metaTop, CONTENT_W, metaH, [203, 213, 225], 0.8);
+  const halfW = CONTENT_W / 2;
+  drawLine(MARGIN + halfW, metaTop, MARGIN + halfW, metaTop + metaH, [203, 213, 225], 0.6);
+
+  for (let row = 0; row < 5; row++) {
+    const rTop = metaTop + row * rowH;
+    if (row > 0) drawLine(MARGIN, rTop, PAGE_W - MARGIN, rTop, [226, 232, 240], 0.5);
+    for (let col = 0; col < 2; col++) {
+      const item = costData.meta[row * 2 + col];
+      const cx = MARGIN + col * halfW + 8;
+      drawText(item.label.toUpperCase(), cx, rTop + 10, 6.8, 'F2', [100, 116, 139]);
+      const valLines = pdfWrapText(item.value, halfW - 18, 8.5, true).slice(0, 2);
+      const valRgb = item.highlight ? [2, 132, 199] : [15, 23, 42];
+      drawText(valLines[0], cx, rTop + 22, 8.5, 'F2', valRgb);
+    }
+  }
+
+  // BOM Table Section Heading
+  const secTop = metaTop + metaH + 18;
+  drawText('Bill of Materials (BOM) & Overhaul Cost Formulation', MARGIN, secTop, 10.5, 'F2', [15, 23, 42]);
+
+  // 10-Column BOM Table (widths sum strictly to 786 pt)
+  const cols = [
+    { key: 'sno', label: ['S.NO'], w: 28, align: 'center' },
+    { key: 'desc', label: ['DESCRIPTION'], w: 200, align: 'left' },
+    { key: 'qty', label: ['QTY'], w: 32, align: 'center' },
+    { key: 'uom', label: ['UOM'], w: 36, align: 'center' },
+    { key: 'unitPrice', label: ['UNIT PRICE'], w: 64, align: 'right' },
+    { key: 'totalCost', label: ['TOTAL COST'], w: 64, align: 'right' },
+    { key: 'margin', label: ['GROSS', 'MARGIN (%)'], w: 72, align: 'center' },
+    { key: 'sellingPrice', label: ['SELLING', 'PRICE'], w: 68, align: 'right' },
+    { key: 'totalSelling', label: ['TOTAL SELLING', 'PRICE'], w: 82, align: 'right' },
+    { key: 'remark', label: ['REMARK'], w: 140, align: 'left' }
+  ];
+
+  const tblTop = secTop + 8;
+  const hdrH = 26;
+  fillRect(MARGIN, tblTop, CONTENT_W, hdrH, [15, 23, 42]);
+  let curX = MARGIN;
+  for (const col of cols) {
+    if (col.label.length === 1) {
+      drawAlignedText(col.label[0], curX, col.w, tblTop + 16, 7.2, 'F2', [255, 255, 255], col.align, 4);
+    } else {
+      drawAlignedText(col.label[0], curX, col.w, tblTop + 11, 7.0, 'F2', [255, 255, 255], col.align, 4);
+      drawAlignedText(col.label[1], curX, col.w, tblTop + 20, 7.0, 'F2', [255, 255, 255], col.align, 4);
+    }
+    curX += col.w;
+  }
+
+  let curTop = tblTop + hdrH;
+  const dataRowH = 22;
+  costData.bomRows.forEach((row, idx) => {
+    fillRect(MARGIN, curTop, CONTENT_W, dataRowH, idx % 2 === 1 ? [248, 250, 252] : [255, 255, 255]);
+    strokeRect(MARGIN, curTop, CONTENT_W, dataRowH, [203, 213, 225], 0.5);
+    let x = MARGIN;
+    for (const col of cols) {
+      const val = String(row[col.key]);
+      let fKey = 'F1';
+      let rgb = [15, 23, 42];
+      if (col.key === 'desc') fKey = 'F2';
+      else if (col.key === 'margin') { fKey = 'F2'; rgb = [22, 163, 74]; }
+      else if (col.key === 'totalSelling') { fKey = 'F2'; rgb = [2, 132, 199]; }
+      else if (col.key === 'remark') rgb = [71, 85, 105];
+
+      const lines = pdfWrapText(val, col.w - 8, 7.6, fKey === 'F2');
+      if (lines.length === 1) {
+        drawAlignedText(lines[0], x, col.w, curTop + 14, 7.6, fKey, rgb, col.align, 4);
+      } else {
+        drawAlignedText(lines[0], x, col.w, curTop + 9.5, 7.3, fKey, rgb, col.align, 4);
+        drawAlignedText(lines[1], x, col.w, curTop + 18, 7.3, fKey, rgb, col.align, 4);
+      }
+      if (x > MARGIN) drawLine(x, curTop, x, curTop + dataRowH, [226, 232, 240], 0.4);
+      x += col.w;
+    }
+    curTop += dataRowH;
+  });
+
+  // 3 Green Shaded Summary Rows
+  const labelColSpanW = cols.slice(0, 7).reduce((acc, c) => acc + c.w, 0);
+  const valColSpanW = CONTENT_W - labelColSpanW;
+  const summaryRows = [
+    { label: 'Selling Price:', val: costData.summary.sellingPrice, bg: [220, 252, 231], rgb: [21, 128, 61], size: 8.5, h: 19 },
+    { label: 'Total Job Qty:', val: costData.summary.totalJobQty, bg: [220, 252, 231], rgb: [21, 128, 61], size: 8.5, h: 19 },
+    { label: 'Total Selling Price:', val: costData.summary.totalSellingPrice, bg: [187, 247, 208], rgb: [4, 120, 87], size: 9.8, h: 21 }
+  ];
+
+  summaryRows.forEach((sr, idx) => {
+    fillRect(MARGIN, curTop, CONTENT_W, sr.h, sr.bg);
+    strokeRect(MARGIN, curTop, CONTENT_W, sr.h, [167, 243, 208], 0.6);
+    if (idx === 0) drawLine(MARGIN, curTop, PAGE_W - MARGIN, curTop, [16, 185, 129], 1.5);
+    drawAlignedText(sr.label, MARGIN, labelColSpanW, curTop + sr.h - 6, sr.size, 'F2', [15, 23, 42], 'right', 8);
+    drawAlignedText(sr.val, MARGIN + labelColSpanW, valColSpanW, curTop + sr.h - 6, sr.size, 'F2', sr.rgb, 'left', 10);
+    curTop += sr.h;
+  });
+
+  // Prepared By / Approved By Boxes
+  const signTop = curTop + 14;
+  const signW = (CONTENT_W - 14) / 2;
+  const signH = 46;
+  const signBoxes = [
+    { x: MARGIN, role: 'PREPARED BY:', roleRgb: [2, 132, 199], title: costData.preparedBy.title, sub: costData.preparedBy.subtitle, subRgb: [71, 85, 105] },
+    { x: MARGIN + signW + 14, role: 'APPROVED BY:', roleRgb: [22, 163, 74], title: costData.approvedBy.title, sub: costData.approvedBy.subtitle, subRgb: [22, 163, 74] }
+  ];
+
+  for (const sb of signBoxes) {
+    fillRect(sb.x, signTop, signW, signH, [248, 250, 252]);
+    strokeRect(sb.x, signTop, signW, signH, [203, 213, 225], 0.7);
+    drawText(sb.role, sb.x + 10, signTop + 13, 7.5, 'F2', sb.roleRgb);
+    drawText(sb.title, sb.x + 10, signTop + 26, 9.5, 'F2', [15, 23, 42]);
+    drawText(sb.sub, sb.x + 10, signTop + 38, 8.0, 'F2', sb.subRgb);
+  }
+
+  // Mandatory Tax Note & Footer
+  const noteTop = signTop + signH + 16;
+  drawText(costData.taxNote, MARGIN, noteTop, 8.5, 'F3', [71, 85, 105]);
+  drawAlignedText(`NEXUS Industrial Overhaul & Service ERP  |  Job ${job.id}  |  Page 1 of 1`, MARGIN, CONTENT_W, noteTop, 8.0, 'F1', [100, 116, 139], 'right', 0);
+
+  // Assemble valid PDF 1.4 object stream & xref table
+  const streamContent = cmds.join('\n') + '\n';
+  const objects = [
+    '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+    '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+    `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 6 0 R >> >> /Contents 7 0 R >>\nendobj\n`,
+    '4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n',
+    '5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n',
+    '6 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique >>\nendobj\n',
+    `7 0 obj\n<< /Length ${streamContent.length} >>\nstream\n${streamContent}endstream\nendobj\n`
+  ];
+
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  for (const obj of objects) {
+    offsets.push(pdf.length);
+    pdf += obj;
+  }
+  const xrefStart = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i < offsets.length; i++) {
+    pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`;
+
+  const bytes = new Uint8Array(pdf.length);
+  for (let i = 0; i < pdf.length; i++) {
+    bytes[i] = pdf.charCodeAt(i) & 0xff;
+  }
+  return bytes;
+}
+
+/**
+ * Generate and download Cost Estimation Report as a real .pdf file.
+ */
+function downloadCostEstimationPDF(jobId) {
+  const job = getOpJobById(jobId);
+  const costData = getCostEstimationData(job);
+  const pdfBytes = buildCostEstimationPdfBytes(job, costData);
+  const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const fileName = `Cost_Estimation_Report_${job.id}.pdf`;
+
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+  showToast(`Downloaded ${fileName}!`, 'success');
+}
+
+function startWorkshopInprogress(jobId) {
+  const job = erpState.jobs.find(j => j.id === jobId) || erpState.jobs[0];
+  if (!job) return;
+  job.status = 'Workshop Inprogress';
+  if (job.enquiryId && erpState.enquiries) {
+    const enq = erpState.enquiries.find(e => e.id === job.enquiryId);
+    if (enq) enq.status = 'Workshop Inprogress';
+  }
+  saveERPData(erpState);
+  renderCurrentTab();
+  showToast(`${job.id} status set to "Workshop Inprogress" by Lead Technician!`, 'success');
+}
+
+function submitInspectionToManager(jobId) {
+  const job = erpState.jobs.find(j => j.id === jobId) || erpState.jobs[0];
+  if (!job) return;
+  job.status = 'Inspection Submitted to Manager';
+  job.inspectionSubmittedToManager = true;
+  if (job.enquiryId && erpState.enquiries) {
+    const enq = erpState.enquiries.find(e => e.id === job.enquiryId);
+    if (enq) enq.status = 'Inspection Submitted to Manager';
+  }
+  if (!Array.isArray(job.completedStages)) {
+    job.completedStages = Array.from(getJobCompletedStages(job));
+  }
+  if (!job.completedStages.includes('inspection')) {
+    job.completedStages.push('inspection');
+  }
+  if (erpState.notifications) {
+    erpState.notifications.unshift({
+      id: `NT-${Date.now()}`,
+      title: `Inspection Report Submitted: ${job.id}`,
+      desc: `Lead Technician submitted Initial Inspection Report to Workshop Manager for review, approval & cost estimation.`,
+      time: 'Just now',
+      unread: true
+    });
+  }
+  saveERPData(erpState);
+  if (typeof updateTopbarNotifications === 'function') updateTopbarNotifications();
+  renderCurrentTab();
+  showToast(`Inspection report for ${job.id} submitted to Workshop Manager for approval & cost estimation!`, 'success');
+}
+
+window.startWorkshopInprogress = startWorkshopInprogress;
+window.submitInspectionToManager = submitInspectionToManager;
 window.openStageReportModal = openStageReportModal;
+window.openCostEstimationReportModal = openCostEstimationReportModal;
+window.downloadCostEstimationPDF = downloadCostEstimationPDF;
 window.openFullJobReportModal = openFullJobReportModal;
 window.signAndSubmitStage = signAndSubmitStage;
 window.addPhotoToStage = addPhotoToStage;
