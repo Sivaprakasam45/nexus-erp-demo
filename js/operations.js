@@ -79,9 +79,10 @@ const OP_STAGE_GROUPS = [
     title: 'Repair',
     icon: '🔧',
     defaultStep: 'assembly_checklist',
-    steps: ['assembly_checklist'],
+    steps: ['assembly_checklist', 'consume_spare'],
     subTabs: [
-      { id: 'assembly_checklist', icon: '🔧', title: 'Assembly Check list' }
+      { id: 'assembly_checklist', icon: '🔧', title: 'Assembly Check list' },
+      { id: 'consume_spare', icon: '🧩', title: 'Consume Spare' }
     ]
   },
   {
@@ -226,16 +227,6 @@ function getOperationsModuleHTML() {
             `).join('')}
           </select>
         </div>
-
-        <!-- Video Flow: New Job Card Button -->
-        <button class="quick-action-btn btn-primary" onclick="openNewJobCardModal()" style="padding: 8px 14px; font-size: 12.5px;">
-          <span>➕</span> New Job Card
-        </button>
-
-        <!-- To-Do Queue Drawer Button -->
-        <button class="quick-action-btn btn-outline" onclick="toggleTodoPanel()" style="padding: 8px 14px; font-size: 12.5px; border-color: rgba(6, 182, 212, 0.4); color: #38bdf8;">
-          <span>📋</span> To-Do Tasks (${pendingTodos})
-        </button>
       </div>
     </div>
 
@@ -473,6 +464,8 @@ function getOpStepContentHTML(stepId, job) {
       return getOpStepAssignHTML(job);
     case 'assembly_checklist':
       return getOpStepAssemblyHTML(job);
+    case 'consume_spare':
+      return getOpStepConsumeSpareHTML(job);
     case 'test_report':
       return getOpStepTestHTML(job);
     case 'third_party_certs':
@@ -504,18 +497,573 @@ function updateJobField(jobId, field, value) {
 }
 window.updateJobField = updateJobField;
 
-// Issue 7: Multiple Materials / Equipment in Receiving
+// Issue 7: Multiple Materials / Equipment in Receiving (with continuous item-wise stage traceability)
 function getJobReceivedMaterials(job) {
   if (!job) return [];
   if (!Array.isArray(job.receivedMaterials) || job.receivedMaterials.length === 0) {
     job.receivedMaterials = [
-      { name: 'Hydraulic Cylinder (Double-acting)', serialNo: job.serialNumber || job.serialNo || '#2026-HC-8912', model: job.model || 'HC-350-D', qty: '1', uom: 'EA', condition: 'Verified & Logged' },
-      { name: 'Piston Rod Assembly (Dia 80mm x 1200mm)', serialNo: '#PR-8812-B', model: 'ROD-80X1200', qty: '1', uom: 'EA', condition: 'Verified & Logged' },
-      { name: 'Cylinder Barrel Tube (Bore 180mm x 1400mm)', serialNo: '#BT-9901-C', model: 'BR-180X1400', qty: '1', uom: 'EA', condition: 'Verified & Logged' }
+      { itemId: 'ITEM-1', name: 'Hydraulic Cylinder (Double-acting)', serialNo: job.serialNumber || job.serialNo || '#2026-HC-8912', model: job.model || 'HC-350-D', qty: '1', uom: 'EA', condition: 'Verified & Logged', stageStatuses: {} },
+      { itemId: 'ITEM-2', name: 'Piston Rod Assembly (Dia 80mm x 1200mm)', serialNo: '#PR-8812-B', model: 'ROD-80X1200', qty: '1', uom: 'EA', condition: 'Verified & Logged', stageStatuses: {} },
+      { itemId: 'ITEM-3', name: 'Cylinder Barrel Tube (Bore 180mm x 1400mm)', serialNo: '#BT-9901-C', model: 'BR-180X1400', qty: '1', uom: 'EA', condition: 'Verified & Logged', stageStatuses: {} }
     ];
   }
+  job.receivedMaterials.forEach((m, i) => {
+    if (!m.itemId) m.itemId = `ITEM-${i + 1}`;
+    if (!m.stageStatuses || typeof m.stageStatuses !== 'object') m.stageStatuses = {};
+  });
   return job.receivedMaterials;
 }
+
+function getItemStageState(item, stageKey) {
+  if (!item.stageStatuses) item.stageStatuses = {};
+  if (!item.stageStatuses[stageKey]) {
+    item.stageStatuses[stageKey] = {
+      status: 'Pending',
+      remark: '',
+      details: {},
+      updatedAt: ''
+    };
+  }
+  if (!item.stageStatuses[stageKey].details) item.stageStatuses[stageKey].details = {};
+  return item.stageStatuses[stageKey];
+}
+
+function getStageItemSummaryCounts(job, stageKey) {
+  const items = getJobReceivedMaterials(job);
+  const counts = {
+    total: items.length,
+    completed: 0,
+    passed: 0,
+    failed: 0,
+    rejected: 0,
+    pending: 0
+  };
+  items.forEach(item => {
+    const st = (getItemStageState(item, stageKey).status || 'Pending').toLowerCase();
+    if (st === 'completed') counts.completed++;
+    else if (st === 'passed') counts.passed++;
+    else if (st === 'failed') counts.failed++;
+    else if (st === 'rejected') counts.rejected++;
+    else counts.pending++;
+  });
+  return counts;
+}
+
+function updateItemStageStatus(jobId, idx, stageKey, field, value) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const list = getJobReceivedMaterials(job);
+  const item = list[idx];
+  if (!item) return;
+  const st = getItemStageState(item, stageKey);
+  st[field] = value;
+  st.updatedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  saveERPData(erpState);
+  if (field === 'status') {
+    renderCurrentTab();
+  }
+}
+
+function updateItemStageDetail(jobId, idx, stageKey, detailKey, value) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const list = getJobReceivedMaterials(job);
+  const item = list[idx];
+  if (!item) return;
+  const st = getItemStageState(item, stageKey);
+  st.details[detailKey] = value;
+  st.updatedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  saveERPData(erpState);
+}
+
+function toggleItemAccordion(accId) {
+  const card = document.getElementById(accId);
+  if (!card) return;
+  card.classList.toggle('expanded');
+  const arrow = card.querySelector('.acc-arrow');
+  if (arrow) arrow.textContent = card.classList.contains('expanded') ? '▾' : '▸';
+}
+
+function toggleAllItemAccordions(containerId, expand) {
+  const wrap = document.getElementById(containerId);
+  if (!wrap) return;
+  wrap.querySelectorAll('.item-accordion-card').forEach(card => {
+    if (expand) card.classList.add('expanded');
+    else card.classList.remove('expanded');
+    const arrow = card.querySelector('.acc-arrow');
+    if (arrow) arrow.textContent = expand ? '▾' : '▸';
+  });
+}
+
+function getItemStatusColor(status) {
+  const s = (status || 'Pending').toLowerCase();
+  if (s === 'completed') return '#38bdf8';
+  if (s === 'passed') return '#34d399';
+  if (s === 'failed') return '#f87171';
+  if (s === 'rejected') return '#ef4444';
+  return '#fbbf24';
+}
+
+function getItemObservations(job, itemIdx) {
+  const list = getJobReceivedMaterials(job);
+  const item = list[itemIdx];
+  if (!item) return [];
+  const st = getItemStageState(item, 'initial_inspection');
+  if (!Array.isArray(st.observations) || st.observations.length === 0) {
+    st.observations = [
+      { part: 'Cylinder Barrel & Internal Bore', findings: 'Scored internal bore surface; pitting near rod gland section (0.35mm depth). Micrometer runout 0.08mm.', recType: 'REPAIR', recDetail: 'Honing' },
+      { part: 'Piston Rod (Induction Hard Chrome)', findings: 'Hard chrome plating flaked off at 450mm stroke position; severe longitudinal scoring. Straightness runout 0.42mm exceeds permissible tolerance.', recType: 'REPLACE', recDetail: 'New Rod' },
+      { part: 'Seal Gland Bushing & Guide Bearings', findings: 'Excessive radial play (0.45mm); bronze material degradation and embedded micro-debris. Viton/PTFE backup seals decomposed.', recType: 'REPLACE', recDetail: 'Bronze Bush' },
+      { part: 'End Cap, Port Flanges & Tie Rods', findings: 'Minor external surface oxidation only; internal port threads dimensionally sound and gauge verified. No structural cracking detected.', recType: 'REUSE', recDetail: 'Clean & Polish' }
+    ];
+  }
+  return st.observations;
+}
+
+function addItemObservationRow(jobId, itemIdx) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const obs = getItemObservations(job, itemIdx);
+  obs.push({ part: '', findings: '', recType: 'REPAIR', recDetail: '' });
+  saveERPData(erpState);
+  renderCurrentTab();
+  showToast('Added new observation row.', 'info');
+}
+
+function updateItemObservationField(jobId, itemIdx, rowIdx, field, value) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const obs = getItemObservations(job, itemIdx);
+  if (obs[rowIdx]) {
+    obs[rowIdx][field] = value;
+    saveERPData(erpState);
+  }
+}
+
+function removeItemObservationRow(jobId, itemIdx, rowIdx) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const obs = getItemObservations(job, itemIdx);
+  if (obs.length <= 1) {
+    showToast('At least one observation row is required.', 'warning');
+    return;
+  }
+  obs.splice(rowIdx, 1);
+  saveERPData(erpState);
+  renderCurrentTab();
+}
+
+function getItemCostingBOM(job, itemIdx) {
+  const list = getJobReceivedMaterials(job);
+  const item = list[itemIdx];
+  if (!item) return [];
+  const st = getItemStageState(item, 'cost_estimations');
+  if (!Array.isArray(st.bomRows) || st.bomRows.length === 0) {
+    st.bomRows = getCostEstimationData(job).bomRows.map(r => ({ ...r }));
+  }
+  return st.bomRows;
+}
+
+function getItemChecklist(job, itemIdx, stageKey) {
+  const list = getJobReceivedMaterials(job);
+  const item = list[itemIdx];
+  if (!item) return [];
+  const st = getItemStageState(item, stageKey);
+  if (!Array.isArray(st.checklist) || st.checklist.length === 0) {
+    if (stageKey === 'assembly_checklist') {
+      st.checklist = [
+        { checked: true, activity: 'Internal Barrel Degreasing & Ultrasonic Cleaning', spec: 'Zero particulate matter, Ra < 0.2 µm', observed: 'Degreased with safety solvent, air dried' },
+        { checked: true, activity: 'Viton Rod Seals & Piston Chevron Packing', spec: 'ISO VG 46 hydraulic lubrication', observed: 'Lubricated and seated in groove without twist' },
+        { checked: true, activity: 'Piston Rod Torque Specification', spec: '850 Nm ± 25 Nm (Calibrated wrench #CW-09)', observed: 'Torqued to 855 Nm with Loctite 270 threadlock' },
+        { checked: true, activity: 'End Gland Bushing Radial Alignment', spec: 'Concentricity runout < 0.03 mm', observed: 'Dial indicator recorded 0.018 mm' },
+        { checked: true, activity: 'Tie Rod Nuts Cross-Torque Pattern', spec: '1,200 Nm across 4-bolt pattern', observed: 'Achieved 1,200 Nm in 3 staged increments' },
+        { checked: true, activity: 'Manual Stroke Smoothness Check', spec: 'Free movement without binding or notchiness', observed: 'Full 1200mm stroke travel verified smooth' }
+      ];
+    } else {
+      st.checklist = [
+        { checked: true, activity: '1. Surface Cleaning & Degreasing', spec: 'Free of workshop dust, grease, moisture, and cutting fluid', observed: 'Ultrasonic washed, solvent wiped & pressurized air dried' },
+        { checked: true, activity: '2. Industrial Polyurethane Paint Application', spec: 'RAL 5015 Sky Blue topcoat cured (120 ± 10 µm DFT)', observed: 'Smooth gloss finish, no pinholes, DFT gauge verified 124 µm' },
+        { checked: true, activity: '3. Hydraulic Port Blanking Plugs Installation', spec: 'Heavy-duty threaded polymer plugs installed on all A/B ports', observed: 'Threaded port plugs installed with O-rings hand-tightened' },
+        { checked: true, activity: '4. QA Passed & Warranty Metal Tag Affixation', spec: 'Stainless steel stamped tag affixed to cylinder barrel', observed: 'Serial #2026-HC-8912 & warranty period permanently riveted' },
+        { checked: true, activity: '5. Chrome Rod Protective Wrapping & Impact Sleeve', spec: 'Heavy-duty corrosion-inhibiting VCI wax paper & spiral sleeve', observed: 'Wrapped in VCI wax film with rigid corrugated impact sleeve' },
+        { checked: true, activity: '6. Wooden Transport Cradle & High-Tensile Strapping', spec: 'ISPM-15 heat-treated timber cradle with steel strapping', observed: 'Crated with high-tensile steel straps & cushion blocks verified' }
+      ];
+    }
+  }
+  return st.checklist;
+}
+
+function toggleItemChecklistRow(jobId, itemIdx, stageKey, rowIdx, checked) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const rows = getItemChecklist(job, itemIdx, stageKey);
+  if (rows[rowIdx]) {
+    rows[rowIdx].checked = !!checked;
+    saveERPData(erpState);
+    renderCurrentTab();
+  }
+}
+
+window.addItemObservationRow = addItemObservationRow;
+window.updateItemObservationField = updateItemObservationField;
+window.removeItemObservationRow = removeItemObservationRow;
+window.toggleItemChecklistRow = toggleItemChecklistRow;
+
+function getItemStageMajorFieldsConfig(stageKey, item) {
+  switch (stageKey) {
+    case 'dismantling':
+      return {
+        sectionTitle: 'Teardown Activities & Micrometer Measurements',
+        withPhotos: true,
+        photoLabel: 'Dismantling Proof Photos',
+        remarkLabel: 'Technician Remarks',
+        defaultRemark: 'Piston rod scored at 450mm mark. Honing and new induction hardened rod required.',
+        fields: [
+          { key: 'glandRemoval', label: 'Rod Gland & Wiper Seal Removal', defaultVal: 'Extracted with brass drift; zero scoring to gland housing.' },
+          { key: 'breakoutTorque', label: 'Piston Nut Breakout Torque', defaultVal: 'Required 1,450 Nm with induction heat assist.', color: '#38bdf8' },
+          { key: 'shaftRunout', label: 'Shaft TIR Runout (Dial Indicator)', defaultVal: '0.42 mm (Exceeds permissible 0.05 mm).', color: '#f87171' }
+        ]
+      };
+    case 'cleaning':
+      return {
+        sectionTitle: 'Cleaning & Surface Degreasing Protocol',
+        withPhotos: true,
+        photoLabel: 'Cleaning & Surface Proof Photos',
+        remarkLabel: 'Cleaning Remarks',
+        defaultRemark: 'Cleaned and inspected with zero residual particulate.',
+        fields: [
+          { key: 'ultrasonicCycle', label: 'Ultrasonic Tank Degreasing Cycle', defaultVal: '45 Min @ 65°C (Alkaline solvent bath)', color: '#34d399' },
+          { key: 'particulateCode', label: 'Residual Particulate Inspection', defaultVal: 'ISO 4406 Cleanliness Code 16/14/11 Achieved', color: '#38bdf8' },
+          { key: 'inhibitorOil', label: 'Hot Air Drying & Inhibitor Oil', defaultVal: 'De-watered and misted with ISO VG 10 protective oil.' }
+        ]
+      };
+    case 'test_report':
+      return {
+        sectionTitle: 'Hydrostatic / Bench Test Rig Readings',
+        withPhotos: true,
+        photoLabel: 'Testing Rig Proofing Pictures',
+        remarkLabel: 'QA Test Remarks',
+        defaultRemark: 'Zero pressure decay and dry rod surface verified.',
+        fields: [
+          { key: 'testPressure', label: 'Test Pressure (Bar)', defaultVal: '350 Bar (Required 310 - 350 Bar)', color: '#38bdf8' },
+          { key: 'holdTime', label: 'Pressure Holding Time', defaultVal: '15 Min (Zero pressure decay)', color: '#34d399' },
+          { key: 'leakageCheck', label: 'Permissible Leakage & Cycle Count', defaultVal: '0 Drops • 10 Cycles Smooth', color: '#34d399' }
+        ]
+      };
+    default:
+      return {
+        sectionTitle: 'Stage Execution Details',
+        withPhotos: false,
+        remarkLabel: 'Remarks',
+        defaultRemark: '',
+        fields: []
+      };
+  }
+}
+
+function renderItemStageSpecificBodyHTML(stageKey, job, item, idx) {
+  const st = getItemStageState(item, stageKey);
+  const cfg = getItemStageMajorFieldsConfig(stageKey, item);
+
+  // Point 2: Initial Inspection per-item Observations + Reference Images + Remarks + Per-Item PDF button
+  if (stageKey === 'initial_inspection') {
+    const obs = getItemObservations(job, idx);
+    return `
+      <div style="display: flex; justify-content: space-between; align-items: center; margin: 4px 0 8px; flex-wrap: wrap; gap: 8px;">
+        <div style="font-size: 12px; font-weight: 800; color: #38bdf8;">🔍 Dismantling Observations &amp; Recommendations</div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px; border-color: rgba(56, 189, 248, 0.45); color: #38bdf8;" onclick="addItemObservationRow('${job.id}', ${idx})">
+            + Add Observation Row
+          </button>
+          <button type="button" class="btn-red-action" style="padding: 4px 10px; font-size: 11px;" onclick="generateInspectionReportPDF('${job.id}', ${idx})">
+            📄 Inspection Report PDF
+          </button>
+        </div>
+      </div>
+      <div style="overflow-x: auto; margin-bottom: 12px;">
+        <table class="erp-table">
+          <thead>
+            <tr>
+              <th style="width: 40px;">S/N</th>
+              <th style="width: 24%;">Internal/External Part Details</th>
+              <th>Findings / Observation</th>
+              <th style="text-align: center; width: 200px;">RECOMMENDATIONS</th>
+              <th style="text-align: center; width: 45px;">Del</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${obs.map((row, rIdx) => {
+              const recColor = row.recType === 'REPLACE' ? '#f87171' : (row.recType === 'REUSE' ? '#34d399' : '#38bdf8');
+              return `
+                <tr>
+                  <td style="font-weight: 700; color: #94a3b8;">${rIdx + 1}</td>
+                  <td><input type="text" class="erp-inline-input" style="font-weight: 700;" value="${(row.part || '').replace(/"/g, '&quot;')}" oninput="updateItemObservationField('${job.id}', ${idx}, ${rIdx}, 'part', this.value)" placeholder="Part Details" /></td>
+                  <td><textarea class="erp-inline-textarea" rows="2" oninput="updateItemObservationField('${job.id}', ${idx}, ${rIdx}, 'findings', this.value)" placeholder="Findings / Observation">${row.findings || ''}</textarea></td>
+                  <td>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                      <select class="erp-inline-select" style="color: ${recColor}; font-weight: 800;" onchange="updateItemObservationField('${job.id}', ${idx}, ${rIdx}, 'recType', this.value); renderCurrentTab();">
+                        ${['REPAIR', 'REPLACE', 'REUSE', 'MACHINING', 'INSPECT'].map(opt => `<option value="${opt}" ${row.recType === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+                      </select>
+                      <input type="text" class="erp-inline-input" value="${(row.recDetail || '').replace(/"/g, '&quot;')}" oninput="updateItemObservationField('${job.id}', ${idx}, ${rIdx}, 'recDetail', this.value)" placeholder="Action (e.g. Honing)" />
+                    </div>
+                  </td>
+                  <td style="text-align: center;">
+                    <button type="button" onclick="removeItemObservationRow('${job.id}', ${idx}, ${rIdx})" style="background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.35); color: #f87171; border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 11px;">✕</button>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+      ${renderStagePhotosManagerHTML(`initial_inspection_item_${idx}`, job, `Reference Images / Proofing — ${item.name || 'Item'}`)}
+    `;
+  }
+
+  // Point 3: Costing per-item BOM & Overhaul Cost Formulation table
+  if (stageKey === 'cost_estimations') {
+    const bomRows = getItemCostingBOM(job, idx);
+    return `
+      <div style="font-size: 12px; font-weight: 800; color: #38bdf8; margin-bottom: 8px;">💰 Bill of Materials (BOM) &amp; Overhaul Cost Formulation — ${item.name || 'Item'}</div>
+      <div style="overflow-x: auto; margin-bottom: 12px;">
+        <table class="erp-table">
+          <thead>
+            <tr>
+              <th style="width: 40px;">S.No</th>
+              <th>Description</th>
+              <th style="text-align: center;">Qty</th>
+              <th style="text-align: center;">UOM</th>
+              <th style="text-align: right;">Unit Price</th>
+              <th style="text-align: right;">Total Cost</th>
+              <th style="text-align: center;">Gross Margin (%)</th>
+              <th style="text-align: right;">Selling Price</th>
+              <th style="text-align: right;">Total Selling Price</th>
+              <th>Remark</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${bomRows.map(r => `
+              <tr>
+                <td>${r.sno}</td>
+                <td><strong>${r.desc}</strong></td>
+                <td style="text-align: center;">${r.qty}</td>
+                <td style="text-align: center;">${r.uom}</td>
+                <td style="text-align: right;">${r.unitPrice}</td>
+                <td style="text-align: right;">${r.totalCost}</td>
+                <td style="text-align: center;"><span style="color: #34d399; font-weight: 700;">${r.margin}</span></td>
+                <td style="text-align: right;">${r.sellingPrice}</td>
+                <td style="text-align: right; font-weight: 700; color: #38bdf8;">${r.totalSelling}</td>
+                <td style="font-size: 11.5px; color: #94a3b8;">${r.remark}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+          <tfoot>
+            <tr style="background: rgba(16, 185, 129, 0.15); border-top: 2px solid #10b981;">
+              <td colspan="7" style="text-align: right; font-weight: 700; color: #e2e8f0;">Selling Price:</td>
+              <td colspan="3" style="font-weight: 800; color: #34d399;">$4,863.88</td>
+            </tr>
+            <tr style="background: rgba(16, 185, 129, 0.25);">
+              <td colspan="7" style="text-align: right; font-weight: 800; color: #fff;">Total Selling Price:</td>
+              <td colspan="3" style="font-weight: 900; color: #10b981;">$5,376.74</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    `;
+  }
+
+  // Point 4 & 6: Assembly Checklist (Repair) & Pre-dispatch per-item checklist tables
+  if (stageKey === 'assembly_checklist' || stageKey === 'pre_dispatch') {
+    const rows = getItemChecklist(job, idx, stageKey);
+    const isPredispatch = stageKey === 'pre_dispatch';
+    const photoLabel = isPredispatch ? 'Pre-Dispatch & Packaging Proofing Pictures' : 'Assembly Proofing Pictures';
+    return `
+      <div style="font-size: 12px; font-weight: 800; color: #38bdf8; margin-bottom: 8px;">
+        ${isPredispatch ? '📋 Pre-Dispatch Inspection Activity & Criteria' : '🔧 Assembly Activity & Inspection Criteria'} — ${item.name || 'Item'}
+      </div>
+      <div style="overflow-x: auto; margin-bottom: 12px;">
+        <table class="erp-table">
+          <thead>
+            <tr>
+              <th style="width: 50px; text-align: center;">Check</th>
+              <th style="width: 45px; text-align: center;">S.No</th>
+              <th>Activity &amp; Inspection Criteria</th>
+              <th>Specification</th>
+              <th>Actual Observed</th>
+              <th style="text-align: center; width: 95px;">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((r, rIdx) => `
+              <tr>
+                <td style="text-align: center;">
+                  <input type="checkbox" ${r.checked ? 'checked' : ''} class="erp-checkbox-custom" onchange="toggleItemChecklistRow('${job.id}', ${idx}, '${stageKey}', ${rIdx}, this.checked)" />
+                </td>
+                <td style="text-align: center; font-weight: 800; color: #38bdf8;">${rIdx + 1}</td>
+                <td><strong>${r.activity}</strong></td>
+                <td>${r.spec}</td>
+                <td>${r.observed}</td>
+                <td style="text-align: center;"><span class="badge ${r.checked ? 'badge-success' : 'badge-warning'}">${r.checked ? '✓ PASS' : 'PENDING'}</span></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+      ${renderStagePhotosManagerHTML(`${stageKey}_item_${idx}`, job, `${photoLabel} — ${item.name || 'Item'}`)}
+    `;
+  }
+
+  // Point 5 & Dismantling/Cleaning: Major Fields + Proof Photos (+ per-item Test Cert PDF in Testing)
+  return `
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;">
+      <div style="font-size: 12px; font-weight: 800; color: #38bdf8;">${cfg.sectionTitle}:</div>
+      ${stageKey === 'test_report' ? `
+        <button type="button" class="btn-red-action" style="padding: 4px 10px; font-size: 11px;" onclick="generateTestCertificatePDF('${job.id}', ${idx})">
+          ⚡ Test Certificate PDF
+        </button>
+      ` : ''}
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 12px;">
+      ${cfg.fields.map(f => {
+        const val = (st.details && st.details[f.key] !== undefined) ? st.details[f.key] : f.defaultVal;
+        return `
+          <div style="background: rgba(255, 255, 255, 0.025); border: 1px solid rgba(255, 255, 255, 0.08); padding: 10px; border-radius: 6px;">
+            <label style="display:block; font-size: 10px; color: #94a3b8; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">${f.label}:</label>
+            <input type="text" class="erp-inline-input" style="${f.color ? `color: ${f.color}; font-weight: 600;` : ''}" value="${String(val || '').replace(/"/g, '&quot;')}" oninput="updateItemStageDetail('${job.id}', ${idx}, '${stageKey}', '${f.key}', this.value)" />
+          </div>
+        `;
+      }).join('')}
+    </div>
+    ${cfg.withPhotos ? renderStagePhotosManagerHTML(`${stageKey}_item_${idx}`, job, `${cfg.photoLabel} — ${item.name || 'Equipment'}`) : ''}
+  `;
+}
+
+function renderItemWiseStageTrackerHTML(stageKey, job) {
+  const items = getJobReceivedMaterials(job);
+  const counts = getStageItemSummaryCounts(job, stageKey);
+  const containerId = `itemTracker_${stageKey}_${job.id}`;
+  const stageLabels = {
+    dismantling: 'Dismantling',
+    cleaning: 'Cleaning',
+    initial_inspection: 'Initial Inspection',
+    cost_estimations: 'Costing',
+    assembly_checklist: 'Assembly Check list',
+    test_report: 'Testing',
+    pre_dispatch: 'Final Inspection'
+  };
+  const stageTitle = stageLabels[stageKey] || stageKey.replace(/_/g, ' ');
+  const remarkLabels = {
+    dismantling: 'Technician Remarks',
+    cleaning: 'Cleaning Remarks',
+    initial_inspection: 'Remarks / Engineering Evaluation',
+    cost_estimations: 'Costing Remark',
+    assembly_checklist: 'Assembly Remarks',
+    test_report: 'QA Test Remarks',
+    pre_dispatch: 'Pre-Dispatch QA Remarks'
+  };
+  const remarkLabel = remarkLabels[stageKey] || 'Remarks';
+
+  return `
+    <div class="item-tracker-wrap" id="${containerId}">
+      <div class="item-tracker-header">
+        <div>
+          <h4 style="margin: 0; font-size: 13.5px; font-weight: 800; color: #38bdf8; display: flex; align-items: center; gap: 8px;">
+            <span>🔗</span> ${stageTitle} — Item-Wise Execution &amp; Traceability (${counts.total} Received Items)
+          </h4>
+          <span style="font-size: 11px; color: #94a3b8;">Internal workshop traceability carried forward from Receiving (original item specs preserved)</span>
+        </div>
+        <div style="display: flex; gap: 6px;">
+          <button type="button" class="quick-action-btn btn-outline" style="padding: 3px 9px; font-size: 11px;" onclick="toggleAllItemAccordions('${containerId}', true)">Expand All</button>
+          <button type="button" class="quick-action-btn btn-outline" style="padding: 3px 9px; font-size: 11px;" onclick="toggleAllItemAccordions('${containerId}', false)">Collapse All</button>
+        </div>
+      </div>
+
+      <!-- Live Item-Wise Summary Counts -->
+      <div class="item-tracker-summary">
+        <div class="item-tracker-stat">
+          <div class="stat-lbl">Total Received</div>
+          <div class="stat-val" style="color: #f8fafc;">${counts.total}</div>
+        </div>
+        <div class="item-tracker-stat">
+          <div class="stat-lbl">Completed</div>
+          <div class="stat-val" style="color: #38bdf8;">${counts.completed}</div>
+        </div>
+        <div class="item-tracker-stat">
+          <div class="stat-lbl">Passed</div>
+          <div class="stat-val" style="color: #34d399;">${counts.passed}</div>
+        </div>
+        <div class="item-tracker-stat">
+          <div class="stat-lbl">Failed</div>
+          <div class="stat-val" style="color: #f87171;">${counts.failed}</div>
+        </div>
+        <div class="item-tracker-stat">
+          <div class="stat-lbl">Rejected</div>
+          <div class="stat-val" style="color: #ef4444;">${counts.rejected}</div>
+        </div>
+        <div class="item-tracker-stat">
+          <div class="stat-lbl">Pending</div>
+          <div class="stat-val" style="color: #fbbf24;">${counts.pending}</div>
+        </div>
+      </div>
+
+      <!-- Expandable / Collapsible Accordions per Line Item (Title Only) -->
+      <div class="item-accordion-list">
+        ${items.map((item, idx) => {
+          const st = getItemStageState(item, stageKey);
+          const color = getItemStatusColor(st.status);
+          const accId = `${containerId}_item_${idx}`;
+          return `
+            <div class="item-accordion-card ${idx === 0 ? 'expanded' : ''}" id="${accId}">
+              <div class="item-accordion-header" onclick="toggleItemAccordion('${accId}')">
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                  <span class="acc-arrow" style="color: #38bdf8; font-weight: 800;">${idx === 0 ? '▾' : '▸'}</span>
+                  <strong style="font-size: 13.5px; color: #f8fafc;">${item.name || 'Unnamed Equipment'}</strong>
+                  <code style="font-size: 11px; color: #38bdf8;">${item.serialNo || '-'}</code>
+                  <span style="font-size: 11.5px; color: #cbd5e1;">Model: <strong>${item.model || '-'}</strong> • Qty: <strong>${item.qty || '1'} ${item.uom || 'EA'}</strong></span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span style="font-size: 11px; font-weight: 800; color: ${color}; border: 1px solid ${color}55; background: ${color}1a; padding: 2px 9px; border-radius: 99px;">
+                    ${st.status}
+                  </span>
+                </div>
+              </div>
+              <div class="item-accordion-body">
+                <!-- Original Inward Details (Preserved) -->
+                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 11.5px;">
+                  <div><span style="color:#64748b; font-weight:700; text-transform:uppercase; font-size:10px;">Equipment / Material</span><div style="color:#e2e8f0; font-weight:600; margin-top:2px;">${item.name || '-'}</div></div>
+                  <div><span style="color:#64748b; font-weight:700; text-transform:uppercase; font-size:10px;">Serial Number</span><div style="color:#38bdf8; font-family:monospace; margin-top:2px;">${item.serialNo || '-'}</div></div>
+                  <div><span style="color:#64748b; font-weight:700; text-transform:uppercase; font-size:10px;">Model</span><div style="color:#e2e8f0; margin-top:2px;">${item.model || '-'}</div></div>
+                  <div><span style="color:#64748b; font-weight:700; text-transform:uppercase; font-size:10px;">Received Qty / UOM</span><div style="color:#34d399; font-weight:700; margin-top:2px;">${item.qty || '1'} ${item.uom || 'EA'}</div></div>
+                </div>
+
+                ${renderItemStageSpecificBodyHTML(stageKey, job, item, idx)}
+
+                <!-- Item Status & Remarks -->
+                <div style="display: grid; grid-template-columns: 200px 1fr; gap: 12px; align-items: start; margin-top: 12px;">
+                  <div>
+                    <label style="display:block; font-size: 10.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">${stageTitle} Status:</label>
+                    <select class="erp-inline-select" style="color: ${color}; font-weight: 700;" onchange="updateItemStageStatus('${job.id}', ${idx}, '${stageKey}', 'status', this.value)">
+                      ${['Pending', 'Completed', 'Passed', 'Failed', 'Rejected'].map(opt => `<option value="${opt}" ${st.status === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label style="display:block; font-size: 10.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">${remarkLabel}:</label>
+                    <input type="text" class="erp-inline-input" value="${String(st.remark || '').replace(/"/g, '&quot;')}" placeholder="Enter ${stageTitle.toLowerCase()} note..." oninput="updateItemStageStatus('${job.id}', ${idx}, '${stageKey}', 'remark', this.value)" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+window.updateItemStageStatus = updateItemStageStatus;
+window.updateItemStageDetail = updateItemStageDetail;
+window.toggleItemAccordion = toggleItemAccordion;
+window.toggleAllItemAccordions = toggleAllItemAccordions;
 
 function addJobMaterialRow(jobId) {
   const job = getOpJobById(jobId);
@@ -948,9 +1496,9 @@ function getOpStepReceivingHTML(job) {
         </div>
       </div>
 
-      <!-- Equipment Details Table matching Excel Sheet (Synced with Customer Materials List) -->
+      <!-- Equipment Details Table (Classic Receiving Table Format) -->
       <h4 style="margin: 20px 0 10px; font-size: 14px; font-weight: 800; color: #e2e8f0; display: flex; align-items: center; gap: 8px;">
-        <span>📋</span> Equipment & Customer Materials Inward Specifications
+        <span>📋</span> Equipment &amp; Customer Materials Inward Specifications
       </h4>
       <div style="overflow-x: auto; margin-bottom: 10px;">
         <table class="erp-table">
@@ -1145,35 +1693,9 @@ function getOpStepDismantlingHTML(job) {
         </div>
       </div>
 
-      <!-- Checklist & Observations -->
+      <!-- Item-Wise Accordions containing full Teardown Activities & Micrometer Measurements per item -->
       <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 18px; margin-bottom: 20px;">
-        <h4 style="margin: 0 0 12px; font-size: 13.5px; font-weight: 800; color: #38bdf8;">Teardown Activities & Micrometer Measurements:</h4>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px;">
-          <div style="background: rgba(255, 255, 255, 0.02); padding: 12px; border-radius: 6px;">
-            <label style="font-size: 11px; color: #64748b; font-weight: 700;">ROD GLAND & WIPER SEAL REMOVAL:</label>
-            <div style="font-size: 13px; font-weight: 600; color: #f1f5f9; margin-top: 4px;">Extracted with brass drift; zero scoring to gland housing.</div>
-          </div>
-          <div style="background: rgba(255, 255, 255, 0.02); padding: 12px; border-radius: 6px;">
-            <label style="font-size: 11px; color: #64748b; font-weight: 700;">PISTON NUT BREAKOUT TORQUE:</label>
-            <div style="font-size: 13px; font-weight: 600; color: #38bdf8; margin-top: 4px;">Required 1,450 Nm with induction heat assist.</div>
-          </div>
-          <div style="background: rgba(255, 255, 255, 0.02); padding: 12px; border-radius: 6px;">
-            <label style="font-size: 11px; color: #64748b; font-weight: 700;">SHAFT TIR RUNOUT (DIAL INDICATOR):</label>
-            <div style="font-size: 13px; font-weight: 600; color: #f87171; margin-top: 4px;">0.42 mm (Exceeds permissible 0.05 mm).</div>
-          </div>
-        </div>
-
-        <!-- Dismantling Photos with Editable Name & Description -->
-        ${renderStagePhotosManagerHTML('dismantling', job, 'Dismantling Proof Photos')}
-
-        <!-- Remarks -->
-        <div style="margin-top: 14px;">
-          <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Technician Remarks:</label>
-          <textarea class="erp-input" rows="2" oninput="updateJobField('${job.id}', 'dismantlingRemarks', this.value)" style="width: 100%; margin-top: 4px;">${job.dismantlingRemarks || 'Piston rod scored at 450mm mark. Honing and new induction hardened rod required.'}</textarea>
-        </div>
-
-        <!-- Issue 9: Completed Unit, In Progress, Pending Unit above Signature -->
-        ${renderUnitProgressInputsHTML('dismantling', job)}
+        ${renderItemWiseStageTrackerHTML('dismantling', job)}
 
         <div style="margin-top: 16px;">
           ${job.dismantlingSigned ? `
@@ -1216,26 +1738,7 @@ function getOpStepCleaningHTML(job) {
       </div>
 
       <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 18px; margin-bottom: 20px;">
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px;">
-          <div style="background: rgba(255, 255, 255, 0.02); padding: 12px; border-radius: 6px;">
-            <label style="font-size: 11px; color: #64748b; font-weight: 700;">ULTRASONIC TANK DEGREASING CYCLE:</label>
-            <div style="font-size: 13px; font-weight: 600; color: #34d399; margin-top: 4px;">45 Min @ 65°C (Alkaline solvent bath)</div>
-          </div>
-          <div style="background: rgba(255, 255, 255, 0.02); padding: 12px; border-radius: 6px;">
-            <label style="font-size: 11px; color: #64748b; font-weight: 700;">RESIDUAL PARTICULATE INSPECTION:</label>
-            <div style="font-size: 13px; font-weight: 600; color: #38bdf8; margin-top: 4px;">ISO 4406 Cleanliness Code 16/14/11 Achieved</div>
-          </div>
-          <div style="background: rgba(255, 255, 255, 0.02); padding: 12px; border-radius: 6px;">
-            <label style="font-size: 11px; color: #64748b; font-weight: 700;">HOT AIR DRYING & INHIBITOR OIL:</label>
-            <div style="font-size: 13px; font-weight: 600; color: #f1f5f9; margin-top: 4px;">De-watered and misted with ISO VG 10 protective oil.</div>
-          </div>
-        </div>
-
-        <!-- Cleaning Proof Photos with Editable Name & Description -->
-        ${renderStagePhotosManagerHTML('cleaning', job, 'Cleaning & Surface Proof Photos')}
-
-        <!-- Issue 9: Completed Unit, In Progress, Pending Unit above Signature -->
-        ${renderUnitProgressInputsHTML('cleaning', job)}
+        ${renderItemWiseStageTrackerHTML('cleaning', job)}
 
         <div style="margin-top: 16px;">
           ${job.cleaningSigned ? `
@@ -1335,66 +1838,10 @@ function getOpStepInspectionHTML(job) {
         </div>
       </div>
 
-      <!-- Editable Findings & Observation Table (Issue 10) -->
-      <div style="display: flex; justify-content: space-between; align-items: center; margin: 20px 0 10px;">
-        <h4 style="margin: 0; font-size: 14px; font-weight: 800; color: #e2e8f0; display: flex; align-items: center; gap: 8px;">
-          <span>🔍</span> Dismantling Observations & Recommendations
-        </h4>
-        <button type="button" class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px; border-color: rgba(56, 189, 248, 0.45); color: #38bdf8;" onclick="addObservationRow('${job.id}')">
-          + Add Observation Row
-        </button>
-      </div>
-      <div style="overflow-x: auto; margin-bottom: 20px;">
-        <table class="erp-table">
-          <thead>
-            <tr>
-              <th style="width: 45px;">S/N</th>
-              <th style="width: 24%;">Internal/External Part Details</th>
-              <th>Findings / Observation</th>
-              <th style="text-align: center; width: 220px;">RECOMMENDATIONS</th>
-              <th style="text-align: center; width: 50px;">Del</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${observations.map((row, idx) => {
-    const recColor = row.recType === 'REPLACE' ? '#f87171' : (row.recType === 'REUSE' ? '#34d399' : '#38bdf8');
-    return `
-                <tr>
-                  <td style="font-weight: 700; color: #94a3b8;">${idx + 1}</td>
-                  <td>
-                    <input type="text" class="erp-inline-input" style="font-weight: 700;" value="${(row.part || '').replace(/"/g, '&quot;')}" oninput="updateObservationField('${job.id}', ${idx}, 'part', this.value)" placeholder="Part Details" />
-                  </td>
-                  <td>
-                    <textarea class="erp-inline-textarea" rows="2" oninput="updateObservationField('${job.id}', ${idx}, 'findings', this.value)" placeholder="Findings / Observation">${row.findings || ''}</textarea>
-                  </td>
-                  <td>
-                    <div style="display: flex; flex-direction: column; gap: 4px;">
-                      <select class="erp-inline-select" style="color: ${recColor}; font-weight: 800;" onchange="updateObservationField('${job.id}', ${idx}, 'recType', this.value); renderCurrentTab();">
-                        ${['REPAIR', 'REPLACE', 'REUSE', 'MACHINING', 'INSPECT'].map(opt => `<option value="${opt}" ${row.recType === opt ? 'selected' : ''}>${opt}</option>`).join('')}
-                      </select>
-                      <input type="text" class="erp-inline-input" value="${(row.recDetail || '').replace(/"/g, '&quot;')}" oninput="updateObservationField('${job.id}', ${idx}, 'recDetail', this.value)" placeholder="Action (e.g. Honing, New Rod)" />
-                    </div>
-                  </td>
-                  <td style="text-align: center;">
-                    <button type="button" onclick="removeObservationRow('${job.id}', ${idx})" style="background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.35); color: #f87171; border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 11px;" title="Delete Row">✕</button>
-                  </td>
-                </tr>
-              `;
-  }).join('')}
-          </tbody>
-        </table>
-      </div>
+      <!-- Per-Item Initial Inspection Accordions (Observations, Proof Images, Remarks & Separate Item PDF) -->
+      ${renderItemWiseStageTrackerHTML('initial_inspection', job)}
 
-      <!-- Reference Images / Proofing with Editable Image Name & Description (Issues 14 & 18) -->
-      ${renderStagePhotosManagerHTML('initial_inspection', job, 'Reference Images / Proofing')}
-
-      <!-- Remarks Box (Editable) -->
-      <div style="margin-top: 16px;">
-        <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Remarks / Engineering Evaluation:</label>
-        <textarea class="erp-input" rows="2" oninput="updateJobField('${job.id}', 'inspectionRemarks', this.value)" style="width: 100%; margin-top: 4px;">${job.inspectionRemarks || 'Comprehensive NDT liquid penetrant testing completed on weld joints. Bore honing to +0.25mm oversize is structurally approved within manufacturer allowable envelope. New induction hardened 4140 chrome rod and complete Viton seal kit mandatory to achieve 350-bar certified pressure rating.'}</textarea>
-      </div>
-
-      <!-- Digital Signature Card -->
+      <!-- Digital Signature Card (Common for all items) -->
       <div class="digital-sign-card">
         <div class="sign-box">
           <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Inspected By:</span>
@@ -1433,7 +1880,8 @@ function getOpStepInspectionHTML(job) {
         </div>
       </div>
 
-      <!-- Bottom Step Progression -->
+      <!-- Digital Signature Card -->
+      <div class="digital-sign-card">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px; flex-wrap: wrap; gap: 10px;">
         <button class="quick-action-btn btn-outline" onclick="switchOpStep('cleaning')">
           ⬅ Back to Cleaning
@@ -1525,60 +1973,6 @@ function getOpStepCostingHTML(job) {
         `).join('')}
       </div>
 
-      <!-- BOM Costing Table matching Excel Sheet -->
-      <h4 style="margin: 20px 0 10px; font-size: 14px; font-weight: 800; color: #e2e8f0; display: flex; align-items: center; gap: 8px;">
-        <span>💰</span> Bill of Materials (BOM) & Overhaul Cost Formulation
-      </h4>
-      <div style="overflow-x: auto; margin-bottom: 20px;">
-        <table class="erp-table">
-          <thead>
-            <tr>
-              <th style="width: 45px;">S.No</th>
-              <th>Description</th>
-              <th style="text-align: center; width: 60px;">Qty</th>
-              <th style="text-align: center; width: 60px;">UOM</th>
-              <th style="text-align: right; width: 100px;">Unit Price</th>
-              <th style="text-align: right; width: 100px;">Total Cost</th>
-              <th style="text-align: center; width: 110px;">Gross Margin (%)</th>
-              <th style="text-align: right; width: 110px;">Selling Price</th>
-              <th style="text-align: right; width: 120px;">Total Selling Price</th>
-              <th>Remark</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${costData.bomRows.map(r => `
-              <tr>
-                <td>${r.sno}</td>
-                <td><strong>${r.desc}</strong></td>
-                <td style="text-align: center;">${r.qty}</td>
-                <td style="text-align: center;">${r.uom}</td>
-                <td style="text-align: right;">${r.unitPrice}</td>
-                <td style="text-align: right;">${r.totalCost}</td>
-                <td style="text-align: center;"><span style="color: #34d399; font-weight: 700;">${r.margin}</span></td>
-                <td style="text-align: right;">${r.sellingPrice}</td>
-                <td style="text-align: right; font-weight: 700; color: #38bdf8;">${r.totalSelling}</td>
-                <td style="font-size: 12px; color: #94a3b8;">${r.remark}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-          <!-- Green Shaded Summary Totals matching uploaded Excel Sheet -->
-          <tfoot>
-            <tr style="background: rgba(16, 185, 129, 0.15); border-top: 2px solid #10b981;">
-              <td colspan="7" style="text-align: right; font-weight: 700; color: #e2e8f0;">Selling Price:</td>
-              <td colspan="3" style="font-weight: 800; font-size: 14px; color: #34d399;">${costData.summary.sellingPrice}</td>
-            </tr>
-            <tr style="background: rgba(16, 185, 129, 0.15);">
-              <td colspan="7" style="text-align: right; font-weight: 700; color: #e2e8f0;">Total Job Qty:</td>
-              <td colspan="3" style="font-weight: 800; font-size: 14px; color: #34d399;">${costData.summary.totalJobQty}</td>
-            </tr>
-            <tr style="background: rgba(16, 185, 129, 0.25);">
-              <td colspan="7" style="text-align: right; font-weight: 800; font-size: 14px; color: #fff;">Total Selling Price:</td>
-              <td colspan="3" style="font-weight: 900; font-size: 16px; color: #10b981;">${costData.summary.totalSellingPrice}</td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-
       <!-- Prepared By / Approved By & Tax Note matching Excel Sheet -->
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 12px;">
         <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); padding: 12px 16px; border-radius: 8px;">
@@ -1598,6 +1992,8 @@ function getOpStepCostingHTML(job) {
       <div style="font-size: 12px; color: #94a3b8; font-style: italic; margin-top: 8px;">
         ${costData.taxNote}
       </div>
+
+      ${renderItemWiseStageTrackerHTML('cost_estimations', job)}
 
       <!-- Bottom Step Progression -->
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px;">
@@ -1765,91 +2161,166 @@ function getOpStepAssemblyHTML(job) {
         </div>
       </div>
 
-      <!-- Checklist Items Table (Ordered List & Selectable Checkboxes) -->
-      <div style="overflow-x: auto; margin-bottom: 20px;">
-        <table class="erp-table">
-          <thead>
-            <tr>
-              <th style="width: 55px; text-align: center;">Check</th>
-              <th style="width: 60px; text-align: center;">S.No</th>
-              <th>Assembly Activity & Inspection Criteria</th>
-              <th>Specification</th>
-              <th>Actual Observed</th>
-              <th style="text-align: center; width: 110px;">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td style="text-align: center;">
-                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
-              </td>
-              <td style="text-align: center; font-weight: 800; color: #38bdf8;">1</td>
-              <td><strong>1. Internal Barrel Degreasing & Ultrasonic Cleaning</strong></td>
-              <td>Zero particulate matter, Ra &lt; 0.2 µm</td>
-              <td>Degreased with safety solvent, air dried</td>
-              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
-            </tr>
-            <tr>
-              <td style="text-align: center;">
-                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
-              </td>
-              <td style="text-align: center; font-weight: 800; color: #38bdf8;">2</td>
-              <td><strong>2. Viton Rod Seals & Piston Chevron Packing</strong></td>
-              <td>ISO VG 46 hydraulic lubrication</td>
-              <td>Lubricated and seated in groove without twist</td>
-              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
-            </tr>
-            <tr>
-              <td style="text-align: center;">
-                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
-              </td>
-              <td style="text-align: center; font-weight: 800; color: #38bdf8;">3</td>
-              <td><strong>3. Piston Rod Torque Specification</strong></td>
-              <td>850 Nm ± 25 Nm (Calibrated wrench #CW-09)</td>
-              <td>Torqued to 855 Nm with Loctite 270 threadlock</td>
-              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
-            </tr>
-            <tr>
-              <td style="text-align: center;">
-                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
-              </td>
-              <td style="text-align: center; font-weight: 800; color: #38bdf8;">4</td>
-              <td><strong>4. End Gland Bushing Radial Alignment</strong></td>
-              <td>Concentricity runout &lt; 0.03 mm</td>
-              <td>Dial indicator recorded 0.018 mm</td>
-              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
-            </tr>
-            <tr>
-              <td style="text-align: center;">
-                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
-              </td>
-              <td style="text-align: center; font-weight: 800; color: #38bdf8;">5</td>
-              <td><strong>5. Tie Rod Nuts Cross-Torque Pattern</strong></td>
-              <td>1,200 Nm across 4-bolt pattern</td>
-              <td>Achieved 1,200 Nm in 3 staged increments</td>
-              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
-            </tr>
-            <tr>
-              <td style="text-align: center;">
-                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
-              </td>
-              <td style="text-align: center; font-weight: 800; color: #38bdf8;">6</td>
-              <td><strong>6. Manual Stroke Smoothness Check</strong></td>
-              <td>Free movement without binding or notchiness</td>
-              <td>Full 1200mm stroke travel verified smooth</td>
-              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      ${renderStagePhotosManagerHTML('assembly_checklist', job, 'Assembly Proofing Pictures')}
-      ${renderUnitProgressInputsHTML('assembly_checklist', job)}
+      <!-- Item-Wise Assembly Checklist Accordions -->
+      ${renderItemWiseStageTrackerHTML('assembly_checklist', job)}
 
       <!-- Bottom Step Progression -->
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px;">
         <button class="quick-action-btn btn-outline" onclick="switchOpStep('assign_job')">
           ⬅ Back to 3. Assign Job
+        </button>
+        <button class="quick-action-btn btn-primary" onclick="switchOpStep('consume_spare')" style="padding: 10px 20px; font-size: 13.5px;">
+          Proceed to Consume Spare ➔
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+// ==========================================
+// 2E-2. REPAIR SUB-STAGE: CONSUME SPARE
+// ==========================================
+function getJobConsumedSpares(job) {
+  if (!job) return [];
+  if (!Array.isArray(job.consumedSpares) || job.consumedSpares.length === 0) {
+    const reqItems = (job.materialRequest && Array.isArray(job.materialRequest.items) && job.materialRequest.items.length > 0)
+      ? job.materialRequest.items.map((it, idx) => ({
+          partCode: `SP-${(idx + 101)}`,
+          desc: it.desc || 'Spare Component',
+          issuedQty: String(it.issuedQty ?? it.requestedQty ?? '1'),
+          consumedQty: String(it.consumedQty ?? it.issuedQty ?? '1'),
+          returnedQty: '0',
+          uom: 'EA',
+          remark: it.status || 'Consumed during assembly'
+        }))
+      : [
+          { partCode: 'SP-HYD-01', desc: 'Heavy Duty Viton/PTFE Hydraulic Seal Kit', issuedQty: '1', consumedQty: '1', returnedQty: '0', uom: 'Kit', remark: 'Installed on main rod & piston gland' },
+          { partCode: 'SP-ROD-02', desc: 'Induction Hardened Chrome Rod (Dia 80mm x 1200mm)', issuedQty: '1', consumedQty: '1', returnedQty: '0', uom: 'Pc', remark: 'Precision fitted & torqued' },
+          { partCode: 'SP-BRG-03', desc: 'Phosphor Bronze Gland Bushing', issuedQty: '2', consumedQty: '1', returnedQty: '1', uom: 'Pcs', remark: '1 unit returned to Warehouse' }
+        ];
+    job.consumedSpares = reqItems;
+  }
+  return job.consumedSpares;
+}
+
+function addJobConsumeSpareRow(jobId) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const list = getJobConsumedSpares(job);
+  list.push({
+    partCode: `SP-${Date.now().toString().slice(-4)}`,
+    desc: '',
+    issuedQty: '1',
+    consumedQty: '1',
+    returnedQty: '0',
+    uom: 'EA',
+    remark: ''
+  });
+  saveERPData(erpState);
+  renderCurrentTab();
+  showToast('Added spare consumption line item.', 'info');
+}
+
+function updateJobConsumeSpareField(jobId, idx, field, value) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const list = getJobConsumedSpares(job);
+  if (list[idx]) {
+    list[idx][field] = value;
+    saveERPData(erpState);
+  }
+}
+
+function removeJobConsumeSpareRow(jobId, idx) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const list = getJobConsumedSpares(job);
+  if (list.length <= 1) {
+    showToast('At least one spare item is required.', 'warning');
+    return;
+  }
+  list.splice(idx, 1);
+  saveERPData(erpState);
+  renderCurrentTab();
+  showToast('Spare item removed.', 'info');
+}
+
+window.addJobConsumeSpareRow = addJobConsumeSpareRow;
+window.updateJobConsumeSpareField = updateJobConsumeSpareField;
+window.removeJobConsumeSpareRow = removeJobConsumeSpareRow;
+
+function getOpStepConsumeSpareHTML(job) {
+  const isDone = getJobCompletedStages(job).has('repair');
+  const spares = getJobConsumedSpares(job);
+  const isSigned = !!job.consume_spareSigned;
+
+  return `
+    <div class="op-sheet-card">
+      <div class="op-sheet-header" style="justify-content: flex-end; align-items: center;">
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+          <button class="quick-action-btn btn-outline" onclick="openStageReportModal('consume_spare', '${job.id}')">
+            <span>📑</span> Stage Report
+          </button>
+          <button class="quick-action-btn btn-primary" onclick="signAndSubmitStage('consume_spare', '${job.id}')">
+            <span>✓</span> ${isSigned ? 'Signed' : 'Sign Consume Spare'}
+          </button>
+          <button class="quick-action-btn ${isDone ? 'btn-success' : 'btn-outline'}" onclick="markCurrentStageCompleted('repair')">
+            <span>${isDone ? '✓' : '○'}</span> ${isDone ? 'Stage Completed' : 'Mark Complete'}
+          </button>
+        </div>
+      </div>
+
+      <h4 style="margin: 0 0 12px; font-size: 14px; font-weight: 800; color: #38bdf8; display: flex; align-items: center; gap: 8px;">
+        <span>🧩</span> Spare Parts Consumption &amp; Warehouse Return Log
+      </h4>
+
+      <div style="overflow-x: auto; margin-bottom: 12px;">
+        <table class="erp-table">
+          <thead>
+            <tr>
+              <th style="width: 45px; text-align: center;">S.No</th>
+              <th style="width: 115px;">Part Code</th>
+              <th>Spare Description</th>
+              <th style="width: 85px; text-align: center;">Issued</th>
+              <th style="width: 90px; text-align: center;">Consumed</th>
+              <th style="width: 85px; text-align: center;">Returned</th>
+              <th style="width: 70px; text-align: center;">UOM</th>
+              <th>Remark</th>
+              <th style="width: 42px; text-align: center;">Del</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${spares.map((sp, idx) => `
+              <tr>
+                <td style="text-align: center; font-weight: 700; color: #94a3b8;">${idx + 1}</td>
+                <td><input type="text" class="erp-inline-input" style="font-family: monospace; color: #38bdf8;" value="${(sp.partCode || '').replace(/"/g, '&quot;')}" oninput="updateJobConsumeSpareField('${job.id}', ${idx}, 'partCode', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" style="font-weight: 700;" value="${(sp.desc || '').replace(/"/g, '&quot;')}" placeholder="Spare part description..." oninput="updateJobConsumeSpareField('${job.id}', ${idx}, 'desc', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" style="text-align: center;" value="${(sp.issuedQty || '1').replace(/"/g, '&quot;')}" oninput="updateJobConsumeSpareField('${job.id}', ${idx}, 'issuedQty', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" style="text-align: center; color: #34d399; font-weight: 700;" value="${(sp.consumedQty || '1').replace(/"/g, '&quot;')}" oninput="updateJobConsumeSpareField('${job.id}', ${idx}, 'consumedQty', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" style="text-align: center; color: #fbbf24;" value="${(sp.returnedQty || '0').replace(/"/g, '&quot;')}" oninput="updateJobConsumeSpareField('${job.id}', ${idx}, 'returnedQty', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" style="text-align: center;" value="${(sp.uom || 'EA').replace(/"/g, '&quot;')}" oninput="updateJobConsumeSpareField('${job.id}', ${idx}, 'uom', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" value="${(sp.remark || '').replace(/"/g, '&quot;')}" placeholder="Usage / return note..." oninput="updateJobConsumeSpareField('${job.id}', ${idx}, 'remark', this.value)" /></td>
+                <td style="text-align: center;">
+                  <button type="button" onclick="removeJobConsumeSpareRow('${job.id}', ${idx})" style="background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.35); color: #f87171; border-radius: 4px; padding: 3px 7px; cursor: pointer; font-size: 11px;" title="Remove">✕</button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <div style="display: flex; justify-content: flex-start; margin-bottom: 18px;">
+        <button type="button" class="btn-add-more" onclick="addJobConsumeSpareRow('${job.id}')">
+          <span>Add more</span>
+          <span class="add-plus-badge">+</span>
+        </button>
+      </div>
+
+      ${renderStagePhotosManagerHTML('consume_spare', job, 'Replaced & Consumed Spares Proofing Pictures')}
+
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px;">
+        <button class="quick-action-btn btn-outline" onclick="switchOpStep('assembly_checklist')">
+          ⬅ Back to Assembly Check list
         </button>
         <button class="quick-action-btn btn-primary" onclick="markCurrentStageCompleted('repair', 'test_report')" style="padding: 10px 20px; font-size: 13.5px;">
           Proceed to 5. Test Report ➔
@@ -1880,49 +2351,8 @@ function getOpStepTestHTML(job) {
         </div>
       </div>
 
-      <!-- Test Parameters Grid -->
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px;">
-        <div style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255, 255, 255, 0.08); padding: 14px; border-radius: 8px;">
-          <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Test Pressure</span>
-          <div style="font-size: 20px; font-weight: 900; color: #38bdf8; margin: 4px 0;">350 Bar</div>
-          <span style="font-size: 11px; color: #34d399;">Required: 310 - 350 Bar</span>
-        </div>
-
-        <div style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255, 255, 255, 0.08); padding: 14px; border-radius: 8px;">
-          <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Pressure Holding Time</span>
-          <div style="font-size: 20px; font-weight: 900; color: #34d399; margin: 4px 0;">15 Min</div>
-          <span style="font-size: 11px; color: #94a3b8;">Zero pressure decay</span>
-        </div>
-
-        <div style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255, 255, 255, 0.08); padding: 14px; border-radius: 8px;">
-          <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Permissible Leakage</span>
-          <div style="font-size: 20px; font-weight: 900; color: #34d399; margin: 4px 0;">0 Drops</div>
-          <span style="font-size: 11px; color: #94a3b8;">100% Dry Rod Surface</span>
-        </div>
-
-        <div style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255, 255, 255, 0.08); padding: 14px; border-radius: 8px;">
-          <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Cycle Count & Smoothness</span>
-          <div style="font-size: 20px; font-weight: 900; color: #38bdf8; margin: 4px 0;">10 Cycles</div>
-          <span style="font-size: 11px; color: #34d399;">Zero chatter / jitter</span>
-        </div>
-      </div>
-
-      <!-- Test Decision Banner -->
-      <div style="background: rgba(16, 185, 129, 0.15); border: 1px solid #10b981; border-radius: 8px; padding: 16px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px;">
-        <div style="display: flex; align-items: center; gap: 12px;">
-          <span style="font-size: 28px;">🏆</span>
-          <div>
-            <h4 style="margin: 0; font-size: 15px; color: #34d399; font-weight: 800;">OVERALL TESTING STATUS: PASSED & CERTIFIED</h4>
-            <p style="margin: 2px 0 0; font-size: 12px; color: #cbd5e1;">Calibrated Rig #TR-04 • Witnessed by Elena Rostova (QA Inspector)</p>
-          </div>
-        </div>
-        <button class="quick-action-btn btn-outline" style="border-color: #ef4444; color: #f87171;" onclick="triggerRework('${job.id}')">
-          Request Retest / Rework
-        </button>
-      </div>
-
-      ${renderStagePhotosManagerHTML('test_report', job, 'Testing Rig Proofing Pictures')}
-      ${renderUnitProgressInputsHTML('test_report', job)}
+      <!-- Item-Wise Hydrostatic Testing Accordions (Each item has its own Test Readings, Photos & Test Cert PDF) -->
+      ${renderItemWiseStageTrackerHTML('test_report', job)}
 
       <!-- Bottom Step Progression -->
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px;">
@@ -2012,86 +2442,8 @@ function getOpStepPreDispatchHTML(job) {
         </div>
       </div>
 
-      <!-- Checklist Items Table (Matching Assembly Checklist Format) -->
-      <div style="overflow-x: auto; margin-bottom: 20px;">
-        <table class="erp-table">
-          <thead>
-            <tr>
-              <th style="width: 55px; text-align: center;">Check</th>
-              <th style="width: 60px; text-align: center;">S.No</th>
-              <th>Pre-dispatch Inspection Activity & Criteria</th>
-              <th>Specification & Acceptance Standard</th>
-              <th>Actual Observed</th>
-              <th style="text-align: center; width: 110px;">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td style="text-align: center;">
-                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
-              </td>
-              <td style="text-align: center; font-weight: 800; color: #38bdf8;">1</td>
-              <td><strong>1. Surface Cleaning & Degreasing</strong></td>
-              <td>Free of workshop dust, grease, moisture, and cutting fluid</td>
-              <td>Ultrasonic washed, solvent wiped & pressurized air dried</td>
-              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
-            </tr>
-            <tr>
-              <td style="text-align: center;">
-                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
-              </td>
-              <td style="text-align: center; font-weight: 800; color: #38bdf8;">2</td>
-              <td><strong>2. Industrial Polyurethane Paint Application</strong></td>
-              <td>RAL 5015 Sky Blue topcoat cured (120 ± 10 µm DFT)</td>
-              <td>Smooth gloss finish, no pinholes, DFT gauge verified 124 µm</td>
-              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
-            </tr>
-            <tr>
-              <td style="text-align: center;">
-                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
-              </td>
-              <td style="text-align: center; font-weight: 800; color: #38bdf8;">3</td>
-              <td><strong>3. Hydraulic Port Blanking Plugs Installation</strong></td>
-              <td>Heavy-duty threaded polymer plugs installed on all A/B ports</td>
-              <td>Threaded port plugs installed with O-rings hand-tightened</td>
-              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
-            </tr>
-            <tr>
-              <td style="text-align: center;">
-                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
-              </td>
-              <td style="text-align: center; font-weight: 800; color: #38bdf8;">4</td>
-              <td><strong>4. QA Passed & Warranty Metal Tag Affixation</strong></td>
-              <td>Stainless steel stamped tag affixed to cylinder barrel</td>
-              <td>Serial #2026-HC-8912 & warranty period permanently riveted</td>
-              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
-            </tr>
-            <tr>
-              <td style="text-align: center;">
-                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
-              </td>
-              <td style="text-align: center; font-weight: 800; color: #38bdf8;">5</td>
-              <td><strong>5. Chrome Rod Protective Wrapping & Impact Sleeve</strong></td>
-              <td>Heavy-duty corrosion-inhibiting VCI wax paper & spiral sleeve</td>
-              <td>Wrapped in VCI wax film with rigid corrugated impact sleeve</td>
-              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
-            </tr>
-            <tr>
-              <td style="text-align: center;">
-                <input type="checkbox" checked class="erp-checkbox-custom" onchange="toggleChecklistRow(this)" title="Toggle Check" />
-              </td>
-              <td style="text-align: center; font-weight: 800; color: #38bdf8;">6</td>
-              <td><strong>6. Wooden Transport Cradle & High-Tensile Strapping</strong></td>
-              <td>ISPM-15 heat-treated timber cradle with steel strapping</td>
-              <td>Crated with high-tensile steel straps & cushion blocks verified</td>
-              <td style="text-align: center;" class="status-cell"><span class="badge badge-success">✓ PASS</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      ${renderStagePhotosManagerHTML('pre_dispatch', job, 'Pre-Dispatch & Packaging Proofing Pictures')}
-      ${renderUnitProgressInputsHTML('pre_dispatch', job)}
+      <!-- Item-Wise Pre-Dispatch Inspection Accordions -->
+      ${renderItemWiseStageTrackerHTML('pre_dispatch', job)}
 
       <!-- Bottom Step Progression -->
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px;">
@@ -2111,6 +2463,7 @@ function getOpStepPreDispatchHTML(job) {
 // ==========================================
 function getOpStepDeliveryNoteHTML(job) {
   const isDone = getJobCompletedStages(job).has('delivery_billing');
+  const materials = getJobReceivedMaterials(job);
   return `
     <div class="op-sheet-card">
       <div class="op-sheet-header" style="justify-content: flex-end; align-items: center;">
@@ -2124,13 +2477,53 @@ function getOpStepDeliveryNoteHTML(job) {
         </div>
       </div>
 
-      <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 20px;">
+      <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 20px; margin-bottom: 20px;">
         <div class="sheet-meta-grid" style="margin-bottom: 0;">
           <div class="sheet-meta-item"><label>Delivery Note No:</label><div class="val" style="color: #38bdf8;">DN-2026-0044</div></div>
           <div class="sheet-meta-item"><label>Dispatch Date:</label><div class="val">28-Nov-2026</div></div>
           <div class="sheet-meta-item"><label>Customer Delivery Address:</label><div class="val">${job.customer} • Central Workshop Gate 4</div></div>
           <div class="sheet-meta-item"><label>Carrier Vehicle:</label><div class="val">Flatbed Rig #TRK-8820 (Driver: Michael Green)</div></div>
         </div>
+      </div>
+
+      <!-- Dispatched Equipment & Customer Materials Table (Receiving Format) -->
+      <h4 style="margin: 0 0 10px; font-size: 14px; font-weight: 800; color: #e2e8f0; display: flex; align-items: center; gap: 8px;">
+        <span>🚚</span> Outward Delivery Items Specification (${materials.length} Items)
+      </h4>
+      <div style="overflow-x: auto; margin-bottom: 16px;">
+        <table class="erp-table">
+          <thead>
+            <tr>
+              <th style="width: 50px;">S.No</th>
+              <th>Equipment / Material Details</th>
+              <th>Serial Number</th>
+              <th>Model</th>
+              <th style="text-align: center; width: 75px;">Qty</th>
+              <th style="text-align: center; width: 90px;">UOM</th>
+              <th style="text-align: center; width: 155px;">Dispatch Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${materials.map((m, idx) => {
+              const delSt = getItemStageState(m, 'delivery_note').status || 'Ready for Dispatch';
+              return `
+                <tr>
+                  <td>${idx + 1}</td>
+                  <td><strong>${m.name || 'Equipment Item'}</strong></td>
+                  <td><code style="color: #38bdf8;">${m.serialNo || '-'}</code></td>
+                  <td>${m.model || '-'}</td>
+                  <td style="text-align: center; font-weight: 700;">${m.qty || '1'}</td>
+                  <td style="text-align: center;">${m.uom || 'EA'}</td>
+                  <td style="text-align: center;">
+                    <select class="erp-inline-select" onchange="updateItemStageStatus('${job.id}', ${idx}, 'delivery_note', 'status', this.value)">
+                      ${['Pending', 'Completed', 'Passed', 'Failed', 'Rejected'].map(opt => `<option value="${opt}" ${delSt === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+                    </select>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
       </div>
 
       <!-- Bottom Step Progression -->
@@ -2320,29 +2713,34 @@ if (typeof jumpToTodoStep === 'undefined' && typeof window.jumpToTodoStep === 'f
 // ==========================================
 
 // Inspection Report PDF Generation (Red Button in Sheet 2)
-function generateInspectionReportPDF(jobId) {
+function generateInspectionReportPDF(jobId, itemIdx = 0) {
   const job = erpState.jobs.find(j => j.id === jobId) || erpState.jobs[0];
   const title = document.getElementById('modalTitle');
   const body = document.getElementById('modalBody');
   const footer = document.getElementById('modalFooter');
-  const observations = getInspectionObservations(job);
+  const items = getJobReceivedMaterials(job);
+  const safeIdx = (typeof itemIdx === 'number' && items[itemIdx]) ? itemIdx : 0;
+  const item = items[safeIdx] || { name: job.equipment, serialNo: job.serialNumber || job.serialNo, model: job.model, qty: '1', uom: 'EA' };
+  const observations = getItemObservations(job, safeIdx);
+  const itemState = getItemStageState(item, 'initial_inspection');
+  const itemRemarks = (itemState.remark && itemState.remark.trim()) ? itemState.remark : (job.inspectionRemarks || 'Comprehensive NDT liquid penetrant testing completed on weld joints. Bore honing approved.');
 
-  title.textContent = `Initial Inspection Report (PDF Preview) - ${job.id}`;
+  title.textContent = `Initial Inspection Report (PDF Preview) - ${job.id} (${item.name || 'Equipment'})`;
   body.innerHTML = `
     <div style="background: #ffffff; color: #0f172a; padding: 24px; border-radius: 6px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
       <!-- Document Header -->
       <div style="display: flex; justify-content: space-between; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 16px;">
         <div>
           <div style="font-size: 20px; font-weight: 900; letter-spacing: 1px; color: #0284c7;">NEXUS INDUSTRIAL SERVICES</div>
-          <div style="font-size: 11px; color: #475569;">Heavy Hydraulic Overhaul & Precision Engineering Center</div>
+          <div style="font-size: 11px; color: #475569;">Heavy Hydraulic Overhaul &amp; Precision Engineering Center</div>
         </div>
         <div style="text-align: right;">
           <div style="font-size: 14px; font-weight: 800; color: #dc2626;">INITIAL INSPECTION REPORT</div>
-          <div style="font-size: 11px; color: #475569;">Report #: <strong>IIR-2026-088</strong> • Date: 25-Nov-2026</div>
+          <div style="font-size: 11px; color: #475569;">Report #: <strong>IIR-2026-088-${safeIdx + 1}</strong> • Date: 25-Nov-2026</div>
         </div>
       </div>
 
-      <!-- Meta Grid -->
+      <!-- Common Client Details -->
       <table style="width: 100%; border-collapse: collapse; font-size: 11.5px; margin-bottom: 16px;">
         <tr style="border-bottom: 1px solid #e2e8f0;">
           <td style="padding: 4px; color: #64748b; width: 25%;">Client Name:</td>
@@ -2351,15 +2749,15 @@ function generateInspectionReportPDF(jobId) {
           <td style="padding: 4px; font-weight: 700; width: 25%; color: #0284c7;">${job.id}</td>
         </tr>
         <tr style="border-bottom: 1px solid #e2e8f0;">
-          <td style="padding: 4px; color: #64748b;">Equipment Details:</td>
-          <td style="padding: 4px; font-weight: 700;">${job.equipment}</td>
-          <td style="padding: 4px; color: #64748b;">Serial Number:</td>
-          <td style="padding: 4px; font-weight: 700; font-family: monospace;">${job.serialNumber || job.serialNo || '2026-HC-8912'}</td>
+          <td style="padding: 4px; color: #64748b;">Equipment / Item:</td>
+          <td style="padding: 4px; font-weight: 700;">${item.name || job.equipment} (${item.qty || '1'} ${item.uom || 'EA'})</td>
+          <td style="padding: 4px; color: #64748b;">Serial / Model:</td>
+          <td style="padding: 4px; font-weight: 700; font-family: monospace;">${item.serialNo || job.serialNo || '2026-HC-8912'} / ${item.model || job.model || 'STD'}</td>
         </tr>
       </table>
 
-      <!-- Live Edited Findings Summary (Issue 10) -->
-      <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">DISMANTLING FINDINGS & RECOMMENDATIONS:</div>
+      <!-- Item-Specific Findings & Recommendations -->
+      <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">DISMANTLING FINDINGS &amp; RECOMMENDATIONS (${item.name || 'Item'}):</div>
       <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 16px; border: 1px solid #cbd5e1;">
         <thead>
           <tr style="background: #f1f5f9; text-align: left;">
@@ -2383,14 +2781,14 @@ function generateInspectionReportPDF(jobId) {
         </tbody>
       </table>
 
-      <!-- Attached Proofing Pictures (Issues 14 & 18) -->
-      ${renderReportProofingPicturesHTML(job, 'initial_inspection')}
+      <!-- Item-Specific Attached Proofing Pictures -->
+      ${renderReportProofingPicturesHTML(job, `initial_inspection_item_${safeIdx}`)}
 
       <div style="margin-top: 12px; font-size: 11.5px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 8px;">
-        <strong>Engineering Remarks:</strong> ${job.inspectionRemarks || 'Comprehensive NDT liquid penetrant testing completed on weld joints. Bore honing approved.'}
+        <strong>Engineering Remarks:</strong> ${itemRemarks}
       </div>
 
-      <!-- Digital Signature Stamps -->
+      <!-- Common Digital Signature Stamps -->
       <div style="display: flex; justify-content: space-between; margin-top: 20px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
         <div style="text-align: center; width: 45%;">
           <div style="font-family: 'Great Vibes', cursive; font-size: 24px; color: #0284c7;">Raj Kumar</div>
@@ -2427,16 +2825,22 @@ function sendCostingEmailToSales(jobId) {
     }
   }
 
-  // Add notification to ERP state
-  erpState.notifications.unshift({
-    id: `NT-${Date.now()}`,
-    title: `Repair Costing Approved & Dispatched: Job #${job.id}`,
-    time: 'Just now',
-    unread: true,
-    desc: `Total selling price of $5,376.74 (18% margin) transmitted to Sales Person (${job.salesPerson || 'David Miller'}) for customer quotation.`
-  });
-  saveERPData(erpState);
-  updateTopbarNotifications();
+  if (typeof pushWorkflowEvent === 'function') {
+    pushWorkflowEvent({
+      targetRole: 'sales',
+      title: `Repair Costing Approved & Dispatched: Job #${job.id}`,
+      desc: `Total selling price transmitted to Sales Person (${job.salesPerson || 'Alex Turner'}) for customer quotation.`,
+      type: 'success',
+      tab: 'sales',
+      jobRef: job.id,
+      todoTitle: `Generate Quotation for ${job.id}`,
+      todoSubtitle: `Costing received from Workshop Manager. Prepare & send quote to ${job.customer}.`,
+      todoPriority: 'High'
+    });
+  } else {
+    saveERPData(erpState);
+    updateTopbarNotifications();
+  }
 
   showToast(`Cost estimation for Job #${job.id} transmitted via email to Sales Person (${job.salesPerson || 'David Miller'})!`, 'success');
 }
@@ -2688,6 +3092,7 @@ function openStageReportModal(stageKey, jobId) {
     cost_estimations: 'Repair & Costing',
     assign_job: 'Assign Job',
     assembly_checklist: 'Assembly',
+    consume_spare: 'Consume Spare',
     test_report: 'Testing',
     third_party_certs: '3rd Party Certs',
     pre_dispatch: 'Pre-dispatch'
@@ -3574,17 +3979,21 @@ function submitInspectionToManager(jobId) {
   if (!job.completedStages.includes('inspection')) {
     job.completedStages.push('inspection');
   }
-  if (erpState.notifications) {
-    erpState.notifications.unshift({
-      id: `NT-${Date.now()}`,
+  if (typeof pushWorkflowEvent === 'function') {
+    pushWorkflowEvent({
+      targetRole: 'workshop_manager',
       title: `Inspection Report Submitted: ${job.id}`,
-      desc: `Lead Technician submitted Initial Inspection Report to Workshop Manager for review, approval & cost estimation.`,
-      time: 'Just now',
-      unread: true
+      desc: `Lead Technician submitted Initial Inspection Report for review, approval & cost estimation.`,
+      type: 'urgent',
+      tab: 'operations',
+      jobRef: job.id,
+      step: 'cost_estimations',
+      todoTitle: `Review Inspection & Estimate Cost for ${job.id}`,
+      todoSubtitle: `Lead Tech completed Initial Inspection for ${job.customer}.`,
+      todoPriority: 'Urgent'
     });
   }
   saveERPData(erpState);
-  if (typeof updateTopbarNotifications === 'function') updateTopbarNotifications();
   renderCurrentTab();
   showToast(`Inspection report for ${job.id} submitted to Workshop Manager for approval & cost estimation!`, 'success');
 }

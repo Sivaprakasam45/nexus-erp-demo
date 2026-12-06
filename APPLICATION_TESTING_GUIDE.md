@@ -103,7 +103,7 @@ NEXUS ERP enforces strict Role-Based Access Control (RBAC). Switching user roles
 │                  │ • Approve Pre-dispatch                                                  │
 ├──────────────────┼────────────────────────────────────────────────────────────────────────┤
 │ sales            │ • Create Enquiry         • Handover to Workshop • Send Quotation        │
-│                  │ • Request Discount       • Convert Job to Service                       │
+│                  │ • Request Discount       • Convert Service to Job                       │
 ├──────────────────┼────────────────────────────────────────────────────────────────────────┤
 │ receiving        │ • Register Equipment     • Upload Inward DN     • Upload Photos         │
 │                  │ • Tag Serial Numbers                                                   │
