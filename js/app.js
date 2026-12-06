@@ -1028,28 +1028,19 @@ function getSalesDashboardHTML() {
                 <td><code>${enq.serialNo}</code></td>
                 <td><span class="status-pill ${getStatusClass(enq.status)}">${enq.status}</span></td>
                 <td>
-                  <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
-                    <select class="erp-inline-select" style="width: auto; min-width: 175px; padding: 3px 6px; font-size: 11px;" onchange="updateEnquiryStatus('${enq.id}', this.value)">
-                      ${['Enquiry Created', 'Equipment Arrived', 'Handed over to Workshop', 'Workshop Accepted', 'Workshop Rejected', 'Workshop Inprogress', 'Inspection Submitted to Manager', 'Costing Sent to Sales', 'Quotation Sent', 'Customer Approved', 'Converted to Job', 'On Hold / Cancelled'].map(st => `
-                        <option value="${st}" ${enq.status === st ? 'selected' : ''}>${st}</option>
-                      `).join('')}
-                    </select>
-                    ${['Enquiry Created', 'Equipment Arrived', 'Workshop Rejected'].includes(enq.status) ? `
-                      <button class="quick-action-btn btn-accent" style="padding: 3px 8px; font-size: 11px;" onclick="handoverToWorkshop('${enq.id}')">
-                        Handover to Workshop ➔
-                      </button>
-                    ` : ''}
-                    ${enq.status === 'Costing Sent to Sales' ? `
-                      <button class="quick-action-btn btn-primary" style="padding: 3px 8px; font-size: 11px;" onclick="generateQuoteFromEnquiry('${enq.id}')">
-                        Generate Quote ➔
-                      </button>
-                    ` : ''}
-                    ${enq.status !== 'Converted to Job' ? `
-                      <button class="quick-action-btn btn-success" style="padding: 3px 8px; font-size: 11px;" onclick="openConvertEnquiryToJobModal('${enq.id}')">
-                        Convert to Job (Upload PO) ➔
-                      </button>
-                    ` : ''}
-                  </div>
+                  ${(() => {
+                    const roleKey = (erpState.currentUser && erpState.currentUser.roleKey) || 'sales';
+                    const nextOpts = getAllowedEnquiryNextStatuses(enq.status, roleKey);
+                    if (nextOpts.length === 0) {
+                      return `<span class="enquiry-status-locked" title="No status transition available for your role at this stage">🔒 ${enq.status}</span>`;
+                    }
+                    const options = [enq.status, ...nextOpts];
+                    return `
+                      <select class="enquiry-status-select" onchange="updateEnquiryStatus('${enq.id}', this.value)">
+                        ${options.map(st => `<option value="${st}" ${enq.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                      </select>
+                    `;
+                  })()}
                 </td>
               </tr>
             `).join('')}
@@ -2747,25 +2738,34 @@ function handleInwardReceiveSave() {
 
 function openJobAssignModal(jobId) {
   enforcePermission('assign_technician', () => {
+    const jobs = (erpState && erpState.jobs) ? erpState.jobs : [];
+    const activeJob = jobs.find(j => j.id === jobId) || jobs[0] || { id: jobId || 'J000248', customer: 'Client', equipment: 'Hydraulic Equipment', leadTechnician: 'Raj Kumar' };
     const title = document.getElementById('modalTitle');
     const body = document.getElementById('modalBody');
     const footer = document.getElementById('modalFooter');
-    title.textContent = `Assign Technician: ${jobId}`;
+    title.textContent = `Assign Technician: ${activeJob.id}`;
     body.innerHTML = `
       <div class="form-grid">
-        <div class="form-group"><label>Job ID</label><input type="text" value="${jobId}" readonly></div>
-        <div class="form-group"><label>Lead Technician</label>
-          <select id="mLeadTech">
-            <option value="Raj Kumar">Raj Kumar (Senior Specialist)</option>
-            <option value="A. Chen">A. Chen (Tolerance Lead)</option>
+        <div class="form-group col-span-2">
+          <label>Select Service Job / Enquiry *</label>
+          <select id="mAssignJobSelect" onchange="openJobAssignModal(this.value)">
+            ${jobs.map(j => `<option value="${j.id}" ${j.id === activeJob.id ? 'selected' : ''}>${j.id} — ${j.customer || 'Client'} (${j.equipment || 'Equipment'})</option>`).join('')}
           </select>
         </div>
-        <div class="form-group col-span-2"><label>Instructions</label><textarea rows="2">Dismantle casing safely & measure runout.</textarea></div>
+        <div class="form-group"><label>Selected Job ID</label><input type="text" value="${activeJob.id}" readonly></div>
+        <div class="form-group"><label>Lead Technician</label>
+          <select id="mLeadTech">
+            <option value="Raj Kumar" ${(activeJob.leadTechnician || '') === 'Raj Kumar' ? 'selected' : ''}>Raj Kumar (Senior Specialist)</option>
+            <option value="A. Chen" ${(activeJob.leadTechnician || '') === 'A. Chen' ? 'selected' : ''}>A. Chen (Tolerance Lead)</option>
+            <option value="Vikram Patel" ${(activeJob.leadTechnician || '') === 'Vikram Patel' ? 'selected' : ''}>Vikram Patel (Precision Honing)</option>
+          </select>
+        </div>
+        <div class="form-group col-span-2"><label>Instructions</label><textarea id="mAssignInstructions" rows="2">Dismantle casing safely & measure runout.</textarea></div>
       </div>
     `;
     footer.innerHTML = `
       <button class="quick-action-btn btn-outline" onclick="closeModal()">Cancel</button>
-      <button class="quick-action-btn btn-primary" onclick="handleAssignSave('${jobId}')">Save Assignment</button>
+      <button class="quick-action-btn btn-primary" onclick="handleAssignSave(document.getElementById('mAssignJobSelect').value)">Save Assignment</button>
     `;
     openModal();
   });
@@ -2775,23 +2775,31 @@ function handleAssignSave(jobId) {
   const job = erpState.jobs.find(j => j.id === jobId);
   if (job) {
     job.leadTechnician = document.getElementById('mLeadTech').value;
-    job.status = 'Inspection Assigned';
+    job.technician = job.leadTechnician;
+    job.status = 'Technician Assigned';
   }
   saveERPData(erpState);
   closeModal();
-  showToast(`Job ${jobId} assigned!`, 'success');
+  showToast(`Job ${jobId} assigned to ${job ? job.leadTechnician : 'Technician'}!`, 'success');
   renderCurrentTab();
 }
 
 function openCostEstimationModal(jobId) {
-  const job = erpState.jobs.find(j => j.id === jobId) || erpState.jobs[0];
+  const jobs = (erpState && erpState.jobs) ? erpState.jobs : [];
+  const job = jobs.find(j => j.id === jobId) || jobs[0];
   const title = document.getElementById('modalTitle');
   const body = document.getElementById('modalBody');
   const footer = document.getElementById('modalFooter');
   title.textContent = `Repair Cost Estimation: ${job.id}`;
   body.innerHTML = `
     <div style="font-size: 13px;">
-      <p style="margin-bottom: 12px; color: var(--text-muted);">Direct BOM & labour cost formulation with overheads & margin.</p>
+      <div class="form-group" style="margin-bottom: 14px;">
+        <label>Select Service Job / Enquiry *</label>
+        <select id="mCostJobSelect" onchange="openCostEstimationModal(this.value)">
+          ${jobs.map(j => `<option value="${j.id}" ${j.id === job.id ? 'selected' : ''}>${j.id} — ${j.customer || 'Client'} (${j.equipment || 'Equipment'})</option>`).join('')}
+        </select>
+      </div>
+      <p style="margin-bottom: 12px; color: var(--text-muted);">Direct BOM &amp; labour cost formulation for <strong>${job.id} (${job.customer})</strong>.</p>
       <table class="erp-table" style="margin-bottom: 16px;">
         <tr><td>Direct Materials & Spare Parts:</td><td><strong>$3,130.00</strong></td></tr>
         <tr><td>Technician Labour (18 hrs @ $85):</td><td><strong>$1,530.00</strong></td></tr>
@@ -2807,6 +2815,7 @@ function openCostEstimationModal(jobId) {
   `;
   footer.innerHTML = `
     <button class="quick-action-btn btn-outline" onclick="closeModal()">Close</button>
+    <button class="quick-action-btn btn-primary" onclick="closeModal(); selectedOpJobId='${job.id}'; currentOpStep='cost_estimations'; switchTab('operations');">Open Full Costing Sheet ➔</button>
     <button class="quick-action-btn btn-success" onclick="approveCostingByCM('${job.id}')">Approve Costing (CM Sign-off)</button>
   `;
   openModal();
@@ -3416,19 +3425,69 @@ function convertQuoteToJob(jobId) {
   });
 }
 
+/**
+ * Return ONLY the next possible Enquiry statuses appropriate for the active user's role.
+ */
+function getAllowedEnquiryNextStatuses(currentStatus, roleKey) {
+  const st = currentStatus || 'Enquiry Created';
+  const salesTransitions = {
+    'Enquiry Created': ['Handed over to Workshop', 'On Hold / Cancelled'],
+    'Equipment Arrived': ['Handed over to Workshop', 'On Hold / Cancelled'],
+    'Workshop Rejected': ['Handed over to Workshop', 'On Hold / Cancelled'],
+    'Under Quotation Review': ['Quotation Sent', 'Converted to Job', 'On Hold / Cancelled'],
+    'Costing Sent to Sales': ['Quotation Sent', 'Converted to Job'],
+    'Quotation Sent': ['Customer Approved', 'Converted to Job', 'On Hold / Cancelled'],
+    'Customer Approved': ['Converted to Job']
+  };
+  const workshopMgrTransitions = {
+    'Handed over to Workshop': ['Workshop Accepted', 'Workshop Rejected'],
+    'Inspection Submitted to Manager': ['Costing Sent to Sales']
+  };
+  const techTransitions = {
+    'Workshop Accepted': ['Workshop Inprogress'],
+    'Workshop Inprogress': ['Inspection Submitted to Manager']
+  };
+
+  if (roleKey === 'country_manager') {
+    return salesTransitions[st] || workshopMgrTransitions[st] || techTransitions[st] || [];
+  }
+  if (roleKey === 'sales') return salesTransitions[st] || [];
+  if (roleKey === 'workshop_manager') return workshopMgrTransitions[st] || [];
+  if (roleKey === 'technician') return techTransitions[st] || [];
+  return [];
+}
+window.getAllowedEnquiryNextStatuses = getAllowedEnquiryNextStatuses;
+
 function updateEnquiryStatus(enqId, newStatus) {
+  const enq = (erpState.enquiries || []).find(e => e.id === enqId);
+  if (!enq) return;
+  const roleKey = (erpState.currentUser && erpState.currentUser.roleKey) || 'sales';
+  const allowedNext = getAllowedEnquiryNextStatuses(enq.status, roleKey);
+  if (!allowedNext.includes(newStatus)) {
+    showToast(`Status transition to "${newStatus}" is not permitted for your role.`, 'warning');
+    renderCurrentTab();
+    return;
+  }
+
+  if (newStatus === 'Handed over to Workshop') return handoverToWorkshop(enqId);
+  if (newStatus === 'Workshop Accepted') return workshopAcceptEnquiry(enqId);
+  if (newStatus === 'Workshop Rejected') return workshopRejectEnquiry(enqId);
+  if (newStatus === 'Quotation Sent') return generateQuoteFromEnquiry(enqId);
   if (newStatus === 'Converted to Job') {
     openConvertEnquiryToJobModal(enqId);
     return;
   }
-  if (newStatus === 'Workshop Accepted') {
-    return workshopAcceptEnquiry(enqId);
+  if (newStatus === 'Costing Sent to Sales' && typeof sendCostingEmailToSales === 'function') {
+    sendCostingEmailToSales(enq.jobNo || enqId);
+    renderCurrentTab();
+    return;
   }
-  if (newStatus === 'Workshop Rejected') {
-    return workshopRejectEnquiry(enqId);
+  if (newStatus === 'Inspection Submitted to Manager' && typeof submitInspectionToManager === 'function') {
+    submitInspectionToManager(enq.jobNo || enqId);
+    renderCurrentTab();
+    return;
   }
-  const enq = (erpState.enquiries || []).find(e => e.id === enqId);
-  if (!enq) return;
+
   enq.status = newStatus;
   saveERPData(erpState);
   renderCurrentTab();
