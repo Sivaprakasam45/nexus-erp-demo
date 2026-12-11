@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NEXUS Industrial Overhaul & Service ERP - Enterprise Portal</title>
-  <link rel="stylesheet" href="css/styles.css?v=4.8">
+  <title>NEXUS NDT Desk - Industrial Inspection &amp; Certification ERP</title>
+  <link rel="stylesheet" href="css/styles.css?v=5.4">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Great+Vibes&display=swap" rel="stylesheet">
@@ -92,23 +92,23 @@
           <!-- Quick 1-Click Role Login for Effortless Testing -->
           <div class="quick-login-divider">Or Instant 1-Click Demo Login</div>
           <div class="quick-roles-grid">
-            <button type="button" class="quick-role-chip" onclick="quickLoginRole('workshop_manager')">
-              <span>👨‍💼</span> Manager (S. Patel)
+            <button type="button" class="quick-role-chip" onclick="quickLoginRole('operations_manager')">
+              <span>👨‍💼</span> Ops Mgr (S. Patel)
             </button>
-            <button type="button" class="quick-role-chip" onclick="quickLoginRole('sales')">
+            <button type="button" class="quick-role-chip" onclick="quickLoginRole('level2_inspector')">
+              <span>🔍</span> Level II (Raj Kumar)
+            </button>
+            <button type="button" class="quick-role-chip" onclick="quickLoginRole('level3')">
+              <span>🎓</span> Level III (Dr. Nair)
+            </button>
+            <button type="button" class="quick-role-chip" onclick="quickLoginRole('level1_tech')">
+              <span>🔧</span> Level I (A. Chen)
+            </button>
+            <button type="button" class="quick-role-chip" onclick="quickLoginRole('salesperson')">
               <span>👔</span> Sales (Alex Turner)
             </button>
-            <button type="button" class="quick-role-chip" onclick="quickLoginRole('technician')">
-              <span>🔧</span> Lead Tech (Raj)
-            </button>
-            <button type="button" class="quick-role-chip" onclick="quickLoginRole('asset_manager')">
-              <span>🏭</span> Asset Mgr (Carter)
-            </button>
-            <button type="button" class="quick-role-chip" onclick="quickLoginRole('country_manager')">
-              <span>⭐</span> Country Mgr (Marcus)
-            </button>
-            <button type="button" class="quick-role-chip" onclick="quickLoginRole('qa_inspector')">
-              <span>🔍</span> QA (John Doe)
+            <button type="button" class="quick-role-chip" onclick="quickLoginRole('accounts')">
+              <span>💵</span> Accounts (Maya Lin)
             </button>
           </div>
         </div>
@@ -137,14 +137,13 @@
             <div class="auth-input-group">
               <label>Assigned Department & Role *</label>
               <select id="regRole" required>
-                <option value="technician">Lead Hydraulic Technician (Workshop)</option>
-                <option value="sales">Sales Executive (Commercial)</option>
-                <option value="asset_manager">Asset Manager (Asset Management)</option>
-                <option value="purchaser">Purchaser (Procurement)</option>
-                <option value="warehouse_manager">Warehouse Manager (Warehouse &amp; Stores)</option>
-                <option value="workshop_manager">Workshop Manager (Operations)</option>
-                <option value="country_manager">Country Manager (Executive Management)</option>
-                <option value="qa_inspector">QA / QC Inspector (Quality)</option>
+                <option value="level2_inspector">Level II Inspector (Inspection)</option>
+                <option value="level1_tech">Level I Technician (Inspection)</option>
+                <option value="level3">Level III (NDT Engineering)</option>
+                <option value="operations_manager">Operations Manager (Operations)</option>
+                <option value="salesperson">Salesperson (Commercial)</option>
+                <option value="accounts">Accounts (Billing &amp; Finance)</option>
+                <option value="administrator">Administrator (Administration)</option>
               </select>
             </div>
 
@@ -274,11 +273,11 @@
               <div class="user-dropdown-item" onclick="openDeviceUserModal(); closeUserDropdown();" style="color: #0284c7; font-weight: 700;">
                 <span>👤</span> Who is using this device? (Switch Role)
               </div>
-              <div class="user-dropdown-item" onclick="switchTab('settings'); closeUserDropdown();">
-                <span>🛡️</span> Security & Active Sessions
+              <div class="user-dropdown-item" onclick="switchTab('jobs'); closeUserDropdown();">
+                <span>📋</span> NDT Jobs
               </div>
-              <div class="user-dropdown-item" onclick="switchTab('technician'); closeUserDropdown();">
-                <span>🔧</span> Technician Console
+              <div class="user-dropdown-item" onclick="switchTab('team_gauges'); closeUserDropdown();">
+                <span>📐</span> Team &amp; Gauges
               </div>
               <div class="user-dropdown-divider"></div>
               <div class="user-dropdown-item" style="color: #ef4444; font-weight: 600;" onclick="handleUserLogout()">
@@ -300,21 +299,17 @@
           <span class="m-icon">📊</span>
           <span class="m-text">Dashboard</span>
         </a>
-        <a class="mobile-nav-tab" data-tab="operations" onclick="switchTab('operations')">
-          <span class="m-icon">⚙️</span>
-          <span class="m-text">Operations</span>
-        </a>
-        <a class="mobile-nav-tab" data-tab="technician" onclick="switchTab('technician')">
-          <span class="m-icon">🔧</span>
-          <span class="m-text">Tech Bay</span>
+        <a class="mobile-nav-tab" data-tab="jobs" onclick="switchTab('jobs')">
+          <span class="m-icon">📋</span>
+          <span class="m-text">Jobs</span>
         </a>
         <a class="mobile-nav-tab" data-tab="assets" onclick="switchTab('assets')">
           <span class="m-icon">🏭</span>
           <span class="m-text">Assets</span>
         </a>
-        <a class="mobile-nav-tab" onclick="toggleMobileSidebar()">
-          <span class="m-icon">☰</span>
-          <span class="m-text">Menu</span>
+        <a class="mobile-nav-tab" data-tab="team_gauges" onclick="switchTab('team_gauges')">
+          <span class="m-icon">📐</span>
+          <span class="m-text">Team &amp; Gauges</span>
         </a>
       </nav>
     </main>
@@ -363,8 +358,9 @@
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="js/data.js?v=4.8"></script>
-  <script src="js/app.js?v=4.8"></script>
-  <script src="js/operations.js?v=4.8"></script>
+  <script src="js/data.js?v=5.0"></script>
+  <script src="js/ndt.js?v=5.0"></script>
+  <script src="js/app.js?v=5.0"></script>
+  <script src="js/operations.js?v=5.0"></script>
 </body>
 </html>

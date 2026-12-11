@@ -46,16 +46,16 @@ function checkAuthAndInitialize() {
       erpState.currentUser = erpState.users ? erpState.users[0] : null;
     }
 
-    const currentRoleKey = (erpState.currentUser && erpState.currentUser.roleKey) ? erpState.currentUser.roleKey : 'workshop_manager';
-    const roleConfig = (erpState.rbac && erpState.rbac[currentRoleKey]) ? erpState.rbac[currentRoleKey] : erpState.rbac['workshop_manager'];
+    const currentRoleKey = (erpState.currentUser && erpState.currentUser.roleKey) ? erpState.currentUser.roleKey : 'operations_manager';
+    const roleConfig = (erpState.rbac && erpState.rbac[currentRoleKey]) ? erpState.rbac[currentRoleKey] : erpState.rbac['operations_manager'];
 
     initRoleSwitcher();
     renderSidebarForActiveRole();
     initTopSearchBar();
     updateUserHeader();
 
-    // Valid module check for common navigation
-    const validTabs = ['dashboard', 'sales', 'operations', 'inventory', 'purchase', 'technician', 'reports', 'assets', 'settings', 'confidentiality_doc', 'calibration_equipment', 'executive_dashboard'];
+    // Valid module check for NDT Desk navigation
+    const validTabs = ['dashboard', 'jobs', 'job', 'assets', 'team_gauges'];
     if (!validTabs.includes(currentTab)) {
       currentTab = (roleConfig && roleConfig.defaultTab) ? roleConfig.defaultTab : 'dashboard';
     }
@@ -71,14 +71,14 @@ function renderSidebarForActiveRole() {
   if (!navContainer) return;
 
   const roleKey = erpState.currentUser.roleKey;
-  const roleConfig = erpState.rbac[roleKey] || erpState.rbac['workshop_manager'];
+  const roleConfig = erpState.rbac[roleKey] || erpState.rbac['operations_manager'];
   const modules = erpState.commonModules || COMMON_ERP_MODULES;
 
   navContainer.innerHTML = `
-    <div class="nav-section-label">Enterprise Navigation</div>
+    <div class="nav-section-label">NDT Desk Navigation</div>
     ${modules.map(mod => {
     const isPrimary = mod.primaryRoles && mod.primaryRoles.includes(roleKey);
-    const isActive = mod.id === currentTab;
+    const isActive = mod.id === currentTab || (currentTab === 'job' && mod.id === 'jobs');
     return `
         <a class="nav-item ${isActive ? 'active' : ''} ${isPrimary ? 'nav-item-assigned' : ''}" 
            data-tab="${mod.id}" 
@@ -104,23 +104,19 @@ function renderMobileNavForRole(roleConfig) {
   mobileNav.innerHTML = `
     <a class="mobile-nav-tab ${currentTab === 'dashboard' ? 'active' : ''}" onclick="switchTab('dashboard')">
       <span class="m-icon">📊</span>
-      <span class="m-text">Overview</span>
+      <span class="m-text">Dashboard</span>
     </a>
-    <a class="mobile-nav-tab ${currentTab === 'sales' ? 'active' : ''}" onclick="switchTab('sales')">
-      <span class="m-icon">💼</span>
-      <span class="m-text">Sales</span>
+    <a class="mobile-nav-tab ${currentTab === 'jobs' || currentTab === 'job' ? 'active' : ''}" onclick="switchTab('jobs')">
+      <span class="m-icon">📋</span>
+      <span class="m-text">Jobs</span>
     </a>
-    <a class="mobile-nav-tab ${currentTab === 'operations' ? 'active' : ''}" onclick="switchTab('operations')">
-      <span class="m-icon">⚙️</span>
-      <span class="m-text">Operation</span>
+    <a class="mobile-nav-tab ${currentTab === 'assets' ? 'active' : ''}" onclick="switchTab('assets')">
+      <span class="m-icon">🏭</span>
+      <span class="m-text">Assets</span>
     </a>
-    <a class="mobile-nav-tab ${currentTab === 'technician' ? 'active' : ''}" onclick="switchTab('technician')">
-      <span class="m-icon">🔧</span>
-      <span class="m-text">Job</span>
-    </a>
-    <a class="mobile-nav-tab" onclick="toggleMobileSidebar()">
-      <span class="m-icon">☰</span>
-      <span class="m-text">All (8)</span>
+    <a class="mobile-nav-tab ${currentTab === 'team_gauges' ? 'active' : ''}" onclick="switchTab('team_gauges')">
+      <span class="m-icon">📐</span>
+      <span class="m-text">Team &amp; Gauges</span>
     </a>
   `;
 }
@@ -241,9 +237,18 @@ function initTopSearchBar() {
   const searchInput = document.getElementById('globalSearchInput');
   if (!searchInput) return;
   searchInput.addEventListener('input', (e) => {
-    const query = e.target.value.toLowerCase().trim();
-    filterJobsTable(query);
-    filterAssetsTable(query);
+    const query = e.target.value;
+    if (typeof ndtQuery !== 'undefined') {
+      ndtQuery = query;
+      if (currentTab === 'jobs' || currentTab === 'assets') {
+        renderCurrentTab();
+      }
+    }
+  });
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && currentTab !== 'jobs' && currentTab !== 'assets') {
+      switchTab('jobs');
+    }
   });
 }
 
@@ -263,7 +268,7 @@ function renderCurrentTab() {
   if (!container) return;
 
   const roleKey = erpState.currentUser.roleKey;
-  const roleConfig = erpState.rbac[roleKey] || erpState.rbac['workshop_manager'];
+  const roleConfig = erpState.rbac[roleKey] || erpState.rbac['operations_manager'];
   const allPerms = roleConfig.permissions || [];
   const visiblePerms = isRbacScopesExpanded ? allPerms : allPerms.slice(0, 3);
   const extraCount = allPerms.length - 3;
@@ -287,98 +292,26 @@ function renderCurrentTab() {
     </div>
   `;
 
-  // Route to the appropriate view
+  // Route to the appropriate NDT Desk view
   let viewHTML = '';
   switch (currentTab) {
-    // Workshop Manager Views
     case 'dashboard':
-      viewHTML = getWorkshopDashboardHTML();
+      viewHTML = typeof renderNdtDashboardHTML === 'function' ? renderNdtDashboardHTML() : '';
       break;
-    case 'operations':
-      viewHTML = getOperationsModuleHTML();
+    case 'jobs':
+      viewHTML = typeof renderNdtJobsHTML === 'function' ? renderNdtJobsHTML() : '';
       break;
-    case 'assignments':
-      viewHTML = getAssignmentsViewHTML();
-      break;
-
-    // Sales Executive Views
-    case 'sales':
-      viewHTML = getSalesDashboardHTML();
-      break;
-    case 'enquiries':
-      viewHTML = getEnquiriesViewHTML();
-      break;
-    case 'quotations':
-      viewHTML = getQuotationsViewHTML();
-      break;
-    case 'invoicing':
-      viewHTML = getInvoicingViewHTML();
-      break;
-
-    // Asset Manager Views (Assets only — no Inward DN access)
-    case 'receiving':
-    case 'inward_dn':
-      viewHTML = roleKey === 'asset_manager' ? getAssetsViewHTML() : getReceivingHubHTML();
-      break;
-    case 'equipment_register':
-      viewHTML = getAssetsViewHTML();
-      break;
-
-    // Technician Views
-    case 'technician':
-    case 'stage_inspection':
-    case 'assembly_tracking':
-    case 'rig_testing':
-      viewHTML = getTechnicianConsoleHTML();
-      break;
-
-    // Purchaser & Storekeeper Views
-    case 'inventory':
-    case 'material_requests':
-    case 'purchase':
-    case 'lgrn_inward':
-    case 'issuance':
-      viewHTML = getInventoryPurchasingHTML();
-      break;
-
-    // Country Manager Views
-    case 'executive_dashboard':
-    case 'costing_approvals':
-    case 'discount_approvals':
-    case 'po_approvals':
-      viewHTML = getExecutiveDashboardHTML();
-      break;
-
-    // QA Inspector Views
-    case 'qa_dashboard':
-    case 'predispatch':
-    case 'test_certificates':
-      viewHTML = getQADashboardHTML();
-      break;
-
-    // Shared Analytics & Settings
-    case 'reports':
-      viewHTML = getReportsModuleHTML();
+    case 'job':
+      viewHTML = typeof renderNdtJobDetailHTML === 'function' ? renderNdtJobDetailHTML() : '';
       break;
     case 'assets':
-      viewHTML = getAssetsViewHTML();
+      viewHTML = typeof renderNdtAssetsHTML === 'function' ? renderNdtAssetsHTML() : '';
       break;
-    case 'settings':
-      viewHTML = getSettingsModuleHTML();
+    case 'team_gauges':
+      viewHTML = typeof renderNdtTeamGaugesHTML === 'function' ? renderNdtTeamGaugesHTML() : '';
       break;
-
-    // 9. Company Confidentiality Doc
-    case 'confidentiality_doc':
-      viewHTML = getConfidentialityDocHTML();
-      break;
-
-    // 10. Calibration Equipment Details
-    case 'calibration_equipment':
-      viewHTML = getCalibrationEquipmentHTML();
-      break;
-
     default:
-      viewHTML = getWorkshopDashboardHTML();
+      viewHTML = typeof renderNdtDashboardHTML === 'function' ? renderNdtDashboardHTML() : '';
   }
 
   container.innerHTML = rbacStripHTML + viewHTML;
@@ -2453,18 +2386,18 @@ function handleAuthLogin(e) {
   let foundUser = users.find(u => u.email && u.email.toLowerCase() === email);
 
   if (!foundUser) {
-    if (email.includes('country') || email.includes('director') || email.includes('marcus')) {
-      foundUser = users.find(u => u.roleKey === 'country_manager');
+    if (email.includes('level3') || email.includes('nair')) {
+      foundUser = users.find(u => u.roleKey === 'level3');
     } else if (email.includes('sale') || email.includes('alex')) {
-      foundUser = users.find(u => u.roleKey === 'sales');
-    } else if (email.includes('receiv') || email.includes('carter')) {
-      foundUser = users.find(u => u.roleKey === 'receiving');
-    } else if (email.includes('tech') || email.includes('raj')) {
-      foundUser = users.find(u => u.roleKey === 'technician');
-    } else if (email.includes('purchas') || email.includes('store') || email.includes('vance')) {
-      foundUser = users.find(u => u.roleKey === 'purchaser');
-    } else if (email.includes('qa') || email.includes('inspect') || email.includes('doe')) {
-      foundUser = users.find(u => u.roleKey === 'qa_inspector');
+      foundUser = users.find(u => u.roleKey === 'salesperson');
+    } else if (email.includes('account') || email.includes('maya')) {
+      foundUser = users.find(u => u.roleKey === 'accounts');
+    } else if (email.includes('tech') || email.includes('chen')) {
+      foundUser = users.find(u => u.roleKey === 'level1_tech');
+    } else if (email.includes('inspect') || email.includes('raj')) {
+      foundUser = users.find(u => u.roleKey === 'level2_inspector');
+    } else if (email.includes('admin') || email.includes('marcus')) {
+      foundUser = users.find(u => u.roleKey === 'administrator');
     } else {
       foundUser = users[0];
     }

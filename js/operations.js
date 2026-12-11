@@ -3507,13 +3507,13 @@ function openDeviceUserModal() {
         <div>
           <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Role:</label>
           <select id="deviceUserRole" class="erp-select" style="width: 100%; margin-top: 4px;">
-            <option value="technician" ${erpState.currentUser && erpState.currentUser.roleKey === 'technician' ? 'selected' : ''}>Technician</option>
-            <option value="workshop_manager" ${erpState.currentUser && erpState.currentUser.roleKey === 'workshop_manager' ? 'selected' : ''}>Workshop Manager</option>
-            <option value="qa_inspector" ${erpState.currentUser && erpState.currentUser.roleKey === 'qa_inspector' ? 'selected' : ''}>QA Inspector</option>
-            <option value="sales_executive" ${erpState.currentUser && erpState.currentUser.roleKey === 'sales_executive' ? 'selected' : ''}>Salesperson</option>
-            <option value="country_manager" ${erpState.currentUser && erpState.currentUser.roleKey === 'country_manager' ? 'selected' : ''}>Country Manager</option>
-            <option value="storekeeper" ${erpState.currentUser && erpState.currentUser.roleKey === 'storekeeper' ? 'selected' : ''}>Storekeeper</option>
-            <option value="admin">Administrator</option>
+            <option value="level1_tech" ${erpState.currentUser && erpState.currentUser.roleKey === 'level1_tech' ? 'selected' : ''}>Level I Technician</option>
+            <option value="level2_inspector" ${erpState.currentUser && erpState.currentUser.roleKey === 'level2_inspector' ? 'selected' : ''}>Level II Inspector</option>
+            <option value="level3" ${erpState.currentUser && erpState.currentUser.roleKey === 'level3' ? 'selected' : ''}>Level III</option>
+            <option value="operations_manager" ${erpState.currentUser && erpState.currentUser.roleKey === 'operations_manager' ? 'selected' : ''}>Operations Manager</option>
+            <option value="salesperson" ${erpState.currentUser && erpState.currentUser.roleKey === 'salesperson' ? 'selected' : ''}>Salesperson</option>
+            <option value="accounts" ${erpState.currentUser && erpState.currentUser.roleKey === 'accounts' ? 'selected' : ''}>Accounts</option>
+            <option value="administrator" ${erpState.currentUser && erpState.currentUser.roleKey === 'administrator' ? 'selected' : ''}>Administrator</option>
           </select>
         </div>
       </div>
@@ -3531,19 +3531,31 @@ function openDeviceUserModal() {
 }
 
 function confirmDeviceUserSwitch() {
-  const nameInput = document.getElementById('deviceUserName').value;
+  const nameInput = document.getElementById('deviceUserName').value.trim();
   const roleKey = document.getElementById('deviceUserRole').value;
+  if (!nameInput) {
+    showToast('Enter your name.', 'warning');
+    return;
+  }
 
+  const roleCfg = erpState.rbac && erpState.rbac[roleKey];
   if (erpState.currentUser) {
     erpState.currentUser.name = nameInput;
-    erpState.currentUser.roleKey = roleKey === 'admin' ? 'workshop_manager' : roleKey;
+    erpState.currentUser.roleKey = roleKey;
+    if (roleCfg) {
+      erpState.currentUser.role = roleCfg.title;
+      erpState.currentUser.avatar = roleCfg.avatar;
+      erpState.currentUser.badge = roleCfg.badge;
+      erpState.currentUser.department = roleCfg.department;
+    }
   }
   saveERPData(erpState);
   closeModal();
+  initRoleSwitcher();
   updateUserHeader();
   renderSidebarForActiveRole();
   renderCurrentTab();
-  showToast(`Active device user set to: ${nameInput} (${roleKey})`, 'success');
+  showToast(`Device user updated: ${nameInput} (${roleCfg ? roleCfg.title : roleKey})`, 'success');
 }
 
 /**
