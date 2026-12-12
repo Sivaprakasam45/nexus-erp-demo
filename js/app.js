@@ -1,4 +1,4 @@
-/**
+﻿/**
  * NEXUS Industrial Overhaul & Service ERP - Application Controller (v3.0)
  * Strict Role-Based Access Control (RBAC), Dynamic Sidebar Filtering & Distinct Role Views
  */
@@ -7,7 +7,7 @@ let erpState = (typeof getERPData === 'function') ? getERPData() : null;
 if (typeof window !== 'undefined') window.erpState = erpState;
 let currentTab = 'dashboard';
 let currentFilter = 'all';
-let currentOpStep = 'receiving';
+let currentOpStep = 'ut_inspection';
 let selectedOpJobId = 'J000248';
 let currentJobStageFilter = 'all';
 let currentTodoFilter = 'all';
@@ -489,7 +489,7 @@ function getWorkshopDashboardHTML() {
         <div class="donut-chart-container">
           <div class="donut-visual">
             <svg width="140" height="140" viewBox="0 0 100 100">
-              <circle cx="50" cy="50" r="40" fill="transparent" stroke="rgba(255,255,255,0.08)" stroke-width="12"></circle>
+              <circle cx="50" cy="50" r="40" fill="transparent" stroke="#e2d8d3" stroke-width="12"></circle>
               <circle cx="50" cy="50" r="40" fill="transparent" stroke="#06b6d4" stroke-width="12"
                       stroke-dasharray="${strokeDash}" stroke-linecap="round"></circle>
             </svg>
@@ -512,9 +512,9 @@ function getWorkshopDashboardHTML() {
               <span class="legend-dot-label"><span class="legend-dot" style="background:#f59e0b;"></span> Pending Job</span>
               <span class="legend-val">${pendingJobs + 28}</span>
             </div>
-            <div class="legend-row" style="border-top: 1px solid rgba(255,255,255,0.1); padding-top: 6px; margin-top: 4px;">
+            <div class="legend-row" style="border-top: 1px solid #e2d8d3; padding-top: 6px; margin-top: 4px;">
               <span class="legend-dot-label" style="font-weight: 700;">Total</span>
-              <span class="legend-val" style="font-weight: 800; color: #38bdf8;">${totalJobs + 143}</span>
+              <span class="legend-val" style="font-weight: 800; color: #234e4b;">${totalJobs + 143}</span>
             </div>
           </div>
         </div>
@@ -535,7 +535,7 @@ function getWorkshopDashboardHTML() {
                   <div class="urgent-num">${dynamicItems.length + 1}.</div>
                   <div style="flex: 1;">
                     <strong>Enquiry #${idLinkHTML(e.id, 'enquiry')} - Handed Over to Workshop</strong>
-                    <p style="font-size: 11.5px; color: #cbd5e1; margin-top: 2px;">${e.customer} • ${e.equipment}. Pending Workshop Manager acceptance.</p>
+                    <p style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">${e.customer} • ${e.equipment}. Pending Workshop Manager acceptance.</p>
                   </div>
                   <button class="quick-action-btn btn-success" style="padding: 4px 10px; font-size: 11px;" onclick="workshopAcceptEnquiry('${e.id}')">✓ Accept →</button>
                 </div>
@@ -547,7 +547,7 @@ function getWorkshopDashboardHTML() {
                   <div class="urgent-num">${dynamicItems.length + 1}.</div>
                   <div style="flex: 1;">
                     <strong>Enquiry #${idLinkHTML(e.id, 'enquiry')} - Inspection Submitted for Costing</strong>
-                    <p style="font-size: 11.5px; color: #cbd5e1; margin-top: 2px;">Lead Technician submitted Initial Inspection Report for ${e.customer}.</p>
+                    <p style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">Lead Technician submitted Initial Inspection Report for ${e.customer}.</p>
                   </div>
                   <button class="quick-action-btn btn-primary" style="padding: 4px 10px; font-size: 11px;" onclick="selectedOpJobId='${e.jobNo || e.id}'; currentOpStep='cost_estimations'; switchTab('operations');">Estimate Cost →</button>
                 </div>
@@ -559,7 +559,7 @@ function getWorkshopDashboardHTML() {
                   <div class="urgent-num">${dynamicItems.length + 1}.</div>
                   <div style="flex: 1;">
                     <strong>Job #${idLinkHTML(j.id, 'job')} - Client PO Received (${j.customerPO || 'PO'})</strong>
-                    <p style="font-size: 11.5px; color: #cbd5e1; margin-top: 2px;">Converted by Sales for ${j.customer}. Assign Lead Technician to start repair.</p>
+                    <p style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">Converted by Sales for ${j.customer}. Assign Lead Technician to start repair.</p>
                   </div>
                   <button class="quick-action-btn btn-accent" style="padding: 4px 10px; font-size: 11px;" onclick="selectedOpJobId='${j.id}'; currentOpStep='assign_job'; switchTab('operations');">Assign Tech →</button>
                 </div>
@@ -571,7 +571,7 @@ function getWorkshopDashboardHTML() {
                 <div class="urgent-num">1.</div>
                 <div style="flex: 1;">
                   <strong>Job #${idLinkHTML('J000247', 'job')} - Hard Chromed Rod Supplier Delay</strong>
-                  <p style="font-size: 11.5px; color: #cbd5e1; margin-top: 2px;">Cylinder induction-hardened rod delayed. PO-2026-782 requires authorization.</p>
+                  <p style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">Cylinder induction-hardened rod delayed. PO-2026-782 requires authorization.</p>
                 </div>
                 <button class="quick-action-btn btn-accent" style="padding: 4px 10px; font-size: 11px;" onclick="switchTab('purchase')">Review PO →</button>
               </div>
@@ -579,7 +579,7 @@ function getWorkshopDashboardHTML() {
                 <div class="urgent-num">2.</div>
                 <div style="flex: 1;">
                   <strong>Job #${idLinkHTML('J000248', 'job')} - Technical Assessment Ready</strong>
-                  <p style="font-size: 11.5px; color: #cbd5e1; margin-top: 2px;">Lead Tech Raj Kumar completed dismantling & micrometer runout inspection. Costing pending.</p>
+                  <p style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">Lead Tech Raj Kumar completed dismantling & micrometer runout inspection. Costing pending.</p>
                 </div>
                 <button class="quick-action-btn btn-primary" style="padding: 4px 10px; font-size: 11px;" onclick="openCostEstimationModal('J000248')">Prepare Costing →</button>
               </div>
@@ -807,7 +807,7 @@ function getExecutiveDashboardHTML() {
           <tbody>
             ${erpState.purchaseOrders.map(po => `
               <tr>
-                <td style="font-weight: 700; color: #38bdf8;">${po.poNo}</td>
+                <td style="font-weight: 700; color: #234e4b;">${po.poNo}</td>
                 <td>${idLinkHTML(po.jobNo, 'job')}</td>
                 <td>${po.prNo}</td>
                 <td>${po.supplier}</td>
@@ -885,7 +885,7 @@ function getTechnicianConsoleHTML() {
                   <strong>${idLinkHTML(j.id, 'job')}</strong>
                   <span class="status-pill ${getStatusClass(j.status)}">${j.status || 'In Progress'}</span>
                 </div>
-                <div style="font-size: 13px; font-weight: 600; margin: 4px 0; color: #f8fafc;">${j.equipment || 'Hydraulic Overhaul'}</div>
+                <div style="font-size: 13px; font-weight: 600; margin: 4px 0; color: var(--text-main);">${j.equipment || 'Hydraulic Overhaul'}</div>
                 <div style="font-size: 11px; color: var(--text-muted);">${j.customer || 'Client'} | Due: ${j.targetDate || j.date || 'Today'}</div>
               </div>
             `;
@@ -904,8 +904,8 @@ function getTechnicianConsoleHTML() {
         </div>
 
         <div style="background: rgba(6, 182, 212, 0.08); border-left: 3px solid var(--cyan); padding: 12px; border-radius: 6px; margin-bottom: 16px;">
-          <strong style="color: #38bdf8;">Required Engineering Steps:</strong>
-          <p style="font-size: 12px; color: #cbd5e1; margin-top: 2px;">
+          <strong style="color: #234e4b;">Required Engineering Steps:</strong>
+          <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
             1. Stage 1 Dismantling & degreasing complete. Verify internal cavity runout.<br>
             2. Stage 2 Ultrasonic wash & micrometer dimensions logged.<br>
             3. Stage 3 Torque assembly check & 350-Bar proof pressure certification.
@@ -931,7 +931,7 @@ function getTechnicianConsoleHTML() {
           </div>
 
           <div style="background: rgba(6, 182, 212, 0.15); border: 1px solid rgba(6, 182, 212, 0.35); border-radius: 8px; padding: 10px; cursor: pointer;" onclick="jumpToTodoStep('${myJob.id}', 'test_report')">
-            <div style="display: flex; justify-content: space-between; font-weight: 700; color: #38bdf8; font-size: 11.5px;">
+            <div style="display: flex; justify-content: space-between; font-weight: 700; color: #234e4b; font-size: 11.5px;">
               <span>Stage 3: Testing</span>
               <span>350 Bar</span>
             </div>
@@ -1132,7 +1132,7 @@ function getReceivingHubHTML() {
           <tbody>
             ${erpState.equipmentReceipts.map(r => `
               <tr>
-                <td style="font-weight: 700; color: #38bdf8;">${r.receiptNo}</td>
+                <td style="font-weight: 700; color: #234e4b;">${r.receiptNo}</td>
                 <td><strong>${r.customer}</strong></td>
                 <td>${r.equipmentType}</td>
                 <td>${r.model}</td>
@@ -1378,7 +1378,7 @@ function getAssetsViewHTML() {
           <tbody>
             ${erpState.assets.map(a => `
               <tr>
-                <td style="font-weight: 700; color: #38bdf8;">${a.assetId}</td>
+                <td style="font-weight: 700; color: #234e4b;">${a.assetId}</td>
                 <td><code>${a.serialNo}</code></td>
                 <td><strong>${a.description}</strong></td>
                 <td>${a.customer}</td>
@@ -1488,17 +1488,17 @@ function getConfidentialityDocHTML() {
 
     <!-- Governance Status Banner -->
     <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px;">
-      <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px;">
+      <div style="background: #faf7f5; border: 1px solid var(--border-color); border-radius: 8px; padding: 12px;">
         <div style="font-size: 10.5px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">DOCUMENT ID</div>
-        <div style="font-size: 14px; font-weight: 800; color: #38bdf8; margin-top: 4px;">${doc.docNumber}</div>
+        <div style="font-size: 14px; font-weight: 800; color: #234e4b; margin-top: 4px;">${doc.docNumber}</div>
         <div style="font-size: 11px; color: #64748b;">Annual Revision 3.0</div>
       </div>
-      <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; padding: 12px;">
+      <div style="background: #faf7f5; border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; padding: 12px;">
         <div style="font-size: 10.5px; color: #f87171; text-transform: uppercase; font-weight: 700;">CLASSIFICATION</div>
         <div style="font-size: 13.5px; font-weight: 800; color: #ef4444; margin-top: 4px;">STRICTLY CONFIDENTIAL</div>
         <div style="font-size: 11px; color: #94a3b8;">Proprietary Overhaul IP</div>
       </div>
-      <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px;">
+      <div style="background: #faf7f5; border: 1px solid var(--border-color); border-radius: 8px; padding: 12px;">
         <div style="font-size: 10.5px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">GOVERNANCE COMPLIANCE</div>
         <div style="font-size: 13.5px; font-weight: 800; color: #34d399; margin-top: 4px;">ISO 9001 / ISO 27001</div>
         <div style="font-size: 11px; color: #64748b;">Audited Compliance</div>
@@ -1506,23 +1506,23 @@ function getConfidentialityDocHTML() {
       <div style="background: ${userAck ? 'rgba(16, 185, 129, 0.1)' : 'rgba(245, 158, 11, 0.1)'}; border: 1px solid ${userAck ? 'rgba(16, 185, 129, 0.35)' : 'rgba(245, 158, 11, 0.35)'}; border-radius: 8px; padding: 12px;">
         <div style="font-size: 10.5px; color: ${userAck ? '#34d399' : '#fbbf24'}; text-transform: uppercase; font-weight: 700;">YOUR SIGN-OFF STATUS</div>
         <div style="font-size: 13.5px; font-weight: 800; color: ${userAck ? '#34d399' : '#fbbf24'}; margin-top: 4px;">${userAck ? '✓ Active & Binding' : '⚠️ Pending Acknowledgment'}</div>
-        <div style="font-size: 11px; color: #cbd5e1;">${userAck ? `Signed: ${userAck.signedDate}` : 'Please sign below'}</div>
+        <div style="font-size: 11px; color: var(--text-muted);">${userAck ? `Signed: ${userAck.signedDate}` : 'Please sign below'}</div>
       </div>
     </div>
 
     <!-- Document Legal Text Card -->
     <div class="content-card" style="margin-bottom: 22px;">
-      <div class="card-header" style="border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 12px; margin-bottom: 16px;">
+      <div class="card-header" style="border-bottom: 1px solid #e2d8d3; padding-bottom: 12px; margin-bottom: 16px;">
         <div>
-          <h3 style="color: #fff; font-size: 16px;">📜 ${doc.title}</h3>
+          <h3 style="color: var(--text-main); font-size: 16px;">📜 ${doc.title}</h3>
           <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Authorized by: <strong>${doc.authorizedBy}</strong> | Review Period: ${doc.effectiveDate} to ${doc.reviewDate}</p>
         </div>
-        <span class="badge" style="background: rgba(6, 182, 212, 0.2); color: #38bdf8; padding: 4px 10px; border-radius: 6px; font-size: 11px;">Official Policy</span>
+        <span class="badge" style="background: rgba(6, 182, 212, 0.2); color: #234e4b; padding: 4px 10px; border-radius: 6px; font-size: 11px;">Official Policy</span>
       </div>
 
-      <div style="background: rgba(0, 0, 0, 0.25); border: 1px solid var(--border-color); border-radius: 8px; padding: 20px; font-size: 13px; line-height: 1.8; color: #cbd5e1; margin-bottom: 20px;">
-        <div style="margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.06);">
-          <strong style="color: #fff; text-transform: uppercase; letter-spacing: 0.5px; font-size: 11.5px;">Preamble & Binding Scope:</strong>
+      <div style="background: #faf7f5; border: 1px solid var(--border-color); border-radius: 8px; padding: 20px; font-size: 13px; line-height: 1.8; color: var(--text-muted); margin-bottom: 20px;">
+        <div style="margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #e2d8d3;">
+          <strong style="color: var(--text-main); text-transform: uppercase; letter-spacing: 0.5px; font-size: 11.5px;">Preamble & Binding Scope:</strong>
           <p style="margin-top: 4px;">
             This Enterprise Non-Disclosure Agreement governs all technical drawings, customer repair specifications, hydraulic fluid analysis reports, 
             internal pricing methodologies, torque matrices, and proof testing data handled inside the <strong>NEXUS Industrial Overhaul & Service ERP</strong> environment. 
@@ -1533,8 +1533,8 @@ function getConfidentialityDocHTML() {
         ${(doc.sections || []).map(sec => `
           <div style="margin-bottom: 14px;">
             <div style="display: flex; align-items: baseline; gap: 8px;">
-              <span style="color: #38bdf8; font-weight: 800; font-size: 13px;">Section ${sec.number}:</span>
-              <strong style="color: #f8fafc; font-size: 13px;">${sec.title}</strong>
+              <span style="color: #234e4b; font-weight: 800; font-size: 13px;">Section ${sec.number}:</span>
+              <strong style="color: var(--text-main); font-size: 13px;">${sec.title}</strong>
             </div>
             <p style="margin: 4px 0 0 0; color: #94a3b8; font-size: 12.5px;">${sec.content}</p>
           </div>
@@ -1544,7 +1544,7 @@ function getConfidentialityDocHTML() {
       <!-- Quick Interactive Digital Sign-off Banner -->
       <div style="background: linear-gradient(90deg, rgba(6, 182, 212, 0.12) 0%, rgba(16, 185, 129, 0.08) 100%); border: 1px solid rgba(6, 182, 212, 0.35); border-radius: 8px; padding: 16px; display: flex; justify-content: space-between; align-items: center;">
         <div>
-          <div style="font-weight: 700; color: #fff; font-size: 14px;">Digital Acknowledgment Undertaking</div>
+          <div style="font-weight: 700; color: var(--text-main); font-size: 14px;">Digital Acknowledgment Undertaking</div>
           <div style="font-size: 12px; color: #94a3b8; margin-top: 2px;">
             Currently viewing as <strong>${currentUser.name}</strong> (${currentUser.role || 'Operator'}). 
             Clicking sign confirms you have reviewed and agree to abide by the Company Confidentiality & IP Agreement.
@@ -1580,8 +1580,8 @@ function getConfidentialityDocHTML() {
             ${(doc.acknowledgments || []).map(ack => `
               <tr>
                 <td><code>${ack.empId}</code></td>
-                <td style="font-weight: 700; color: #fff;">${ack.name}</td>
-                <td style="color: #cbd5e1;">${ack.role}</td>
+                <td style="font-weight: 700; color: var(--text-main);">${ack.name}</td>
+                <td style="color: var(--text-muted);">${ack.role}</td>
                 <td style="color: #94a3b8; font-size: 12px;">${ack.signedDate}</td>
                 <td><code style="color: #64748b; font-size: 11px;">${ack.ip || '192.168.1.100'}</code></td>
                 <td>
@@ -1664,24 +1664,24 @@ function getCalibrationEquipmentHTML() {
 
     <!-- Metrology Health Indicators -->
     <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px;">
-      <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px;">
+      <div style="background: #faf7f5; border: 1px solid var(--border-color); border-radius: 8px; padding: 14px;">
         <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">TOTAL INSTRUMENTS</div>
-        <div style="font-size: 22px; font-weight: 800; color: #fff; margin-top: 4px;">${calList.length} <span style="font-size: 13px; font-weight: 500; color: #94a3b8;">Units</span></div>
-        <div style="font-size: 11px; color: #38bdf8; margin-top: 2px;">Active in Bay 1 & Bay 2</div>
+        <div style="font-size: 22px; font-weight: 800; color: var(--text-main); margin-top: 4px;">${calList.length} <span style="font-size: 13px; font-weight: 500; color: #94a3b8;">Units</span></div>
+        <div style="font-size: 11px; color: #234e4b; margin-top: 2px;">Active in Bay 1 & Bay 2</div>
       </div>
       <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 14px;">
         <div style="font-size: 11px; color: #34d399; text-transform: uppercase; font-weight: 700;">VALID & ACCREDITED</div>
         <div style="font-size: 22px; font-weight: 800; color: #34d399; margin-top: 4px;">${validCount} <span style="font-size: 13px; font-weight: 500; color: #a7f3d0;">Units</span></div>
         <div style="font-size: 11px; color: #34d399; margin-top: 2px;">100% QA Inspection Ready</div>
       </div>
-      <div style="background: ${dueSoonCount > 0 ? 'rgba(245, 158, 11, 0.1)' : 'rgba(15, 23, 42, 0.7)'}; border: 1px solid ${dueSoonCount > 0 ? 'rgba(245, 158, 11, 0.35)' : 'var(--border-color)'}; border-radius: 8px; padding: 14px;">
+      <div style="background: ${dueSoonCount > 0 ? 'rgba(245, 158, 11, 0.1)' : '#faf7f5'}; border: 1px solid ${dueSoonCount > 0 ? 'rgba(245, 158, 11, 0.35)' : 'var(--border-color)'}; border-radius: 8px; padding: 14px;">
         <div style="font-size: 11px; color: #fbbf24; text-transform: uppercase; font-weight: 700;">RECALIBRATION DUE SOON</div>
         <div style="font-size: 22px; font-weight: 800; color: #fbbf24; margin-top: 4px;">${dueSoonCount} <span style="font-size: 13px; font-weight: 500; color: #fde68a;">Units</span></div>
         <div style="font-size: 11px; color: #fbbf24; margin-top: 2px;">Within next 30 days</div>
       </div>
-      <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px;">
+      <div style="background: #faf7f5; border: 1px solid var(--border-color); border-radius: 8px; padding: 14px;">
         <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">ACCREDITATION LAB</div>
-        <div style="font-size: 16px; font-weight: 800; color: #38bdf8; margin-top: 4px;">ISO/IEC 17025</div>
+        <div style="font-size: 16px; font-weight: 800; color: #234e4b; margin-top: 4px;">ISO/IEC 17025</div>
         <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">Traceable to NIST Standard</div>
       </div>
     </div>
@@ -1704,7 +1704,7 @@ function getCalibrationEquipmentHTML() {
     <div class="content-card">
       <div class="card-header">
         <h3>📐 Calibrated Instruments & Test Benches Registry</h3>
-        <span class="badge" style="background: rgba(6, 182, 212, 0.2); color: #38bdf8; padding: 2px 8px; border-radius: 8px; font-size: 11px;">
+        <span class="badge" style="background: rgba(6, 182, 212, 0.2); color: #234e4b; padding: 2px 8px; border-radius: 8px; font-size: 11px;">
           Master ISO 17025 Register
         </span>
       </div>
@@ -1727,9 +1727,9 @@ function getCalibrationEquipmentHTML() {
           <tbody>
             ${calList.map(c => `
               <tr data-status="${c.status}">
-                <td><strong style="color: #38bdf8;">${c.code}</strong></td>
+                <td><strong style="color: #234e4b;">${c.code}</strong></td>
                 <td>
-                  <div style="font-weight: 700; color: #fff;">${c.name}</div>
+                  <div style="font-weight: 700; color: var(--text-main);">${c.name}</div>
                   <div style="font-size: 11px; color: #94a3b8;">${c.manufacturer} • ${c.location}</div>
                 </td>
                 <td>
@@ -1738,10 +1738,10 @@ function getCalibrationEquipmentHTML() {
                 </td>
                 <td><code>${c.serialNo}</code></td>
                 <td>
-                  <div style="color: #cbd5e1; font-weight: 600;">${c.certNo}</div>
+                  <div style="color: var(--text-muted); font-weight: 600;">${c.certNo}</div>
                   <div style="font-size: 10.5px; color: #64748b;">${c.lab}</div>
                 </td>
-                <td style="color: #cbd5e1; font-size: 12px;">${c.calibratedDate}</td>
+                <td style="color: var(--text-muted); font-size: 12px;">${c.calibratedDate}</td>
                 <td style="font-weight: 700; color: ${c.status === 'Due Soon' ? '#fbbf24' : '#f8fafc'}; font-size: 12px;">${c.dueDate}</td>
                 <td>
                   <span class="badge" style="background: ${c.status === 'Valid' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)'}; color: ${c.status === 'Valid' ? '#34d399' : '#fbbf24'}; border: 1px solid ${c.status === 'Valid' ? 'rgba(16, 185, 129, 0.35)' : 'rgba(245, 158, 11, 0.35)'}; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;">
@@ -1796,15 +1796,15 @@ function openCalibrationCertModal(calId) {
 
   title.textContent = `ISO/IEC 17025 Metrology Calibration Certificate: ${c.code}`;
   body.innerHTML = `
-    <div style="font-family: inherit; color: #f8fafc; font-size: 13px;">
+    <div style="font-family: inherit; color: var(--text-main); font-size: 13px;">
       <!-- Certificate Header Strip -->
       <div style="border-bottom: 2px solid #38bdf8; padding-bottom: 12px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
         <div>
-          <div style="font-size: 18px; font-weight: 800; color: #fff; letter-spacing: 0.5px;">OFFICIAL CALIBRATION CERTIFICATE</div>
+          <div style="font-size: 18px; font-weight: 800; color: var(--text-main); letter-spacing: 0.5px;">OFFICIAL CALIBRATION CERTIFICATE</div>
           <div style="font-size: 11px; color: #94a3b8;">Accredited in Accordance with ISO/IEC 17025:2017 Metrology Standards</div>
         </div>
         <div style="text-align: right;">
-          <div style="font-size: 13px; font-weight: 800; color: #38bdf8;">${c.certNo}</div>
+          <div style="font-size: 13px; font-weight: 800; color: #234e4b;">${c.certNo}</div>
           <div style="font-size: 11px; color: #34d399;">Traceability: ${c.traceability}</div>
         </div>
       </div>
@@ -1813,11 +1813,11 @@ function openCalibrationCertModal(calId) {
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px; margin-bottom: 16px;">
         <div>
           <label style="font-size: 10.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">Instrument Description:</label>
-          <div style="font-size: 13px; font-weight: 700; color: #fff;">${c.name}</div>
+          <div style="font-size: 13px; font-weight: 700; color: var(--text-main);">${c.name}</div>
         </div>
         <div>
           <label style="font-size: 10.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">Equipment Code & Location:</label>
-          <div style="font-size: 13px; font-weight: 700; color: #38bdf8;">${c.code} (${c.location})</div>
+          <div style="font-size: 13px; font-weight: 700; color: #234e4b;">${c.code} (${c.location})</div>
         </div>
         <div>
           <label style="font-size: 10.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">Serial Number:</label>
@@ -1825,7 +1825,7 @@ function openCalibrationCertModal(calId) {
         </div>
         <div>
           <label style="font-size: 10.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">Manufacturer:</label>
-          <div style="color: #cbd5e1;">${c.manufacturer}</div>
+          <div style="color: var(--text-muted);">${c.manufacturer}</div>
         </div>
         <div>
           <label style="font-size: 10.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">Calibrated Range:</label>
@@ -1839,8 +1839,8 @@ function openCalibrationCertModal(calId) {
 
       <!-- Calibration Calibration Environment & Standards -->
       <div style="background: rgba(6, 182, 212, 0.05); border: 1px solid rgba(6, 182, 212, 0.2); border-radius: 8px; padding: 12px; margin-bottom: 16px;">
-        <strong style="color: #38bdf8; font-size: 12px;">Environmental Conditions During Calibration:</strong>
-        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; font-size: 12px; color: #cbd5e1;">
+        <strong style="color: #234e4b; font-size: 12px;">Environmental Conditions During Calibration:</strong>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; font-size: 12px; color: var(--text-muted);">
           <div>Ambient Temp: <strong>20.2°C ± 0.5°C</strong></div>
           <div>Relative Humidity: <strong>51% RH</strong></div>
           <div>Barometric: <strong>1013.2 hPa</strong></div>
@@ -1851,12 +1851,12 @@ function openCalibrationCertModal(calId) {
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;">
         <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 10px;">
           <div style="font-size: 11px; color: #34d399; font-weight: 700;">CALIBRATION DATE</div>
-          <div style="font-size: 14px; font-weight: 800; color: #fff;">${c.calibratedDate}</div>
+          <div style="font-size: 14px; font-weight: 800; color: var(--text-main);">${c.calibratedDate}</div>
           <div style="font-size: 10.5px; color: #94a3b8;">Calibration Cycle: 12 Months</div>
         </div>
         <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 10px;">
           <div style="font-size: 11px; color: #34d399; font-weight: 700;">NEXT RECALIBRATION DUE</div>
-          <div style="font-size: 14px; font-weight: 800; color: #fff;">${c.dueDate}</div>
+          <div style="font-size: 14px; font-weight: 800; color: var(--text-main);">${c.dueDate}</div>
           <div style="font-size: 10.5px; color: #94a3b8;">Issued by: ${c.lab}</div>
         </div>
       </div>
@@ -1865,13 +1865,13 @@ function openCalibrationCertModal(calId) {
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; border-top: 1px solid var(--border-color); padding-top: 12px;">
         <div style="border: 1px dashed var(--border-color); border-radius: 6px; padding: 10px; text-align: center;">
           <div style="font-size: 11px; color: #94a3b8;">Calibrated By:</div>
-          <div style="font-family: 'Great Vibes', cursive; font-size: 20px; color: #38bdf8; margin: 4px 0;">H. Becker</div>
-          <div style="font-size: 11px; color: #cbd5e1; font-weight: 700;">Senior Metrologist (ISO 17025)</div>
+          <div style="font-family: 'Great Vibes', cursive; font-size: 20px; color: #234e4b; margin: 4px 0;">H. Becker</div>
+          <div style="font-size: 11px; color: var(--text-muted); font-weight: 700;">Senior Metrologist (ISO 17025)</div>
         </div>
         <div style="border: 1px dashed var(--border-color); border-radius: 6px; padding: 10px; text-align: center;">
           <div style="font-size: 11px; color: #94a3b8;">Quality Approval:</div>
           <div style="font-family: 'Great Vibes', cursive; font-size: 20px; color: #34d399; margin: 4px 0;">John Doe</div>
-          <div style="font-size: 11px; color: #cbd5e1; font-weight: 700;">QA / QC Manager (NEXUS ERP)</div>
+          <div style="font-size: 11px; color: var(--text-muted); font-weight: 700;">QA / QC Manager (NEXUS ERP)</div>
         </div>
       </div>
     </div>
@@ -2253,17 +2253,17 @@ function renderTodoList() {
           <input type="checkbox" ${isDone ? 'checked' : ''} style="margin-top: 4px; cursor: pointer;" onchange="toggleTodoComplete('${item.id}')" />
           <div style="flex: 1;" onclick="jumpToTodoStep('${item.jobRef || ''}', '${item.step || 'receiving'}', '${targetTab}')">
             <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-              <h4 style="margin: 0; font-size: 13px; font-weight: 700; color: #fff; text-decoration: ${isDone ? 'line-through' : 'none'}; cursor: pointer;">
+              <h4 style="margin: 0; font-size: 13px; font-weight: 700; color: var(--text-main); text-decoration: ${isDone ? 'line-through' : 'none'}; cursor: pointer;">
                 ${linkifyIds(item.title)}
               </h4>
-              <span style="font-size: 10px; font-weight: 800; color: ${prioColor}; background: rgba(255, 255, 255, 0.05); padding: 2px 6px; border-radius: 4px;">
+              <span style="font-size: 10px; font-weight: 800; color: ${prioColor}; background: #e2d8d3; padding: 2px 6px; border-radius: 4px;">
                 ${item.priority}
               </span>
             </div>
             <p style="margin: 3px 0 0; font-size: 11.5px; color: #94a3b8;">${linkifyIds(item.subtitle)}</p>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 10.5px; color: #64748b;">
               <span>Target: <strong>${item.due}</strong></span>
-              <span style="color: #38bdf8; font-weight: 700; cursor: pointer;">Jump to Step ➔</span>
+              <span style="color: #234e4b; font-weight: 700; cursor: pointer;">Jump to Step ➔</span>
             </div>
           </div>
         </div>
@@ -2308,14 +2308,15 @@ function jumpToTodoStep(jobRef, stepKey, targetTab) {
   const destTab = targetTab || 'operations';
   currentTab = destTab;
   if (jobRef) selectedOpJobId = jobRef;
-  if (destTab === 'operations' && stepKey) {
-    currentOpStep = stepKey;
+  if (destTab === 'operations') {
+    const validNdt = (typeof isNdtInspectionStage === 'function') && isNdtInspectionStage(stepKey);
+    currentOpStep = validNdt ? stepKey : 'ut_inspection';
   }
   closeTodoPanel();
 
   renderSidebarForActiveRole();
   renderCurrentTab();
-  showToast(`Navigated to ${destTab === 'operations' ? `Operations (${stepKey})` : destTab}${jobRef ? ` for ${jobRef}` : ''}`, 'info');
+  showToast(`Navigated to ${destTab === 'operations' ? `Operations (${currentOpStep})` : destTab}${jobRef ? ` for ${jobRef}` : ''}`, 'info');
 }
 
 // Global window bindings
@@ -2376,7 +2377,7 @@ function renderNotificationList() {
   container.innerHTML = list.map(n => `
     <div class="notif-item ${n.unread ? 'unread' : ''}" onclick="markSingleNotifRead('${String(n.id).replace(/'/g, "\\'")}')">
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
-        <div style="font-weight: 700; font-size: 12px; color: #ffffff;">${linkifyIds(n.title)}</div>
+        <div style="font-weight: 700; font-size: 12px; color: var(--text-main);">${linkifyIds(n.title)}</div>
         <span style="font-size: 10px; color: #64748b; white-space: nowrap;">${n.time || 'Just now'}</span>
       </div>
       <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${linkifyIds(n.desc)}</div>
@@ -3010,7 +3011,7 @@ function openEnquiryDetailModal(enqId) {
 
   if (!enq && !linkedJob) {
     title.textContent = `Enquiry Details: ${enqId}`;
-    body.innerHTML = `<p style="color: #cbd5e1;">No detailed record found for Enquiry <strong>${enqId}</strong>.</p>`;
+    body.innerHTML = `<p style="color: var(--text-muted);">No detailed record found for Enquiry <strong>${enqId}</strong>.</p>`;
     footer.innerHTML = `<button class="quick-action-btn btn-outline" onclick="closeModal()">Close</button>`;
     openModal();
     return;
@@ -3023,7 +3024,7 @@ function openEnquiryDetailModal(enqId) {
     <div class="detail-banner">
       <div>
         <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Customer Enquiry Reference</div>
-        <div style="font-size: 20px; font-weight: 800; color: #38bdf8;">${enq ? enq.id : enqId}</div>
+        <div style="font-size: 20px; font-weight: 800; color: #234e4b;">${enq ? enq.id : enqId}</div>
       </div>
       <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
         <span class="status-pill ${getStatusClass(record.status)}">${record.status || 'Active'}</span>
@@ -3044,15 +3045,15 @@ function openEnquiryDetailModal(enqId) {
       <div class="detail-kv-item"><label>Serial Number</label><div class="val"><code>${record.serialNo || record.serialNumber || '-'}</code></div></div>
     </div>
 
-    <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px;">
+    <div style="background: rgba(255,255,255,0.03); border: 1px solid #e2d8d3; border-radius: 8px; padding: 12px 14px; margin-bottom: 16px;">
       <div style="font-size: 10.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">Reported Issue / Scope of Enquiry</div>
-      <div style="font-size: 13px; color: #f8fafc; margin-top: 4px; line-height: 1.5;">${record.complaint || record.problem || 'Standard inspection and overhaul required.'}</div>
+      <div style="font-size: 13px; color: var(--text-main); margin-top: 4px; line-height: 1.5;">${record.complaint || record.problem || 'Standard inspection and overhaul required.'}</div>
     </div>
 
     ${linkedReceipt ? `
       <div class="detail-section-title">📦 Inward Receiving &amp; Delivery Note</div>
       <div class="detail-kv-grid">
-        <div class="detail-kv-item"><label>Receipt No</label><div class="val" style="color: #38bdf8;">${linkedReceipt.receiptNo}</div></div>
+        <div class="detail-kv-item"><label>Receipt No</label><div class="val" style="color: #234e4b;">${linkedReceipt.receiptNo}</div></div>
         <div class="detail-kv-item"><label>Customer Inward DN</label><div class="val" style="color: #fbbf24;">${linkedReceipt.inwardDeliveryNoteNo || '-'}</div></div>
         <div class="detail-kv-item"><label>Received By / Date</label><div class="val">${linkedReceipt.receivedBy || '-'} (${linkedReceipt.receivedDate || '-'})</div></div>
       </div>
@@ -3098,7 +3099,7 @@ function openJobDetailModal(jobId) {
 
   if (!job) {
     title.textContent = `Job Details: ${jobId}`;
-    body.innerHTML = `<p style="color: #cbd5e1;">No detailed record found for Job <strong>${jobId}</strong>.</p>`;
+    body.innerHTML = `<p style="color: var(--text-muted);">No detailed record found for Job <strong>${jobId}</strong>.</p>`;
     footer.innerHTML = `<button class="quick-action-btn btn-outline" onclick="closeModal()">Close</button>`;
     openModal();
     return;
@@ -3116,14 +3117,14 @@ function openJobDetailModal(jobId) {
     <div class="detail-banner">
       <div>
         <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Service Job Reference</div>
-        <div style="font-size: 20px; font-weight: 800; color: #38bdf8;">
+        <div style="font-size: 20px; font-weight: 800; color: #234e4b;">
           ${job.id}
           ${job.enquiryId ? `<span style="font-size: 13px; color: #94a3b8; font-weight: 600; margin-left: 8px;">(Enquiry: ${idLinkHTML(job.enquiryId, 'enquiry')})</span>` : ''}
         </div>
       </div>
       <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
         <span class="status-pill ${getStatusClass(job.status)}">${job.status || 'In Progress'}</span>
-        ${job.stage ? `<span class="badge" style="background: rgba(6, 182, 212, 0.2); color: #38bdf8; padding: 4px 10px; border-radius: 6px; font-size: 11px;">Stage: ${job.stage}</span>` : ''}
+        ${job.stage ? `<span class="badge" style="background: rgba(6, 182, 212, 0.2); color: #234e4b; padding: 4px 10px; border-radius: 6px; font-size: 11px;">Stage: ${job.stage}</span>` : ''}
         ${job.priority ? `<span class="badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; padding: 4px 10px; border-radius: 6px; font-size: 11px;">${job.priority} Priority</span>` : ''}
       </div>
     </div>
@@ -3144,11 +3145,11 @@ function openJobDetailModal(jobId) {
       <div class="detail-kv-item"><label>Test Pressure</label><div class="val">${job.testPressure || '350 Bar'}</div></div>
     </div>
 
-    <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px;">
+    <div style="background: rgba(255,255,255,0.03); border: 1px solid #e2d8d3; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px;">
       <div style="font-size: 10.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">Reported Complaint &amp; Technical Remarks</div>
-      <div style="font-size: 13px; color: #f8fafc; margin-top: 4px; line-height: 1.5;">
+      <div style="font-size: 13px; color: var(--text-main); margin-top: 4px; line-height: 1.5;">
         <strong>Complaint:</strong> ${job.complaint || job.problem || '-'}<br>
-        ${job.inspectionRemarks || job.technicianRemarks ? `<span style="color: #cbd5e1;"><strong>Remarks:</strong> ${job.inspectionRemarks || job.technicianRemarks}</span>` : ''}
+        ${job.inspectionRemarks || job.technicianRemarks ? `<span style="color: var(--text-muted);"><strong>Remarks:</strong> ${job.inspectionRemarks || job.technicianRemarks}</span>` : ''}
       </div>
     </div>
 
@@ -3249,7 +3250,7 @@ function openQuotationDetailModal(quoteNoOrJobId, quoteNoOpt) {
 
   if (!targetQuote || !targetJob) {
     title.textContent = `Quotation Details: ${quoteNoOpt || quoteNoOrJobId}`;
-    body.innerHTML = `<p style="color: #cbd5e1;">No detailed quotation found for <strong>${quoteNoOpt || quoteNoOrJobId}</strong>.</p>`;
+    body.innerHTML = `<p style="color: var(--text-muted);">No detailed quotation found for <strong>${quoteNoOpt || quoteNoOrJobId}</strong>.</p>`;
     footer.innerHTML = `<button class="quick-action-btn btn-outline" onclick="closeModal()">Close</button>`;
     openModal();
     return;
@@ -3261,9 +3262,9 @@ function openQuotationDetailModal(quoteNoOrJobId, quoteNoOpt) {
     <div class="detail-banner">
       <div>
         <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Quotation Reference &amp; Revision</div>
-        <div style="font-size: 20px; font-weight: 800; color: #38bdf8;">
+        <div style="font-size: 20px; font-weight: 800; color: #234e4b;">
           ${targetQuote.quoteNo}
-          <span style="font-size: 13px; color: #cbd5e1; font-weight: 600; margin-left: 8px;">• ${targetQuote.version}</span>
+          <span style="font-size: 13px; color: var(--text-muted); font-weight: 600; margin-left: 8px;">• ${targetQuote.version}</span>
         </div>
       </div>
       <div style="display: flex; align-items: center; gap: 10px;">
@@ -3607,7 +3608,7 @@ function openConvertEnquiryToJobModal(enqId) {
 
     title.textContent = `Convert Enquiry ${enq.id} to Service Job (Client PO Mandatory)`;
     body.innerHTML = `
-      <div style="background: rgba(6, 182, 212, 0.08); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; font-size: 12.5px; color: #e2e8f0;">
+      <div style="background: rgba(6, 182, 212, 0.08); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; font-size: 12.5px; color: var(--text-muted);">
         <strong>Mandatory Client Purchase Order (PO):</strong> Please enter the customer's Purchase Order number and upload the signed PO document before converting <strong>${enq.id}</strong> (${enq.customer}) into a Service Job.
       </div>
       <div class="form-grid">

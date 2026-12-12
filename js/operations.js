@@ -1,4 +1,4 @@
-/**
+﻿/**
  * NEXUS Industrial Overhaul & Service ERP - Operations Workflow & Execution Module
  * Implements:
  * 1. 10-Step Operations Workflow matching Excel sheets:
@@ -22,102 +22,32 @@
 // ==========================================
 // 1. STAGE & SUB-TAB ARCHITECTURE (ISSUE 5)
 // ==========================================
-const OP_STAGE_GROUPS = [
-  {
-    id: 'receiving',
-    title: 'Receiving',
-    icon: '📥',
-    defaultStep: 'receiving',
-    steps: ['receiving'],
-    subTabs: [
-      { id: 'receiving', icon: '📥', title: 'Receiving' }
-    ]
-  },
-  {
-    id: 'dismantling',
-    title: 'Dismantling',
-    icon: '🔩',
-    defaultStep: 'dismantling',
-    steps: ['dismantling'],
-    subTabs: [
-      { id: 'dismantling', icon: '🔩', title: 'Dismantling' }
-    ]
-  },
-  {
-    id: 'cleaning',
-    title: 'Cleaning',
-    icon: '🧼',
-    defaultStep: 'cleaning',
-    steps: ['cleaning'],
-    subTabs: [
-      { id: 'cleaning', icon: '🧼', title: 'Cleaning' }
-    ]
-  },
-  {
-    id: 'inspection',
-    title: 'Inspection',
-    icon: '🔍',
-    defaultStep: 'initial_inspection',
-    steps: ['initial_inspection'],
-    subTabs: [
-      { id: 'initial_inspection', icon: '🔍', title: 'Initial Inspection & Assessment' }
-    ]
-  },
-  {
-    id: 'repair_quote',
-    title: 'Repair and quote',
-    icon: '💰',
-    defaultStep: 'cost_estimations',
-    steps: ['cost_estimations', 'assign_job'],
-    subTabs: [
-      { id: 'cost_estimations', icon: '💰', title: 'Cost estimations' },
-      { id: 'assign_job', icon: '👷', title: 'Assign Job' }
-    ]
-  },
-  {
-    id: 'repair',
-    title: 'Repair',
-    icon: '🔧',
-    defaultStep: 'assembly_checklist',
-    steps: ['assembly_checklist', 'consume_spare'],
-    subTabs: [
-      { id: 'assembly_checklist', icon: '🔧', title: 'Assembly Check list' },
-      { id: 'consume_spare', icon: '🧩', title: 'Consume Spare' }
-    ]
-  },
-  {
-    id: 'testing',
-    title: 'Testing',
-    icon: '⚡',
-    defaultStep: 'test_report',
-    steps: ['test_report', 'third_party_certs'],
-    subTabs: [
-      { id: 'test_report', icon: '⚡', title: 'Test Report' },
-      { id: 'third_party_certs', icon: '📜', title: '3rd party certs' }
-    ]
-  },
-  {
-    id: 'pre_dispatch',
-    title: 'Pre-dispatch',
-    icon: '📋',
-    defaultStep: 'pre_dispatch',
-    steps: ['pre_dispatch'],
-    subTabs: [
-      { id: 'pre_dispatch', icon: '📋', title: 'Pre dispatch Inspection' }
-    ]
-  },
-  {
-    id: 'delivery_billing',
-    title: 'Delivery & Invoice',
-    icon: '🚚',
-    defaultStep: 'delivery_note',
-    steps: ['delivery_note', 'invoice'],
-    subTabs: [
-      { id: 'delivery_note', icon: '🚚', title: 'DN' },
-      { id: 'invoice', icon: '🧾', title: 'Invoice' }
-    ]
-  }
+const NDT_METHOD_STAGES = [
+  { id: 'ut_inspection', code: 'UT', title: 'UT', fullTitle: 'Ultrasonic Testing (UT)', icon: '📡' },
+  { id: 'mpi_inspection', code: 'MPI', title: 'MPI', fullTitle: 'Magnetic Particle Inspection (MPI)', icon: '🧲' },
+  { id: 'lpt_inspection', code: 'LPT', title: 'LPT', fullTitle: 'Liquid Penetrant Testing (LPT)', icon: '🧪' },
+  { id: 'ht_inspection', code: 'HT', title: 'HT', fullTitle: 'Hardness Testing (HT)', icon: '🔨' },
+  { id: 'rt_inspection', code: 'RT', title: 'RT', fullTitle: 'Radiographic Testing (RT)', icon: '☢️' }
 ];
+
+function isNdtInspectionStage(stageKey) {
+  return NDT_METHOD_STAGES.some(m => m.id === stageKey);
+}
+
+function getNdtMethodMeta(stageKey) {
+  return NDT_METHOD_STAGES.find(m => m.id === stageKey) || NDT_METHOD_STAGES[0];
+}
+
+const OP_STAGE_GROUPS = NDT_METHOD_STAGES.map(m => ({
+  id: m.id,
+  title: m.title,
+  icon: m.icon,
+  defaultStep: m.id,
+  steps: [m.id],
+  subTabs: [
+    { id: m.id, icon: m.icon, title: m.fullTitle }
+  ]
+}));
 
 function normalizeStageLabel(str) {
   return String(str || '')
@@ -138,14 +68,12 @@ function isRepeatingSubTab(stageTitle, subTabTitle) {
 }
 
 function getActiveStageGroup(stepId) {
-  const step = stepId || 'receiving';
+  const step = stepId || 'ut_inspection';
   return OP_STAGE_GROUPS.find(g => g.steps.includes(step)) || OP_STAGE_GROUPS[0];
 }
 
 function getStageSubTabs(stageGroup) {
-  if (!stageGroup || !Array.isArray(stageGroup.subTabs)) return [];
-  // Ignore repeating sub-tabs whose name matches the parent stage name
-  return stageGroup.subTabs.filter(st => !isRepeatingSubTab(stageGroup.title, st.title));
+  return [];
 }
 
 function getJobCompletedStages(job) {
@@ -206,9 +134,9 @@ function getOperationsModuleHTML() {
         <div style="display: flex; align-items: center; gap: 10px;">
           <span style="font-size: 26px;">⚙️</span>
           <div>
-            <h2 style="margin: 0; font-size: 22px; font-weight: 800; color: #fff;">Operations & Workshop Execution</h2>
-            <p style="margin: 2px 0 0; font-size: 13px; color: #94a3b8;">
-              End-to-end industrial workflow: Inward Receiving ➔ Technical Inspection ➔ Costing ➔ Assembly ➔ Testing ➔ Dispatch
+            <h2 style="margin: 0; font-size: 22px; font-weight: 800; color: var(--text-main);">Operations &amp; Workshop Execution</h2>
+            <p style="margin: 2px 0 0; font-size: 13px; color: var(--text-muted);">
+              NDT Inspection Workflow: Ultrasonic (UT) ➔ Magnetic Particle (MPI) ➔ Liquid Penetrant (LPT) ➔ Hardness (HT) ➔ Radiographic (RT)
             </p>
           </div>
         </div>
@@ -217,11 +145,11 @@ function getOperationsModuleHTML() {
       <!-- Right Controls: Job Selector & Action Buttons -->
       <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
         <!-- Active Job Selector -->
-        <div style="display: flex; align-items: center; gap: 8px; background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255, 255, 255, 0.12); padding: 4px 10px; border-radius: 8px;">
-          <span style="font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700;">Active Job:</span>
-          <select class="erp-select" style="background: transparent; border: none; color: #38bdf8; font-weight: 700; font-size: 13px; cursor: pointer; padding: 4px 0;" onchange="selectOpJob(this.value)">
+        <div style="display: flex; align-items: center; gap: 8px; background: #ffffff; border: 1px solid var(--border-color); padding: 4px 12px; border-radius: 8px; box-shadow: var(--shadow-sm);">
+          <span style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Active Job:</span>
+          <select class="erp-select" style="background: transparent; border: none; color: #234e4b; font-weight: 700; font-size: 13px; cursor: pointer; padding: 4px 0; box-shadow: none;" onchange="selectOpJob(this.value)">
             ${erpState.jobs.map(j => `
-              <option value="${j.id}" ${j.id === activeJobId ? 'selected' : ''} style="background: #0f172a; color: #fff;">
+              <option value="${j.id}" ${j.id === activeJobId ? 'selected' : ''} style="background: #ffffff; color: #1b3533;">
                 ${j.id} - ${j.customer} (${j.equipment})
               </option>
             `).join('')}
@@ -231,32 +159,32 @@ function getOperationsModuleHTML() {
     </div>
 
     <!-- Job Context Summary Banner -->
-    <div class="content-card" style="padding: 12px 18px; margin-bottom: 20px; background: linear-gradient(135deg, rgba(15, 23, 42, 0.9) 0%, rgba(30, 41, 59, 0.6) 100%); border-left: 4px solid #38bdf8;">
+    <div class="content-card" style="padding: 14px 18px; margin-bottom: 20px; background: #ffffff; border: 1px solid var(--border-color); border-left: 4px solid #234e4b; box-shadow: var(--shadow-sm);">
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
         <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
           <div>
-            <span style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Job Number</span>
-            <div style="font-size: 15px;">${typeof idLinkHTML === 'function' ? idLinkHTML(job.id, 'job') : `<span style="font-weight: 800; color: #38bdf8;">${job.id}</span>`}</div>
+            <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Job Number</span>
+            <div style="font-size: 15px;">${typeof idLinkHTML === 'function' ? idLinkHTML(job.id, 'job') : `<span style="font-weight: 800; color: #234e4b;">${job.id}</span>`}</div>
           </div>
-          <div style="height: 24px; width: 1px; background: rgba(255, 255, 255, 0.1);"></div>
+          <div style="height: 24px; width: 1px; background: var(--border-color);"></div>
           <div>
-            <span style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Customer</span>
-            <div style="font-size: 14px; font-weight: 700; color: #f1f5f9;">${job.customer}</div>
+            <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Customer</span>
+            <div style="font-size: 14px; font-weight: 700; color: var(--text-main);">${job.customer}</div>
           </div>
-          <div style="height: 24px; width: 1px; background: rgba(255, 255, 255, 0.1);"></div>
+          <div style="height: 24px; width: 1px; background: var(--border-color);"></div>
           <div>
-            <span style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Equipment & Model</span>
-            <div style="font-size: 14px; font-weight: 700; color: #f1f5f9;">${job.equipment} <span style="font-size: 12px; color: #94a3b8;">(${job.model || 'Heavy-Duty'})</span></div>
+            <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Equipment &amp; Model</span>
+            <div style="font-size: 14px; font-weight: 700; color: var(--text-main);">${job.equipment} <span style="font-size: 12px; color: var(--text-muted);">(${job.model || 'Heavy-Duty'})</span></div>
           </div>
-          <div style="height: 24px; width: 1px; background: rgba(255, 255, 255, 0.1);"></div>
+          <div style="height: 24px; width: 1px; background: var(--border-color);"></div>
           <div>
-            <span style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Serial Number</span>
-            <div style="font-size: 13px; font-family: monospace; color: #a5f3fc;">${job.serialNumber || job.serialNo || '2026-HC-8912'}</div>
+            <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Serial Number</span>
+            <div style="font-size: 13px; font-family: monospace; font-weight: 700; color: #234e4b;">${job.serialNumber || job.serialNo || '2026-HC-8912'}</div>
           </div>
         </div>
 
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-          <span style="font-size: 12px; color: #cbd5e1;">Assigned: <strong>${job.technician || job.leadTechnician || 'Raj Kumar'}</strong></span>
+          <span style="font-size: 12px; color: var(--text-muted);">Assigned: <strong style="color: var(--text-main);">${job.technician || job.leadTechnician || 'Raj Kumar'}</strong></span>
           <span class="badge ${(job.status || '').includes('Completed') ? 'badge-success' : 'badge-info'}" style="padding: 5px 12px; font-size: 12px;">
             ${job.status || 'In Progress'}
           </span>
@@ -324,12 +252,12 @@ function getOperationsModuleHTML() {
     </div>
 
     <!-- Separator -->
-    <div style="margin: 40px 0 24px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);"></div>
+    <div style="margin: 40px 0 24px; border-bottom: 1px solid #e2d8d3;"></div>
 
     <!-- Service Desk Job Execution Cards Section (From Video Demonstration) -->
     <div class="section-title-wrap" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
       <div>
-        <h3 style="margin: 0; font-size: 17px; font-weight: 800; color: #fff;">
+        <h3 style="margin: 0; font-size: 17px; font-weight: 800; color: var(--text-main);">
           📱 Service Desk Job Execution Cards
         </h3>
         <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">
@@ -449,36 +377,10 @@ function filterJobStage(stageKey) {
 // 2. DISPATCHER FOR THE 10 OPERATIONS STEPS
 // ==========================================
 function getOpStepContentHTML(stepId, job) {
-  switch (stepId) {
-    case 'receiving':
-      return getOpStepReceivingHTML(job);
-    case 'dismantling':
-      return getOpStepDismantlingHTML(job);
-    case 'cleaning':
-      return getOpStepCleaningHTML(job);
-    case 'initial_inspection':
-      return getOpStepInspectionHTML(job);
-    case 'cost_estimations':
-      return getOpStepCostingHTML(job);
-    case 'assign_job':
-      return getOpStepAssignHTML(job);
-    case 'assembly_checklist':
-      return getOpStepAssemblyHTML(job);
-    case 'consume_spare':
-      return getOpStepConsumeSpareHTML(job);
-    case 'test_report':
-      return getOpStepTestHTML(job);
-    case 'third_party_certs':
-      return getOpStepThirdPartyHTML(job);
-    case 'pre_dispatch':
-      return getOpStepPreDispatchHTML(job);
-    case 'delivery_note':
-      return getOpStepDeliveryNoteHTML(job);
-    case 'invoice':
-      return getOpStepInvoiceHTML(job);
-    default:
-      return getOpStepReceivingHTML(job);
+  if (isNdtInspectionStage(stepId)) {
+    return getOpStepInspectionHTML(job, stepId);
   }
+  return getOpStepInspectionHTML(job, 'ut_inspection');
 }
 
 // ==========================================
@@ -604,46 +506,64 @@ function getItemStatusColor(status) {
   return '#fbbf24';
 }
 
-function getItemObservations(job, itemIdx) {
+function getDefaultNdtObservations(stageKey) {
+  const m = getNdtMethodMeta(stageKey);
+  const defaults = {
+    ut_inspection: [
+      { part: 'Weld Seam / Parent Plate (UT)', findings: 'Scanned with 2.25 MHz 60° angle beam probe on IIW V1 calibration block. No reportable planar defects; max echo 18% DAC.', recType: 'REUSE', recDetail: 'Accept per ASME V' }
+    ],
+    mpi_inspection: [
+      { part: 'Weld Cap & HAZ (MPI)', findings: 'AC/DC electromagnetic yoke lift test passed (4.5 kg). Wet fluorescent suspension under 1200 lux UV; zero linear indications.', recType: 'REUSE', recDetail: 'Accept' }
+    ],
+    lpt_inspection: [
+      { part: 'Machined Surface & Nozzle Weld (LPT)', findings: 'Solvent-removable visible dye penetrant applied; 15 min dwell time. No bleed-out or linear surface cracks observed.', recType: 'REUSE', recDetail: 'Accept' }
+    ],
+    ht_inspection: [
+      { part: 'Weld Metal / HAZ / Base Metal (HT)', findings: 'Leeb / Brinell hardness readings: 168 HB, 172 HB, 170 HB (avg 170 HB). Within permissible 225 HB limit.', recType: 'REUSE', recDetail: 'Accept' }
+    ],
+    rt_inspection: [
+      { part: 'Circumferential Butt Weld (RT)', findings: 'SWSI X-ray exposure, IQI sensitivity 2-2T achieved, film density 2.45. Minor isolated porosity within ASME Sec VIII limit.', recType: 'REUSE', recDetail: 'Accept' }
+    ]
+  };
+  return (defaults[stageKey] || defaults.ut_inspection).map(r => ({ ...r }));
+}
+
+function getItemObservations(job, itemIdx, stageKey = 'ut_inspection') {
   const list = getJobReceivedMaterials(job);
   const item = list[itemIdx];
   if (!item) return [];
-  const st = getItemStageState(item, 'initial_inspection');
+  const sk = isNdtInspectionStage(stageKey) ? stageKey : 'ut_inspection';
+  const st = getItemStageState(item, sk);
   if (!Array.isArray(st.observations) || st.observations.length === 0) {
-    st.observations = [
-      { part: 'Cylinder Barrel & Internal Bore', findings: 'Scored internal bore surface; pitting near rod gland section (0.35mm depth). Micrometer runout 0.08mm.', recType: 'REPAIR', recDetail: 'Honing' },
-      { part: 'Piston Rod (Induction Hard Chrome)', findings: 'Hard chrome plating flaked off at 450mm stroke position; severe longitudinal scoring. Straightness runout 0.42mm exceeds permissible tolerance.', recType: 'REPLACE', recDetail: 'New Rod' },
-      { part: 'Seal Gland Bushing & Guide Bearings', findings: 'Excessive radial play (0.45mm); bronze material degradation and embedded micro-debris. Viton/PTFE backup seals decomposed.', recType: 'REPLACE', recDetail: 'Bronze Bush' },
-      { part: 'End Cap, Port Flanges & Tie Rods', findings: 'Minor external surface oxidation only; internal port threads dimensionally sound and gauge verified. No structural cracking detected.', recType: 'REUSE', recDetail: 'Clean & Polish' }
-    ];
+    st.observations = getDefaultNdtObservations(sk);
   }
   return st.observations;
 }
 
-function addItemObservationRow(jobId, itemIdx) {
+function addItemObservationRow(jobId, itemIdx, stageKey = 'ut_inspection') {
   const job = getOpJobById(jobId);
   if (!job) return;
-  const obs = getItemObservations(job, itemIdx);
-  obs.push({ part: '', findings: '', recType: 'REPAIR', recDetail: '' });
+  const obs = getItemObservations(job, itemIdx, stageKey);
+  obs.push({ part: '', findings: '', recType: 'INSPECT', recDetail: '' });
   saveERPData(erpState);
   renderCurrentTab();
   showToast('Added new observation row.', 'info');
 }
 
-function updateItemObservationField(jobId, itemIdx, rowIdx, field, value) {
+function updateItemObservationField(jobId, itemIdx, rowIdx, field, value, stageKey = 'ut_inspection') {
   const job = getOpJobById(jobId);
   if (!job) return;
-  const obs = getItemObservations(job, itemIdx);
+  const obs = getItemObservations(job, itemIdx, stageKey);
   if (obs[rowIdx]) {
     obs[rowIdx][field] = value;
     saveERPData(erpState);
   }
 }
 
-function removeItemObservationRow(jobId, itemIdx, rowIdx) {
+function removeItemObservationRow(jobId, itemIdx, rowIdx, stageKey = 'ut_inspection') {
   const job = getOpJobById(jobId);
   if (!job) return;
-  const obs = getItemObservations(job, itemIdx);
+  const obs = getItemObservations(job, itemIdx, stageKey);
   if (obs.length <= 1) {
     showToast('At least one observation row is required.', 'warning');
     return;
@@ -652,6 +572,73 @@ function removeItemObservationRow(jobId, itemIdx, rowIdx) {
   saveERPData(erpState);
   renderCurrentTab();
 }
+
+function openAddNdtMaterialModal(jobId) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  document.getElementById('modalTitle').textContent = `Add Material / Item to ${job.id}`;
+  document.getElementById('modalBody').innerHTML = `
+    <form id="addNdtMaterialForm" onsubmit="saveNewNdtMaterial(event, '${job.id}')">
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <label style="font-size:12px; font-weight:700; color:var(--text-muted);">Material / Item Name *
+          <input type="text" id="ndtMatName" class="erp-input" style="width:100%; margin-top:4px;" placeholder="e.g. SA 516 Gr 70 Shell Weld Seam W-04" required />
+        </label>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <label style="font-size:12px; font-weight:700; color:var(--text-muted);">Serial / Tag / Heat No.
+            <input type="text" id="ndtMatSerial" class="erp-input" style="width:100%; margin-top:4px;" placeholder="e.g. #TAG-402-W04" />
+          </label>
+          <label style="font-size:12px; font-weight:700; color:var(--text-muted);">Model / Size / Thickness
+            <input type="text" id="ndtMatModel" class="erp-input" style="width:100%; margin-top:4px;" placeholder="e.g. 24 in x 18 mm" />
+          </label>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <label style="font-size:12px; font-weight:700; color:var(--text-muted);">Qty
+            <input type="number" id="ndtMatQty" class="erp-input" style="width:100%; margin-top:4px;" value="1" min="1" />
+          </label>
+          <label style="font-size:12px; font-weight:700; color:var(--text-muted);">UOM
+            <select id="ndtMatUom" class="erp-select" style="width:100%; margin-top:4px;">
+              <option value="EA">EA</option>
+              <option value="Joint">Joint</option>
+              <option value="Meter">Meter</option>
+              <option value="Lot">Lot</option>
+              <option value="Set">Set</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </form>
+  `;
+  document.getElementById('modalFooter').innerHTML = `
+    <button type="button" class="quick-action-btn btn-outline" onclick="closeModal()">Cancel</button>
+    <button type="submit" form="addNdtMaterialForm" class="quick-action-btn btn-primary">+ Add Material</button>
+  `;
+  openModal();
+}
+
+function saveNewNdtMaterial(e, jobId) {
+  e.preventDefault();
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const list = getJobReceivedMaterials(job);
+  const name = (document.getElementById('ndtMatName')?.value || '').trim();
+  if (!name) return;
+  list.push({
+    itemId: `ITEM-${list.length + 1}`,
+    name,
+    serialNo: (document.getElementById('ndtMatSerial')?.value || '').trim() || `#MAT-${100 + list.length + 1}`,
+    model: (document.getElementById('ndtMatModel')?.value || '').trim() || 'STD',
+    qty: document.getElementById('ndtMatQty')?.value || '1',
+    uom: document.getElementById('ndtMatUom')?.value || 'EA',
+    condition: 'Verified & Logged',
+    stageStatuses: {}
+  });
+  saveERPData(erpState);
+  closeModal();
+  renderCurrentTab();
+  showToast(`Added material "${name}" to ${job.id}`, 'success');
+}
+window.openAddNdtMaterialModal = openAddNdtMaterialModal;
+window.saveNewNdtMaterial = saveNewNdtMaterial;
 
 function getItemCostingBOM(job, itemIdx) {
   const list = getJobReceivedMaterials(job);
@@ -765,18 +752,20 @@ function renderItemStageSpecificBodyHTML(stageKey, job, item, idx) {
   const st = getItemStageState(item, stageKey);
   const cfg = getItemStageMajorFieldsConfig(stageKey, item);
 
-  // Point 2: Initial Inspection per-item Observations + Reference Images + Remarks + Per-Item PDF button
-  if (stageKey === 'initial_inspection') {
-    const obs = getItemObservations(job, idx);
+  // NDT Inspection per-item Observations + Reference Images + Remarks + Single-Material PDF button
+  if (stageKey === 'initial_inspection' || isNdtInspectionStage(stageKey)) {
+    const activeKey = isNdtInspectionStage(stageKey) ? stageKey : 'ut_inspection';
+    const methodMeta = getNdtMethodMeta(activeKey);
+    const obs = getItemObservations(job, idx, activeKey);
     return `
       <div style="display: flex; justify-content: space-between; align-items: center; margin: 4px 0 8px; flex-wrap: wrap; gap: 8px;">
-        <div style="font-size: 12px; font-weight: 800; color: #38bdf8;">🔍 Dismantling Observations &amp; Recommendations</div>
+        <div style="font-size: 12px; font-weight: 800; color: var(--cyan);">${methodMeta.icon} ${methodMeta.fullTitle} — Observations &amp; Recommendations</div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <button type="button" class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px; border-color: rgba(56, 189, 248, 0.45); color: #38bdf8;" onclick="addItemObservationRow('${job.id}', ${idx})">
+          <button type="button" class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px;" onclick="addItemObservationRow('${job.id}', ${idx}, '${activeKey}')">
             + Add Observation Row
           </button>
-          <button type="button" class="btn-red-action" style="padding: 4px 10px; font-size: 11px;" onclick="generateInspectionReportPDF('${job.id}', ${idx})">
-            📄 Inspection Report PDF
+          <button type="button" class="btn-red-action" style="padding: 4px 10px; font-size: 11px;" onclick="generateInspectionReportPDF('${job.id}', ${idx}, '${activeKey}')">
+            📄 ${methodMeta.code} Report PDF
           </button>
         </div>
       </div>
@@ -785,30 +774,30 @@ function renderItemStageSpecificBodyHTML(stageKey, job, item, idx) {
           <thead>
             <tr>
               <th style="width: 40px;">S/N</th>
-              <th style="width: 24%;">Internal/External Part Details</th>
-              <th>Findings / Observation</th>
-              <th style="text-align: center; width: 200px;">RECOMMENDATIONS</th>
+              <th style="width: 24%;">Weld / Component / Location</th>
+              <th>${methodMeta.code} Findings / Observation</th>
+              <th style="text-align: center; width: 200px;">RESULT / RECOMMENDATION</th>
               <th style="text-align: center; width: 45px;">Del</th>
             </tr>
           </thead>
           <tbody>
             ${obs.map((row, rIdx) => {
-              const recColor = row.recType === 'REPLACE' ? '#f87171' : (row.recType === 'REUSE' ? '#34d399' : '#38bdf8');
+              const recColor = row.recType === 'REPLACE' || row.recType === 'REJECT' ? '#f87171' : (row.recType === 'REUSE' || row.recType === 'ACCEPT' ? '#34d399' : '#38bdf8');
               return `
                 <tr>
-                  <td style="font-weight: 700; color: #94a3b8;">${rIdx + 1}</td>
-                  <td><input type="text" class="erp-inline-input" style="font-weight: 700;" value="${(row.part || '').replace(/"/g, '&quot;')}" oninput="updateItemObservationField('${job.id}', ${idx}, ${rIdx}, 'part', this.value)" placeholder="Part Details" /></td>
-                  <td><textarea class="erp-inline-textarea" rows="2" oninput="updateItemObservationField('${job.id}', ${idx}, ${rIdx}, 'findings', this.value)" placeholder="Findings / Observation">${row.findings || ''}</textarea></td>
+                  <td style="font-weight: 700; color: var(--text-muted);">${rIdx + 1}</td>
+                  <td><input type="text" class="erp-inline-input" style="font-weight: 700;" value="${(row.part || '').replace(/"/g, '&quot;')}" oninput="updateItemObservationField('${job.id}', ${idx}, ${rIdx}, 'part', this.value, '${activeKey}')" placeholder="Joint / Material Details" /></td>
+                  <td><textarea class="erp-inline-textarea" rows="2" oninput="updateItemObservationField('${job.id}', ${idx}, ${rIdx}, 'findings', this.value, '${activeKey}')" placeholder="${methodMeta.code} Findings / Readings">${row.findings || ''}</textarea></td>
                   <td>
                     <div style="display: flex; flex-direction: column; gap: 4px;">
-                      <select class="erp-inline-select" style="color: ${recColor}; font-weight: 800;" onchange="updateItemObservationField('${job.id}', ${idx}, ${rIdx}, 'recType', this.value); renderCurrentTab();">
-                        ${['REPAIR', 'REPLACE', 'REUSE', 'MACHINING', 'INSPECT'].map(opt => `<option value="${opt}" ${row.recType === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+                      <select class="erp-inline-select" style="color: ${recColor}; font-weight: 800;" onchange="updateItemObservationField('${job.id}', ${idx}, ${rIdx}, 'recType', this.value, '${activeKey}'); renderCurrentTab();">
+                        ${['ACCEPT', 'REJECT', 'REPAIR', 'REPLACE', 'REUSE', 'INSPECT'].map(opt => `<option value="${opt}" ${row.recType === opt ? 'selected' : ''}>${opt}</option>`).join('')}
                       </select>
-                      <input type="text" class="erp-inline-input" value="${(row.recDetail || '').replace(/"/g, '&quot;')}" oninput="updateItemObservationField('${job.id}', ${idx}, ${rIdx}, 'recDetail', this.value)" placeholder="Action (e.g. Honing)" />
+                      <input type="text" class="erp-inline-input" value="${(row.recDetail || '').replace(/"/g, '&quot;')}" oninput="updateItemObservationField('${job.id}', ${idx}, ${rIdx}, 'recDetail', this.value, '${activeKey}')" placeholder="Action / Code Ref" />
                     </div>
                   </td>
                   <td style="text-align: center;">
-                    <button type="button" onclick="removeItemObservationRow('${job.id}', ${idx}, ${rIdx})" style="background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.35); color: #f87171; border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 11px;">✕</button>
+                    <button type="button" onclick="removeItemObservationRow('${job.id}', ${idx}, ${rIdx}, '${activeKey}')" style="background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.35); color: #f87171; border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 11px;">✕</button>
                   </td>
                 </tr>
               `;
@@ -816,7 +805,7 @@ function renderItemStageSpecificBodyHTML(stageKey, job, item, idx) {
           </tbody>
         </table>
       </div>
-      ${renderStagePhotosManagerHTML(`initial_inspection_item_${idx}`, job, `Reference Images / Proofing — ${item.name || 'Item'}`)}
+      ${renderStagePhotosManagerHTML(`${activeKey}_item_${idx}`, job, `Reference Images / Proofing (${methodMeta.code}) — ${item.name || 'Material'}`)}
     `;
   }
 
@@ -824,7 +813,7 @@ function renderItemStageSpecificBodyHTML(stageKey, job, item, idx) {
   if (stageKey === 'cost_estimations') {
     const bomRows = getItemCostingBOM(job, idx);
     return `
-      <div style="font-size: 12px; font-weight: 800; color: #38bdf8; margin-bottom: 8px;">💰 Bill of Materials (BOM) &amp; Overhaul Cost Formulation — ${item.name || 'Item'}</div>
+      <div style="font-size: 12px; font-weight: 800; color: #234e4b; margin-bottom: 8px;">💰 Bill of Materials (BOM) &amp; Overhaul Cost Formulation — ${item.name || 'Item'}</div>
       <div style="overflow-x: auto; margin-bottom: 12px;">
         <table class="erp-table">
           <thead>
@@ -852,18 +841,18 @@ function renderItemStageSpecificBodyHTML(stageKey, job, item, idx) {
                 <td style="text-align: right;">${r.totalCost}</td>
                 <td style="text-align: center;"><span style="color: #34d399; font-weight: 700;">${r.margin}</span></td>
                 <td style="text-align: right;">${r.sellingPrice}</td>
-                <td style="text-align: right; font-weight: 700; color: #38bdf8;">${r.totalSelling}</td>
+                <td style="text-align: right; font-weight: 700; color: #234e4b;">${r.totalSelling}</td>
                 <td style="font-size: 11.5px; color: #94a3b8;">${r.remark}</td>
               </tr>
             `).join('')}
           </tbody>
           <tfoot>
             <tr style="background: rgba(16, 185, 129, 0.15); border-top: 2px solid #10b981;">
-              <td colspan="7" style="text-align: right; font-weight: 700; color: #e2e8f0;">Selling Price:</td>
+              <td colspan="7" style="text-align: right; font-weight: 700; color: var(--text-muted);">Selling Price:</td>
               <td colspan="3" style="font-weight: 800; color: #34d399;">$4,863.88</td>
             </tr>
             <tr style="background: rgba(16, 185, 129, 0.25);">
-              <td colspan="7" style="text-align: right; font-weight: 800; color: #fff;">Total Selling Price:</td>
+              <td colspan="7" style="text-align: right; font-weight: 800; color: var(--text-main);">Total Selling Price:</td>
               <td colspan="3" style="font-weight: 900; color: #10b981;">$5,376.74</td>
             </tr>
           </tfoot>
@@ -878,7 +867,7 @@ function renderItemStageSpecificBodyHTML(stageKey, job, item, idx) {
     const isPredispatch = stageKey === 'pre_dispatch';
     const photoLabel = isPredispatch ? 'Pre-Dispatch & Packaging Proofing Pictures' : 'Assembly Proofing Pictures';
     return `
-      <div style="font-size: 12px; font-weight: 800; color: #38bdf8; margin-bottom: 8px;">
+      <div style="font-size: 12px; font-weight: 800; color: #234e4b; margin-bottom: 8px;">
         ${isPredispatch ? '📋 Pre-Dispatch Inspection Activity & Criteria' : '🔧 Assembly Activity & Inspection Criteria'} — ${item.name || 'Item'}
       </div>
       <div style="overflow-x: auto; margin-bottom: 12px;">
@@ -899,7 +888,7 @@ function renderItemStageSpecificBodyHTML(stageKey, job, item, idx) {
                 <td style="text-align: center;">
                   <input type="checkbox" ${r.checked ? 'checked' : ''} class="erp-checkbox-custom" onchange="toggleItemChecklistRow('${job.id}', ${idx}, '${stageKey}', ${rIdx}, this.checked)" />
                 </td>
-                <td style="text-align: center; font-weight: 800; color: #38bdf8;">${rIdx + 1}</td>
+                <td style="text-align: center; font-weight: 800; color: #234e4b;">${rIdx + 1}</td>
                 <td><strong>${r.activity}</strong></td>
                 <td>${r.spec}</td>
                 <td>${r.observed}</td>
@@ -916,7 +905,7 @@ function renderItemStageSpecificBodyHTML(stageKey, job, item, idx) {
   // Point 5 & Dismantling/Cleaning: Major Fields + Proof Photos (+ per-item Test Cert PDF in Testing)
   return `
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;">
-      <div style="font-size: 12px; font-weight: 800; color: #38bdf8;">${cfg.sectionTitle}:</div>
+      <div style="font-size: 12px; font-weight: 800; color: #234e4b;">${cfg.sectionTitle}:</div>
       ${stageKey === 'test_report' ? `
         <button type="button" class="btn-red-action" style="padding: 4px 10px; font-size: 11px;" onclick="generateTestCertificatePDF('${job.id}', ${idx})">
           ⚡ Test Certificate PDF
@@ -927,7 +916,7 @@ function renderItemStageSpecificBodyHTML(stageKey, job, item, idx) {
       ${cfg.fields.map(f => {
         const val = (st.details && st.details[f.key] !== undefined) ? st.details[f.key] : f.defaultVal;
         return `
-          <div style="background: rgba(255, 255, 255, 0.025); border: 1px solid rgba(255, 255, 255, 0.08); padding: 10px; border-radius: 6px;">
+          <div style="background: rgba(255, 255, 255, 0.025); border: 1px solid #e2d8d3; padding: 10px; border-radius: 6px;">
             <label style="display:block; font-size: 10px; color: #94a3b8; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">${f.label}:</label>
             <input type="text" class="erp-inline-input" style="${f.color ? `color: ${f.color}; font-weight: 600;` : ''}" value="${String(val || '').replace(/"/g, '&quot;')}" oninput="updateItemStageDetail('${job.id}', ${idx}, '${stageKey}', '${f.key}', this.value)" />
           </div>
@@ -943,6 +932,11 @@ function renderItemWiseStageTrackerHTML(stageKey, job) {
   const counts = getStageItemSummaryCounts(job, stageKey);
   const containerId = `itemTracker_${stageKey}_${job.id}`;
   const stageLabels = {
+    ut_inspection: 'UT Inspection',
+    mpi_inspection: 'MPI Inspection',
+    lpt_inspection: 'LPT Inspection',
+    ht_inspection: 'HT Inspection',
+    rt_inspection: 'RT Inspection',
     dismantling: 'Dismantling',
     cleaning: 'Cleaning',
     initial_inspection: 'Initial Inspection',
@@ -953,6 +947,11 @@ function renderItemWiseStageTrackerHTML(stageKey, job) {
   };
   const stageTitle = stageLabels[stageKey] || stageKey.replace(/_/g, ' ');
   const remarkLabels = {
+    ut_inspection: 'UT Engineering Evaluation / Remarks',
+    mpi_inspection: 'MPI Engineering Evaluation / Remarks',
+    lpt_inspection: 'LPT Engineering Evaluation / Remarks',
+    ht_inspection: 'HT Engineering Evaluation / Remarks',
+    rt_inspection: 'RT Radiation & Evaluation Remarks',
     dismantling: 'Technician Remarks',
     cleaning: 'Cleaning Remarks',
     initial_inspection: 'Remarks / Engineering Evaluation',
@@ -967,12 +966,13 @@ function renderItemWiseStageTrackerHTML(stageKey, job) {
     <div class="item-tracker-wrap" id="${containerId}">
       <div class="item-tracker-header">
         <div>
-          <h4 style="margin: 0; font-size: 13.5px; font-weight: 800; color: #38bdf8; display: flex; align-items: center; gap: 8px;">
-            <span>🔗</span> ${stageTitle} — Item-Wise Execution &amp; Traceability (${counts.total} Received Items)
+          <h4 style="margin: 0; font-size: 13.5px; font-weight: 800; color: var(--cyan); display: flex; align-items: center; gap: 8px;">
+            <span>🔗</span> ${stageTitle} — Material / Item-Wise Execution &amp; Traceability (${counts.total} Materials)
           </h4>
-          <span style="font-size: 11px; color: #94a3b8;">Internal workshop traceability carried forward from Receiving (original item specs preserved)</span>
+          <span style="font-size: 11px; color: var(--text-muted);">Add materials below and generate individual single-material PDF reports with attached proofing photos</span>
         </div>
-        <div style="display: flex; gap: 6px;">
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+          <button type="button" class="quick-action-btn btn-primary" style="padding: 4px 10px; font-size: 11px;" onclick="openAddNdtMaterialModal('${job.id}')">+ Add Material</button>
           <button type="button" class="quick-action-btn btn-outline" style="padding: 3px 9px; font-size: 11px;" onclick="toggleAllItemAccordions('${containerId}', true)">Expand All</button>
           <button type="button" class="quick-action-btn btn-outline" style="padding: 3px 9px; font-size: 11px;" onclick="toggleAllItemAccordions('${containerId}', false)">Collapse All</button>
         </div>
@@ -982,11 +982,11 @@ function renderItemWiseStageTrackerHTML(stageKey, job) {
       <div class="item-tracker-summary">
         <div class="item-tracker-stat">
           <div class="stat-lbl">Total Received</div>
-          <div class="stat-val" style="color: #f8fafc;">${counts.total}</div>
+          <div class="stat-val" style="color: var(--text-main);">${counts.total}</div>
         </div>
         <div class="item-tracker-stat">
           <div class="stat-lbl">Completed</div>
-          <div class="stat-val" style="color: #38bdf8;">${counts.completed}</div>
+          <div class="stat-val" style="color: #234e4b;">${counts.completed}</div>
         </div>
         <div class="item-tracker-stat">
           <div class="stat-lbl">Passed</div>
@@ -1016,10 +1016,10 @@ function renderItemWiseStageTrackerHTML(stageKey, job) {
             <div class="item-accordion-card ${idx === 0 ? 'expanded' : ''}" id="${accId}">
               <div class="item-accordion-header" onclick="toggleItemAccordion('${accId}')">
                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                  <span class="acc-arrow" style="color: #38bdf8; font-weight: 800;">${idx === 0 ? '▾' : '▸'}</span>
-                  <strong style="font-size: 13.5px; color: #f8fafc;">${item.name || 'Unnamed Equipment'}</strong>
-                  <code style="font-size: 11px; color: #38bdf8;">${item.serialNo || '-'}</code>
-                  <span style="font-size: 11.5px; color: #cbd5e1;">Model: <strong>${item.model || '-'}</strong> • Qty: <strong>${item.qty || '1'} ${item.uom || 'EA'}</strong></span>
+                  <span class="acc-arrow" style="color: #234e4b; font-weight: 800;">${idx === 0 ? '▾' : '▸'}</span>
+                  <strong style="font-size: 13.5px; color: var(--text-main);">${item.name || 'Unnamed Equipment'}</strong>
+                  <code style="font-size: 11px; color: #234e4b;">${item.serialNo || '-'}</code>
+                  <span style="font-size: 11.5px; color: var(--text-muted);">Model: <strong>${item.model || '-'}</strong> • Qty: <strong>${item.qty || '1'} ${item.uom || 'EA'}</strong></span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <span style="font-size: 11px; font-weight: 800; color: ${color}; border: 1px solid ${color}55; background: ${color}1a; padding: 2px 9px; border-radius: 99px;">
@@ -1029,10 +1029,10 @@ function renderItemWiseStageTrackerHTML(stageKey, job) {
               </div>
               <div class="item-accordion-body">
                 <!-- Original Inward Details (Preserved) -->
-                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 11.5px;">
-                  <div><span style="color:#64748b; font-weight:700; text-transform:uppercase; font-size:10px;">Equipment / Material</span><div style="color:#e2e8f0; font-weight:600; margin-top:2px;">${item.name || '-'}</div></div>
-                  <div><span style="color:#64748b; font-weight:700; text-transform:uppercase; font-size:10px;">Serial Number</span><div style="color:#38bdf8; font-family:monospace; margin-top:2px;">${item.serialNo || '-'}</div></div>
-                  <div><span style="color:#64748b; font-weight:700; text-transform:uppercase; font-size:10px;">Model</span><div style="color:#e2e8f0; margin-top:2px;">${item.model || '-'}</div></div>
+                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2d8d3; font-size: 11.5px;">
+                  <div><span style="color:#64748b; font-weight:700; text-transform:uppercase; font-size:10px;">Equipment / Material</span><div style="color: var(--text-muted); font-weight:600; margin-top:2px;">${item.name || '-'}</div></div>
+                  <div><span style="color:#64748b; font-weight:700; text-transform:uppercase; font-size:10px;">Serial Number</span><div style="color: #234e4b; font-family:monospace; margin-top:2px;">${item.serialNo || '-'}</div></div>
+                  <div><span style="color:#64748b; font-weight:700; text-transform:uppercase; font-size:10px;">Model</span><div style="color: var(--text-muted); margin-top:2px;">${item.model || '-'}</div></div>
                   <div><span style="color:#64748b; font-weight:700; text-transform:uppercase; font-size:10px;">Received Qty / UOM</span><div style="color:#34d399; font-weight:700; margin-top:2px;">${item.qty || '1'} ${item.uom || 'EA'}</div></div>
                 </div>
 
@@ -1145,9 +1145,9 @@ function renderUnitProgressInputsHTML(stageKey, job) {
   const verb = stageActionVerbs[stageKey] || 'processed';
 
   return `
-    <div style="margin-top: 14px; padding: 12px; background: rgba(255, 255, 255, 0.025); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px;">
+    <div style="margin-top: 14px; padding: 12px; background: rgba(255, 255, 255, 0.025); border: 1px solid #e2d8d3; border-radius: 8px;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 6px;">
-        <span style="font-size: 11px; color: #38bdf8; text-transform: uppercase; font-weight: 800; letter-spacing: 0.4px;">
+        <span style="font-size: 11px; color: #234e4b; text-transform: uppercase; font-weight: 800; letter-spacing: 0.4px;">
           📊 Equipment Activity Count (Out of ${totalReceived} Received — ${verb} so far)
         </span>
       </div>
@@ -1157,7 +1157,7 @@ function renderUnitProgressInputsHTML(stageKey, job) {
           <input type="text" class="erp-input" value="${prog.completed}" oninput="updateStageUnitProgress('${job.id}', '${stageKey}', 'completed', this.value)" placeholder="e.g. 5 / ${totalReceived}" style="width: 100%;" />
         </div>
         <div>
-          <label style="display:block; font-size: 11px; color: #38bdf8; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">In Progress:</label>
+          <label style="display:block; font-size: 11px; color: #234e4b; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">In Progress:</label>
           <input type="text" class="erp-input" value="${prog.inProgress}" oninput="updateStageUnitProgress('${job.id}', '${stageKey}', 'inProgress', this.value)" placeholder="e.g. 2" style="width: 100%;" />
         </div>
         <div>
@@ -1347,7 +1347,7 @@ function renderStagePhotosManagerHTML(stageKey, job, sectionTitle) {
         </label>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <input type="file" id="photoUploadInput_${stageKey}_${job.id}" accept="image/*" multiple style="display:none;" onchange="handlePhotoFileUpload(event, '${stageKey}', '${job.id}')" />
-          <button type="button" class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;" onclick="triggerUploadStagePhoto('${stageKey}', '${job.id}')">
+          <button type="button" class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px; border-color: rgba(56, 189, 248, 0.4); color: #234e4b;" onclick="triggerUploadStagePhoto('${stageKey}', '${job.id}')">
             <span>📁</span> Upload Image File
           </button>
           <button type="button" class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px;" onclick="addPhotoToStage('${stageKey}', '${job.id}')">
@@ -1497,7 +1497,7 @@ function getOpStepReceivingHTML(job) {
       </div>
 
       <!-- Equipment Details Table (Classic Receiving Table Format) -->
-      <h4 style="margin: 20px 0 10px; font-size: 14px; font-weight: 800; color: #e2e8f0; display: flex; align-items: center; gap: 8px;">
+      <h4 style="margin: 20px 0 10px; font-size: 14px; font-weight: 800; color: var(--text-muted); display: flex; align-items: center; gap: 8px;">
         <span>📋</span> Equipment &amp; Customer Materials Inward Specifications
       </h4>
       <div style="overflow-x: auto; margin-bottom: 10px;">
@@ -1522,7 +1522,7 @@ function getOpStepReceivingHTML(job) {
                   <input type="text" class="erp-inline-input" value="${(m.name || '').replace(/"/g, '&quot;')}" placeholder="Enter equipment / material name..." oninput="updateJobMaterialField('${job.id}', ${idx}, 'name', this.value)" />
                 </td>
                 <td>
-                  <input type="text" class="erp-inline-input" style="font-family: monospace; color: #38bdf8;" value="${(m.serialNo || '').replace(/"/g, '&quot;')}" placeholder="Serial No" oninput="updateJobMaterialField('${job.id}', ${idx}, 'serialNo', this.value)" />
+                  <input type="text" class="erp-inline-input" style="font-family: monospace; color: #234e4b;" value="${(m.serialNo || '').replace(/"/g, '&quot;')}" placeholder="Serial No" oninput="updateJobMaterialField('${job.id}', ${idx}, 'serialNo', this.value)" />
                 </td>
                 <td>
                   <input type="text" class="erp-inline-input" value="${(m.model || '').replace(/"/g, '&quot;')}" placeholder="Model" oninput="updateJobMaterialField('${job.id}', ${idx}, 'model', this.value)" />
@@ -1555,22 +1555,22 @@ function getOpStepReceivingHTML(job) {
 
       <!-- Sign-off Block: Received By & Approved By -->
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;">
-        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); padding: 12px 16px; border-radius: 8px;">
+        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid #e2d8d3; padding: 12px 16px; border-radius: 8px;">
           <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Received By:</span>
           <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 6px;">
             <div>
-              <div style="font-size: 14px; font-weight: 700; color: #f8fafc;">${(erpState.currentUser && erpState.currentUser.roleKey === 'technician') ? erpState.currentUser.name : (job.leadTechnician || 'Raj Kumar')} (Lead Technician)</div>
+              <div style="font-size: 14px; font-weight: 700; color: var(--text-main);">${(erpState.currentUser && erpState.currentUser.roleKey === 'technician') ? erpState.currentUser.name : (job.leadTechnician || 'Raj Kumar')} (Lead Technician)</div>
               <div style="font-size: 11px; color: #94a3b8;">Emp ID: EMP-TK-802 • Logged: ${job.date || '24-Nov-2026'}</div>
             </div>
             <span class="badge badge-success">✓ Inward Verified</span>
           </div>
         </div>
 
-        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); padding: 12px 16px; border-radius: 8px;">
+        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid #e2d8d3; padding: 12px 16px; border-radius: 8px;">
           <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Approved By:</span>
           <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 6px;">
             <div>
-              <div style="font-size: 14px; font-weight: 700; color: #f8fafc;">David Miller (Workshop Manager)</div>
+              <div style="font-size: 14px; font-weight: 700; color: var(--text-main);">David Miller (Workshop Manager)</div>
               <div style="font-size: 11px; color: #94a3b8;">Emp ID: EMP-WM-002 • Approved: 24-Nov-2026 10:30</div>
             </div>
             <span class="badge badge-success">✓ Intake Approved</span>
@@ -1579,9 +1579,9 @@ function getOpStepReceivingHTML(job) {
       </div>
 
       <!-- Receiving Inward Parameters & Customer Materials Provision (Issue 7) -->
-      <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 18px; margin: 20px 0;">
+      <div style="background: #faf7f5; border: 1px solid #e2d8d3; border-radius: 8px; padding: 18px; margin: 20px 0;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
-          <h4 style="margin: 0; font-size: 14px; font-weight: 800; color: #38bdf8; display: flex; align-items: center; gap: 8px;">
+          <h4 style="margin: 0; font-size: 14px; font-weight: 800; color: #234e4b; display: flex; align-items: center; gap: 8px;">
             <span>📦</span> Inward Registration Parameters
           </h4>
           <div style="display: flex; gap: 8px;">
@@ -1649,11 +1649,11 @@ function getOpStepReceivingHTML(job) {
       </div>
 
       <!-- Upload Document Box matching Excel Sheet -->
-      <div style="background: rgba(15, 23, 42, 0.6); border: 2px dashed rgba(255, 255, 255, 0.15); border-radius: 8px; padding: 20px; text-align: center; margin-top: 16px;">
+      <div style="background: #faf7f5; border: 2px dashed #e2d8d3; border-radius: 8px; padding: 20px; text-align: center; margin-top: 16px;">
         <span style="font-size: 32px;">📄</span>
-        <h4 style="margin: 8px 0 4px; font-size: 14px; color: #fff;">Customer Inward Delivery Note (Signed Copy)</h4>
+        <h4 style="margin: 8px 0 4px; font-size: 14px; color: var(--text-main);">Customer Inward Delivery Note (Signed Copy)</h4>
         <p style="font-size: 12px; color: #94a3b8; margin-bottom: 12px;">
-          Uploaded File: <strong style="color: #38bdf8;">Inward_DN_CRN-88219_Signed.pdf</strong> (1.8 MB • Timestamped 24-Nov-2026 09:18 AM)
+          Uploaded File: <strong style="color: #234e4b;">Inward_DN_CRN-88219_Signed.pdf</strong> (1.8 MB • Timestamped 24-Nov-2026 09:18 AM)
         </p>
         <div style="display: flex; justify-content: center; gap: 10px;">
           <button class="quick-action-btn btn-primary" onclick="showToast('Displaying Customer Inward Delivery Note PDF...', 'info')">
@@ -1694,7 +1694,7 @@ function getOpStepDismantlingHTML(job) {
       </div>
 
       <!-- Item-Wise Accordions containing full Teardown Activities & Micrometer Measurements per item -->
-      <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 18px; margin-bottom: 20px;">
+      <div style="background: #faf7f5; border: 1px solid #e2d8d3; border-radius: 8px; padding: 18px; margin-bottom: 20px;">
         ${renderItemWiseStageTrackerHTML('dismantling', job)}
 
         <div style="margin-top: 16px;">
@@ -1737,7 +1737,7 @@ function getOpStepCleaningHTML(job) {
         </div>
       </div>
 
-      <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 18px; margin-bottom: 20px;">
+      <div style="background: #faf7f5; border: 1px solid #e2d8d3; border-radius: 8px; padding: 18px; margin-bottom: 20px;">
         ${renderItemWiseStageTrackerHTML('cleaning', job)}
 
         <div style="margin-top: 16px;">
@@ -1765,28 +1765,36 @@ function getOpStepCleaningHTML(job) {
 // ==========================================
 // 2B. STEP 2: INITIAL INSPECTION (Image: 4f8a234b)
 // ==========================================
-function getOpStepInspectionHTML(job) {
+function getOpStepInspectionHTML(job, stageKey = 'ut_inspection') {
+  const activeKey = isNdtInspectionStage(stageKey) ? stageKey : 'ut_inspection';
+  const methodMeta = getNdtMethodMeta(activeKey);
+  const methodIdx = NDT_METHOD_STAGES.findIndex(m => m.id === activeKey);
+  const nextMethod = NDT_METHOD_STAGES[methodIdx + 1] || null;
+  const prevMethod = NDT_METHOD_STAGES[methodIdx - 1] || null;
   const isSigned = job.inspectionSigned !== false;
-  const isDone = getJobCompletedStages(job).has('inspection');
-  const observations = getInspectionObservations(job);
+  const isDone = getJobCompletedStages(job).has(activeKey);
 
   return `
     <div class="op-sheet-card">
-      <div class="op-sheet-header" style="justify-content: flex-end; align-items: center;">
+      <div class="op-sheet-header" style="justify-content: space-between; align-items: center;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:18px;">${methodMeta.icon}</span>
+          <h4 style="margin:0; font-size:15px; font-weight:800; color:var(--text-main);">${methodMeta.fullTitle}</h4>
+        </div>
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-          <button class="quick-action-btn btn-primary" onclick="openStageReportModal('initial_inspection', '${job.id}')">
-            <span>📑</span> Stage Report
+          <button class="quick-action-btn btn-primary" onclick="openAddNdtMaterialModal('${job.id}')">
+            <span>➕</span> Add Material
           </button>
-          <button class="btn-red-action" onclick="generateInspectionReportPDF('${job.id}')">
-            <span style="font-size: 16px;">📄</span> Click Here for PDF
+          <button class="btn-red-action" onclick="generateInspectionReportPDF('${job.id}', 0, '${activeKey}')">
+            <span style="font-size: 16px;">📄</span> ${methodMeta.code} Report PDF
           </button>
-          <button class="quick-action-btn ${isDone ? 'btn-success' : 'btn-outline'}" onclick="markCurrentStageCompleted('inspection')">
+          <button class="quick-action-btn ${isDone ? 'btn-success' : 'btn-outline'}" onclick="markCurrentStageCompleted('${activeKey}')">
             <span>${isDone ? '✓' : '○'}</span> ${isDone ? 'Stage Completed' : 'Mark Complete'}
           </button>
         </div>
       </div>
 
-      <!-- Top Metadata Grid matching uploaded Excel Sheet -->
+      <!-- Top Metadata Grid -->
       <div class="sheet-meta-grid" style="grid-template-columns: repeat(3, 1fr);">
         <div class="sheet-meta-item">
           <label>Client Name:</label>
@@ -1794,43 +1802,31 @@ function getOpStepInspectionHTML(job) {
         </div>
         <div class="sheet-meta-item">
           <label>Report Number:</label>
-          <div class="val" style="color: #38bdf8; font-family: monospace;">IIR-2026-088</div>
+          <div class="val" style="color: var(--cyan); font-family: monospace;">${methodMeta.code}-2026-088</div>
         </div>
         <div class="sheet-meta-item">
           <label>Report Date:</label>
-          <div class="val">25-Nov-2026</div>
+          <div class="val">12-Dec-2026</div>
         </div>
         <div class="sheet-meta-item">
-          <label>Item Details:</label>
-          <div class="val">${job.equipment} 350 Bar</div>
+          <label>NDT Method:</label>
+          <div class="val">${methodMeta.fullTitle}</div>
         </div>
         <div class="sheet-meta-item">
-          <label>Manufacturer:</label>
-          <div class="val">Parker Hannifin / Heavy Series</div>
+          <label>Procedure / Code:</label>
+          <div class="val">ASME Section V / ISO 17635</div>
         </div>
         <div class="sheet-meta-item">
-          <label>Model:</label>
-          <div class="val">${job.model || 'HC-350-D'}</div>
+          <label>Model / Job Ref:</label>
+          <div class="val">${job.model || 'STD'} (${job.id})</div>
         </div>
         <div class="sheet-meta-item">
           <label>Serial Number:</label>
-          <div class="val" style="font-family: monospace; color: #a5f3fc;">${job.serialNumber || job.serialNo || '2026-HC-8912'}</div>
-        </div>
-        <div class="sheet-meta-item">
-          <label>User Reference Number:</label>
-          <div class="val">REF-CRN-88219</div>
+          <div class="val" style="font-family: monospace;">${job.serialNumber || job.serialNo || '2026-NDT-01'}</div>
         </div>
         <div class="sheet-meta-item">
           <label>Your Reference / Job Number:</label>
           <div class="val">${typeof idLinkHTML === 'function' ? idLinkHTML(job.id, 'job') : job.id}</div>
-        </div>
-        <div class="sheet-meta-item">
-          <label>Type:</label>
-          <div class="val">Double Acting Heavy Duty Cylinder</div>
-        </div>
-        <div class="sheet-meta-item">
-          <label>Report Requested By:</label>
-          <div class="val">Workshop Operations Desk</div>
         </div>
         <div class="sheet-meta-item">
           <label>Sales Person Name:</label>
@@ -1838,17 +1834,17 @@ function getOpStepInspectionHTML(job) {
         </div>
       </div>
 
-      <!-- Per-Item Initial Inspection Accordions (Observations, Proof Images, Remarks & Separate Item PDF) -->
-      ${renderItemWiseStageTrackerHTML('initial_inspection', job)}
+      <!-- Per-Material NDT Inspection Accordions (Observations, Proof Images, Remarks & Separate Material PDF) -->
+      ${renderItemWiseStageTrackerHTML(activeKey, job)}
 
       <!-- Digital Signature Card (Common for all items) -->
       <div class="digital-sign-card">
         <div class="sign-box">
           <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Inspected By:</span>
           <div style="margin-top: 6px;">
-            <div style="font-size: 14px; font-weight: 700; color: #f8fafc;">Raj Kumar (Lead Technician)</div>
+            <div style="font-size: 14px; font-weight: 700; color: var(--text-main);">Raj Kumar (Lead Technician)</div>
             <div class="sign-stamp">Raj Kumar</div>
-            <div style="font-size: 11px; color: #38bdf8; font-family: monospace;">🔒 Digital Sign ID: TK-802-9982</div>
+            <div style="font-size: 11px; color: #234e4b; font-family: monospace;">🔒 Digital Sign ID: TK-802-9982</div>
             <div style="font-size: 11px; color: #94a3b8;">Date: 25-Nov-2026 14:30 UTC</div>
           </div>
         </div>
@@ -1856,10 +1852,10 @@ function getOpStepInspectionHTML(job) {
         <div class="sign-box">
           <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Approved By (Workshop Manager):</span>
           <div style="margin-top: 6px;">
-            <div style="font-size: 14px; font-weight: 700; color: #f8fafc;">David Miller (Workshop Manager)</div>
+            <div style="font-size: 14px; font-weight: 700; color: var(--text-main);">David Miller (Workshop Manager)</div>
             ${isSigned ? `
               <div class="sign-stamp">David Miller</div>
-              <div style="font-size: 11px; color: #38bdf8; font-family: monospace;">🔒 Cryptographic Sign: WM-002-7718 (SHA-256 Verified)</div>
+              <div style="font-size: 11px; color: #234e4b; font-family: monospace;">🔒 Cryptographic Sign: WM-002-7718 (SHA-256 Verified)</div>
               <div style="font-size: 11px; color: #94a3b8;">Date: 25-Nov-2026 16:45 UTC</div>
             ` : `
               <div style="margin: 12px 0;">
@@ -1875,7 +1871,7 @@ function getOpStepInspectionHTML(job) {
       <!-- Blue Callout Arrow from User's Excel Sheet Note -->
       <div style="background: rgba(14, 165, 233, 0.1); border: 1px solid rgba(14, 165, 233, 0.3); border-radius: 8px; padding: 12px 16px; margin-top: 14px; display: flex; align-items: center; gap: 12px;">
         <span style="font-size: 22px;">💡</span>
-        <div style="font-size: 12px; color: #7dd3fc;">
+        <div style="font-size: 12px; color: #234e4b;">
           <strong>Automatic Electronic Signature Policy:</strong> Entering the authorized user's login ID and password automatically stamps this authenticated cryptographic electronic signature and PDF report.
         </div>
       </div>
@@ -1883,16 +1879,24 @@ function getOpStepInspectionHTML(job) {
       <!-- Digital Signature Card -->
       <div class="digital-sign-card">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px; flex-wrap: wrap; gap: 10px;">
-        <button class="quick-action-btn btn-outline" onclick="switchOpStep('cleaning')">
-          ⬅ Back to Cleaning
-        </button>
+        ${prevMethod ? `
+          <button class="quick-action-btn btn-outline" onclick="switchOpStep('${prevMethod.id}')">
+            ⬅ Back to ${prevMethod.title}
+          </button>
+        ` : '<span></span>'}
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
           <button class="quick-action-btn btn-success" onclick="submitInspectionToManager('${job.id}')" style="padding: 10px 18px; font-size: 13px;">
-            📤 Submit Report to Workshop Manager
+            📤 Submit ${methodMeta.code} Report to Manager
           </button>
-          <button class="quick-action-btn btn-primary" onclick="markCurrentStageCompleted('inspection', 'cost_estimations')" style="padding: 10px 20px; font-size: 13.5px;">
-            Proceed to 2.2 Cost Estimations ➔
-          </button>
+          ${nextMethod ? `
+            <button class="quick-action-btn btn-primary" onclick="markCurrentStageCompleted('${activeKey}', '${nextMethod.id}')" style="padding: 10px 20px; font-size: 13.5px;">
+              Proceed to ${nextMethod.title} ➔
+            </button>
+          ` : `
+            <button class="quick-action-btn btn-primary" onclick="markCurrentStageCompleted('${activeKey}')" style="padding: 10px 20px; font-size: 13.5px;">
+              ✓ Complete ${methodMeta.code} Inspection
+            </button>
+          `}
         </div>
       </div>
     </div>
@@ -1975,15 +1979,15 @@ function getOpStepCostingHTML(job) {
 
       <!-- Prepared By / Approved By & Tax Note matching Excel Sheet -->
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 12px;">
-        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); padding: 12px 16px; border-radius: 8px;">
-          <span style="font-size: 11px; color: #38bdf8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Prepared By:</span>
-          <div style="font-size: 14px; font-weight: 700; color: #f8fafc; margin-top: 4px;">${costData.preparedBy.title}</div>
+        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid #e2d8d3; padding: 12px 16px; border-radius: 8px;">
+          <span style="font-size: 11px; color: #234e4b; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Prepared By:</span>
+          <div style="font-size: 14px; font-weight: 700; color: var(--text-main); margin-top: 4px;">${costData.preparedBy.title}</div>
           <div style="font-size: 11px; color: #94a3b8;">${costData.preparedBy.subtitle}</div>
         </div>
 
-        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); padding: 12px 16px; border-radius: 8px;">
+        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid #e2d8d3; padding: 12px 16px; border-radius: 8px;">
           <span style="font-size: 11px; color: #34d399; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Approved By:</span>
-          <div style="font-size: 14px; font-weight: 700; color: #f8fafc; margin-top: 4px;">${costData.approvedBy.title}</div>
+          <div style="font-size: 14px; font-weight: 700; color: var(--text-main); margin-top: 4px;">${costData.approvedBy.title}</div>
           <div style="font-size: 11px; color: #34d399; font-weight: 700;">${costData.approvedBy.subtitle}</div>
         </div>
       </div>
@@ -2077,15 +2081,15 @@ function getOpStepAssignHTML(job) {
         </div>
         <div class="sheet-meta-item">
           <label>Technician Name to be assigned:</label>
-          <div class="val" style="color: #38bdf8; font-weight: 800;">${job.leadTechnician || job.technician || 'Raj Kumar'} (Lead Hydraulic Specialist)</div>
+          <div class="val" style="color: #234e4b; font-weight: 800;">${job.leadTechnician || job.technician || 'Raj Kumar'} (Lead Hydraulic Specialist)</div>
         </div>
       </div>
 
       <!-- Assignment Configuration Card -->
-      <h4 style="margin: 20px 0 10px; font-size: 14px; font-weight: 800; color: #e2e8f0;">
+      <h4 style="margin: 20px 0 10px; font-size: 14px; font-weight: 800; color: var(--text-muted);">
         👷 Technician & Bay Scheduling
       </h4>
-      <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 20px;">
+      <div style="background: #faf7f5; border: 1px solid #e2d8d3; border-radius: 8px; padding: 20px;">
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
           <div>
             <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Assign Lead Technician:</label>
@@ -2146,7 +2150,7 @@ function getOpStepAssemblyHTML(job) {
     <div class="op-sheet-card">
       <div class="op-sheet-header" style="justify-content: flex-end; align-items: center;">
         <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-          <div style="font-size: 12px; color: #cbd5e1; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); padding: 6px 12px; border-radius: 6px;">
+          <div style="font-size: 12px; color: var(--text-muted); background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); padding: 6px 12px; border-radius: 6px;">
             ⏱️ Wrench Time: <strong style="color: #34d399;">4.5 Hrs (Active)</strong>
           </div>
           <button class="quick-action-btn btn-outline" onclick="openStageReportModal('assembly_checklist', '${job.id}')">
@@ -2270,7 +2274,7 @@ function getOpStepConsumeSpareHTML(job) {
         </div>
       </div>
 
-      <h4 style="margin: 0 0 12px; font-size: 14px; font-weight: 800; color: #38bdf8; display: flex; align-items: center; gap: 8px;">
+      <h4 style="margin: 0 0 12px; font-size: 14px; font-weight: 800; color: #234e4b; display: flex; align-items: center; gap: 8px;">
         <span>🧩</span> Spare Parts Consumption &amp; Warehouse Return Log
       </h4>
 
@@ -2293,7 +2297,7 @@ function getOpStepConsumeSpareHTML(job) {
             ${spares.map((sp, idx) => `
               <tr>
                 <td style="text-align: center; font-weight: 700; color: #94a3b8;">${idx + 1}</td>
-                <td><input type="text" class="erp-inline-input" style="font-family: monospace; color: #38bdf8;" value="${(sp.partCode || '').replace(/"/g, '&quot;')}" oninput="updateJobConsumeSpareField('${job.id}', ${idx}, 'partCode', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" style="font-family: monospace; color: #234e4b;" value="${(sp.partCode || '').replace(/"/g, '&quot;')}" oninput="updateJobConsumeSpareField('${job.id}', ${idx}, 'partCode', this.value)" /></td>
                 <td><input type="text" class="erp-inline-input" style="font-weight: 700;" value="${(sp.desc || '').replace(/"/g, '&quot;')}" placeholder="Spare part description..." oninput="updateJobConsumeSpareField('${job.id}', ${idx}, 'desc', this.value)" /></td>
                 <td><input type="text" class="erp-inline-input" style="text-align: center;" value="${(sp.issuedQty || '1').replace(/"/g, '&quot;')}" oninput="updateJobConsumeSpareField('${job.id}', ${idx}, 'issuedQty', this.value)" /></td>
                 <td><input type="text" class="erp-inline-input" style="text-align: center; color: #34d399; font-weight: 700;" value="${(sp.consumedQty || '1').replace(/"/g, '&quot;')}" oninput="updateJobConsumeSpareField('${job.id}', ${idx}, 'consumedQty', this.value)" /></td>
@@ -2388,12 +2392,12 @@ function getOpStepThirdPartyHTML(job) {
         </div>
       </div>
 
-      <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 20px;">
+      <div style="background: #faf7f5; border: 1px solid #e2d8d3; border-radius: 8px; padding: 20px;">
         <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
           <div style="display: flex; align-items: center; gap: 14px;">
             <span style="font-size: 32px;">📜</span>
             <div>
-              <h4 style="margin: 0; font-size: 14px; color: #fff; font-weight: 700;">Witness Certificate #BV-2026-9912</h4>
+              <h4 style="margin: 0; font-size: 14px; color: var(--text-main); font-weight: 700;">Witness Certificate #BV-2026-9912</h4>
               <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">
                 Surveyor: R. Dupont • Verified 350-bar holding pressure and NDT liquid penetrant testing records.
               </p>
@@ -2477,9 +2481,9 @@ function getOpStepDeliveryNoteHTML(job) {
         </div>
       </div>
 
-      <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 20px; margin-bottom: 20px;">
+      <div style="background: #faf7f5; border: 1px solid #e2d8d3; border-radius: 8px; padding: 20px; margin-bottom: 20px;">
         <div class="sheet-meta-grid" style="margin-bottom: 0;">
-          <div class="sheet-meta-item"><label>Delivery Note No:</label><div class="val" style="color: #38bdf8;">DN-2026-0044</div></div>
+          <div class="sheet-meta-item"><label>Delivery Note No:</label><div class="val" style="color: #234e4b;">DN-2026-0044</div></div>
           <div class="sheet-meta-item"><label>Dispatch Date:</label><div class="val">28-Nov-2026</div></div>
           <div class="sheet-meta-item"><label>Customer Delivery Address:</label><div class="val">${job.customer} • Central Workshop Gate 4</div></div>
           <div class="sheet-meta-item"><label>Carrier Vehicle:</label><div class="val">Flatbed Rig #TRK-8820 (Driver: Michael Green)</div></div>
@@ -2487,7 +2491,7 @@ function getOpStepDeliveryNoteHTML(job) {
       </div>
 
       <!-- Dispatched Equipment & Customer Materials Table (Receiving Format) -->
-      <h4 style="margin: 0 0 10px; font-size: 14px; font-weight: 800; color: #e2e8f0; display: flex; align-items: center; gap: 8px;">
+      <h4 style="margin: 0 0 10px; font-size: 14px; font-weight: 800; color: var(--text-muted); display: flex; align-items: center; gap: 8px;">
         <span>🚚</span> Outward Delivery Items Specification (${materials.length} Items)
       </h4>
       <div style="overflow-x: auto; margin-bottom: 16px;">
@@ -2510,7 +2514,7 @@ function getOpStepDeliveryNoteHTML(job) {
                 <tr>
                   <td>${idx + 1}</td>
                   <td><strong>${m.name || 'Equipment Item'}</strong></td>
-                  <td><code style="color: #38bdf8;">${m.serialNo || '-'}</code></td>
+                  <td><code style="color: #234e4b;">${m.serialNo || '-'}</code></td>
                   <td>${m.model || '-'}</td>
                   <td style="text-align: center; font-weight: 700;">${m.qty || '1'}</td>
                   <td style="text-align: center;">${m.uom || 'EA'}</td>
@@ -2554,11 +2558,11 @@ function getOpStepInvoiceHTML(job) {
         </div>
       </div>
 
-      <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 20px;">
+      <div style="background: #faf7f5; border: 1px solid #e2d8d3; border-radius: 8px; padding: 20px;">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; margin-bottom: 16px;">
           <div>
             <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Invoice Number</span>
-            <div style="font-size: 20px; font-weight: 800; color: #38bdf8;">INV-2026-0089</div>
+            <div style="font-size: 20px; font-weight: 800; color: #234e4b;">INV-2026-0089</div>
           </div>
           <div>
             <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Total Invoiced Amount (Excl. Tax)</span>
@@ -2570,7 +2574,7 @@ function getOpStepInvoiceHTML(job) {
           <div class="sheet-meta-item"><label>Payment Terms:</label><div class="val">Net 30 Days</div></div>
           <div class="sheet-meta-item"><label>Due Date:</label><div class="val">28-Dec-2026</div></div>
           <div class="sheet-meta-item"><label>Customer Account Status:</label><div class="val" style="color: #34d399;">Active • Verified Credit</div></div>
-          <div class="sheet-meta-item"><label>General Ledger Sync:</label><div class="val" style="color: #38bdf8;">✓ Posted to Receivables</div></div>
+          <div class="sheet-meta-item"><label>General Ledger Sync:</label><div class="val" style="color: #234e4b;">✓ Posted to Receivables</div></div>
         </div>
       </div>
 
@@ -2621,9 +2625,9 @@ function getVideoJobCardsHTML(filterStage) {
         <!-- Top Row: Job ID & Status -->
         <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
           <div>
-            <div style="font-size: 16px;">${typeof idLinkHTML === 'function' ? idLinkHTML(j.id, 'job') : `<span style="font-weight: 800; color: #38bdf8;">${j.id}</span>`}</div>
-            <div style="font-size: 13.5px; font-weight: 700; color: #fff; margin-top: 2px;">${j.customer}</div>
-            <div style="font-size: 12px; color: #94a3b8;">${j.equipment} • <span style="color: #cbd5e1;">${j.model || 'Heavy-Duty'}</span></div>
+            <div style="font-size: 16px;">${typeof idLinkHTML === 'function' ? idLinkHTML(j.id, 'job') : `<span style="font-weight: 800; color: #234e4b;">${j.id}</span>`}</div>
+            <div style="font-size: 13.5px; font-weight: 700; color: var(--text-main); margin-top: 2px;">${j.customer}</div>
+            <div style="font-size: 12px; color: #94a3b8;">${j.equipment} • <span style="color: var(--text-muted);">${j.model || 'Heavy-Duty'}</span></div>
           </div>
           <span class="badge ${j.status.includes('Completed') ? 'badge-success' : 'badge-info'}" style="font-size: 11px;">
             ${j.stage || j.status}
@@ -2631,49 +2635,49 @@ function getVideoJobCardsHTML(filterStage) {
         </div>
 
         <!-- Mechanical Specs from Video Demo (Bore, Rod, Stroke, Pressure) -->
-        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; padding: 8px 10px; margin-bottom: 12px; text-align: center;">
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: rgba(255, 255, 255, 0.03); border: 1px solid #e2d8d3; border-radius: 6px; padding: 8px 10px; margin-bottom: 12px; text-align: center;">
           <div>
             <div style="font-size: 10px; color: #64748b; font-weight: 700;">BORE</div>
-            <div style="font-size: 12px; font-weight: 700; color: #f1f5f9;">${bore}</div>
+            <div style="font-size: 12px; font-weight: 700; color: var(--text-main);">${bore}</div>
           </div>
           <div>
             <div style="font-size: 10px; color: #64748b; font-weight: 700;">ROD</div>
-            <div style="font-size: 12px; font-weight: 700; color: #f1f5f9;">${rod}</div>
+            <div style="font-size: 12px; font-weight: 700; color: var(--text-main);">${rod}</div>
           </div>
           <div>
             <div style="font-size: 10px; color: #64748b; font-weight: 700;">STROKE</div>
-            <div style="font-size: 12px; font-weight: 700; color: #f1f5f9;">${stroke}</div>
+            <div style="font-size: 12px; font-weight: 700; color: var(--text-main);">${stroke}</div>
           </div>
           <div>
             <div style="font-size: 10px; color: #64748b; font-weight: 700;">TEST BAR</div>
-            <div style="font-size: 12px; font-weight: 700; color: #38bdf8;">${pressure}</div>
+            <div style="font-size: 12px; font-weight: 700; color: #234e4b;">${pressure}</div>
           </div>
         </div>
 
         <!-- Problem & Seal Kit info from Video -->
-        <div style="font-size: 11.5px; color: #cbd5e1; margin-bottom: 8px;">
+        <div style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 8px;">
           <strong style="color: #94a3b8;">Problem:</strong> ${problem}
         </div>
-        <div style="display: flex; justify-content: space-between; font-size: 11.5px; color: #cbd5e1; margin-bottom: 10px;">
+        <div style="display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-muted); margin-bottom: 10px;">
           <span><strong style="color: #94a3b8;">Seal Kit:</strong> ${sealKit}</span>
           <span><strong style="color: #94a3b8;">Labour:</strong> <strong style="color: #34d399;">${labour}</strong></span>
         </div>
 
         <!-- Parts Used from Stock (from Video) -->
-        <div style="border-top: 1px solid rgba(255, 255, 255, 0.06); padding-top: 8px; margin-bottom: 12px;">
+        <div style="border-top: 1px solid #e2d8d3; padding-top: 8px; margin-bottom: 12px;">
           <div style="font-size: 10.5px; color: #64748b; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">
             Parts Consumed from Stock:
           </div>
           ${partsUsed.map(p => `
             <div style="display: flex; justify-content: space-between; font-size: 11px; color: #94a3b8; margin-bottom: 2px;">
               <span>• ${p.name}</span>
-              <strong style="color: #e2e8f0;">${p.qty}</strong>
+              <strong style="color: var(--text-muted);">${p.qty}</strong>
             </div>
           `).join('')}
         </div>
 
         <!-- Card Action: Open in Operations Stepper -->
-        <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255, 255, 255, 0.06); padding-top: 10px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #e2d8d3; padding-top: 10px;">
           <span style="font-size: 11px; color: #64748b;">Tech: <strong>${j.technician || 'Raj Kumar'}</strong></span>
           <button class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px;" onclick="selectOpJob('${j.id}')">
             Open in Operations ➔
@@ -2712,59 +2716,61 @@ if (typeof jumpToTodoStep === 'undefined' && typeof window.jumpToTodoStep === 'f
 // 5. INTERACTIVE ACTION HANDLERS
 // ==========================================
 
-// Inspection Report PDF Generation (Red Button in Sheet 2)
-function generateInspectionReportPDF(jobId, itemIdx = 0) {
+// Single-Material NDT Inspection Report PDF Generation (with Attached Proofing Photos)
+function generateInspectionReportPDF(jobId, itemIdx = 0, stageKey = 'ut_inspection') {
   const job = erpState.jobs.find(j => j.id === jobId) || erpState.jobs[0];
+  const activeKey = isNdtInspectionStage(stageKey) ? stageKey : 'ut_inspection';
+  const methodMeta = getNdtMethodMeta(activeKey);
   const title = document.getElementById('modalTitle');
   const body = document.getElementById('modalBody');
   const footer = document.getElementById('modalFooter');
   const items = getJobReceivedMaterials(job);
   const safeIdx = (typeof itemIdx === 'number' && items[itemIdx]) ? itemIdx : 0;
   const item = items[safeIdx] || { name: job.equipment, serialNo: job.serialNumber || job.serialNo, model: job.model, qty: '1', uom: 'EA' };
-  const observations = getItemObservations(job, safeIdx);
-  const itemState = getItemStageState(item, 'initial_inspection');
-  const itemRemarks = (itemState.remark && itemState.remark.trim()) ? itemState.remark : (job.inspectionRemarks || 'Comprehensive NDT liquid penetrant testing completed on weld joints. Bore honing approved.');
+  const observations = getItemObservations(job, safeIdx, activeKey);
+  const itemState = getItemStageState(item, activeKey);
+  const itemRemarks = (itemState.remark && itemState.remark.trim()) ? itemState.remark : (job.inspectionRemarks || `${methodMeta.fullTitle} completed per ASME Section V. All indications evaluated.`);
 
-  title.textContent = `Initial Inspection Report (PDF Preview) - ${job.id} (${item.name || 'Equipment'})`;
+  title.textContent = `${methodMeta.code} Inspection Report (PDF Preview) - ${job.id} (${item.name || 'Material'})`;
   body.innerHTML = `
     <div style="background: #ffffff; color: #0f172a; padding: 24px; border-radius: 6px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
       <!-- Document Header -->
-      <div style="display: flex; justify-content: space-between; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 16px;">
+      <div style="display: flex; justify-content: space-between; border-bottom: 2px solid #234e4b; padding-bottom: 12px; margin-bottom: 16px;">
         <div>
-          <div style="font-size: 20px; font-weight: 900; letter-spacing: 1px; color: #0284c7;">NEXUS INDUSTRIAL SERVICES</div>
-          <div style="font-size: 11px; color: #475569;">Heavy Hydraulic Overhaul &amp; Precision Engineering Center</div>
+          <div style="font-size: 20px; font-weight: 900; letter-spacing: 1px; color: #234e4b;">NEXUS NDT SERVICES</div>
+          <div style="font-size: 11px; color: #475569;">Non-Destructive Testing &amp; Certification Center</div>
         </div>
         <div style="text-align: right;">
-          <div style="font-size: 14px; font-weight: 800; color: #dc2626;">INITIAL INSPECTION REPORT</div>
-          <div style="font-size: 11px; color: #475569;">Report #: <strong>IIR-2026-088-${safeIdx + 1}</strong> • Date: 25-Nov-2026</div>
+          <div style="font-size: 14px; font-weight: 800; color: #ec6745;">${methodMeta.fullTitle.toUpperCase()} REPORT</div>
+          <div style="font-size: 11px; color: #475569;">Report #: <strong>${methodMeta.code}-2026-088-${safeIdx + 1}</strong> • Date: 12-Dec-2026</div>
         </div>
       </div>
 
-      <!-- Common Client Details -->
+      <!-- Common Client & Material Details -->
       <table style="width: 100%; border-collapse: collapse; font-size: 11.5px; margin-bottom: 16px;">
         <tr style="border-bottom: 1px solid #e2e8f0;">
           <td style="padding: 4px; color: #64748b; width: 25%;">Client Name:</td>
           <td style="padding: 4px; font-weight: 700; width: 25%;">${job.customer}</td>
           <td style="padding: 4px; color: #64748b; width: 25%;">Job Number:</td>
-          <td style="padding: 4px; font-weight: 700; width: 25%; color: #0284c7;">${job.id}</td>
+          <td style="padding: 4px; font-weight: 700; width: 25%; color: #234e4b;">${job.id}</td>
         </tr>
         <tr style="border-bottom: 1px solid #e2e8f0;">
-          <td style="padding: 4px; color: #64748b;">Equipment / Item:</td>
+          <td style="padding: 4px; color: #64748b;">Material / Item:</td>
           <td style="padding: 4px; font-weight: 700;">${item.name || job.equipment} (${item.qty || '1'} ${item.uom || 'EA'})</td>
           <td style="padding: 4px; color: #64748b;">Serial / Model:</td>
-          <td style="padding: 4px; font-weight: 700; font-family: monospace;">${item.serialNo || job.serialNo || '2026-HC-8912'} / ${item.model || job.model || 'STD'}</td>
+          <td style="padding: 4px; font-weight: 700; font-family: monospace;">${item.serialNo || job.serialNo || '2026-NDT-01'} / ${item.model || job.model || 'STD'}</td>
         </tr>
       </table>
 
-      <!-- Item-Specific Findings & Recommendations -->
-      <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">DISMANTLING FINDINGS &amp; RECOMMENDATIONS (${item.name || 'Item'}):</div>
+      <!-- Material-Specific NDT Findings & Recommendations -->
+      <div style="font-size: 12px; font-weight: 800; color: #234e4b; margin-bottom: 6px;">${methodMeta.code} FINDINGS &amp; RECOMMENDATIONS (${item.name || 'Material'}):</div>
       <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 16px; border: 1px solid #cbd5e1;">
         <thead>
-          <tr style="background: #f1f5f9; text-align: left;">
+          <tr style="background: #f3ece9; text-align: left;">
             <th style="padding: 6px; border: 1px solid #cbd5e1;">S/N</th>
-            <th style="padding: 6px; border: 1px solid #cbd5e1;">Component</th>
-            <th style="padding: 6px; border: 1px solid #cbd5e1;">Observation</th>
-            <th style="padding: 6px; border: 1px solid #cbd5e1;">Recommendation</th>
+            <th style="padding: 6px; border: 1px solid #cbd5e1;">Weld / Component / Location</th>
+            <th style="padding: 6px; border: 1px solid #cbd5e1;">${methodMeta.code} Observation</th>
+            <th style="padding: 6px; border: 1px solid #cbd5e1;">Result / Recommendation</th>
           </tr>
         </thead>
         <tbody>
@@ -2773,7 +2779,7 @@ function generateInspectionReportPDF(jobId, itemIdx = 0) {
               <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: center;">${idx + 1}</td>
               <td style="padding: 6px; border: 1px solid #cbd5e1; font-weight: 600;">${obs.part}</td>
               <td style="padding: 6px; border: 1px solid #cbd5e1;">${obs.findings}</td>
-              <td style="padding: 6px; border: 1px solid #cbd5e1; font-weight: 700; color: ${obs.recType === 'REPLACE' ? '#dc2626' : (obs.recType === 'REUSE' ? '#16a34a' : '#0284c7')};">
+              <td style="padding: 6px; border: 1px solid #cbd5e1; font-weight: 700; color: ${obs.recType === 'REPLACE' || obs.recType === 'REJECT' ? '#dc2626' : (obs.recType === 'REUSE' || obs.recType === 'ACCEPT' ? '#16a34a' : '#234e4b')};">
                 ${obs.recType}${obs.recDetail ? ` (${obs.recDetail})` : ''}
               </td>
             </tr>
@@ -2781,8 +2787,8 @@ function generateInspectionReportPDF(jobId, itemIdx = 0) {
         </tbody>
       </table>
 
-      <!-- Item-Specific Attached Proofing Pictures -->
-      ${renderReportProofingPicturesHTML(job, `initial_inspection_item_${safeIdx}`)}
+      <!-- Material-Specific Attached Proofing Pictures -->
+      ${renderReportProofingPicturesHTML(job, `${activeKey}_item_${safeIdx}`)}
 
       <div style="margin-top: 12px; font-size: 11.5px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 8px;">
         <strong>Engineering Remarks:</strong> ${itemRemarks}
@@ -2854,7 +2860,7 @@ function openDigitalSignModal(signerRole, stepKey) {
   title.textContent = `Authenticated Electronic Signature`;
   body.innerHTML = `
     <div style="padding: 10px 0;">
-      <p style="font-size: 13px; color: #cbd5e1; margin-bottom: 16px;">
+      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
         To apply your certified cryptographic electronic signature to this record, please confirm your employee credentials:
       </p>
 
@@ -2927,7 +2933,7 @@ function openNewJobCardModal() {
       <!-- Mechanical Dimensions from Video (Bore, Rod, Stroke, Pressure) -->
       <div style="background: rgba(6, 182, 212, 0.05); border: 1px solid rgba(6, 182, 212, 0.25); border-radius: 8px; padding: 14px; margin-bottom: 14px;">
         <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 8px;">
-          <span style="font-size: 11px; color: #38bdf8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">⚙️ Mechanical Specifications (Video Parameters):</span>
+          <span style="font-size: 11px; color: #234e4b; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">⚙️ Mechanical Specifications (Video Parameters):</span>
         </div>
         <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;">
           <div>
@@ -3243,13 +3249,11 @@ function openFullJobReportModal(jobId) {
   const footer = document.getElementById('modalFooter');
   const materials = getJobReceivedMaterials(job);
   const observations = getInspectionObservations(job);
-  const activitySummaries = [
-    { key: 'dismantling', label: 'Dismantling' },
-    { key: 'cleaning', label: 'Cleaning' },
-    { key: 'assembly_checklist', label: 'Assembly & Repair' },
-    { key: 'test_report', label: 'Testing' },
-    { key: 'pre_dispatch', label: 'Pre-dispatch' }
-  ].map(a => ({ ...a, prog: getStageUnitProgress(job, a.key) }));
+  const activitySummaries = NDT_METHOD_STAGES.map(m => ({
+    key: m.id,
+    label: m.fullTitle,
+    prog: getStageUnitProgress(job, m.id)
+  }));
 
   title.textContent = `Full Job Report - ${job.id}`;
 
@@ -3340,42 +3344,43 @@ function openFullJobReportModal(jobId) {
       </table>
 
       <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin: 14px 0 6px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">
-        2. STAGE PROGRESSION SUMMARY:
+        2. NDT METHOD PROGRESSION SUMMARY:
       </div>
       <table class="clean-report-table">
         <tbody>
-          <tr><td class="label-col">Receiving</td><td class="val-col">DN: ${job.customerDnNo || 'DN-CRN-88219'} • Qty: ${job.quantityReceived || '8 Units'} • Condition: ${job.conditionAtReceiving || 'Right'}</td></tr>
-          <tr><td class="label-col">Dismantling & Cleaning</td><td class="val-col">Ultrasonic degreased • Shaft runout 0.42 mm • Honing required</td></tr>
-          <tr><td class="label-col">Initial Inspection & Assessment</td><td class="val-col">${observations.length} inspection items logged • Live observations attached below</td></tr>
-          <tr><td class="label-col">Costing & Quotation</td><td class="val-col">Total Selling Price: <strong>$5,376.74</strong> (18% gross margin) • Dispatched to Sales</td></tr>
-          <tr><td class="label-col">Assembly & Wrench Time</td><td class="val-col">Lead Tech: ${job.leadTechnician || job.technician || 'Raj Kumar'} • Elapsed wrench time: 4.5 hrs • 850 Nm torqued</td></tr>
-          <tr><td class="label-col">350-Bar Hydro Testing</td><td class="val-col" style="color: #16a34a; font-weight: 800;">PASSED • 15 Min Holding Time • 0 Drops Leakage</td></tr>
-          <tr><td class="label-col">Pre-dispatch & DN</td><td class="val-col">RAL 5015 topcoat • Port plugs installed • Delivery Note generated</td></tr>
+          ${NDT_METHOD_STAGES.map(m => {
+            const done = getJobCompletedStages(job).has(m.id);
+            const cnt = getStageItemSummaryCounts(job, m.id);
+            return `<tr><td class="label-col">${m.icon} ${m.fullTitle}</td><td class="val-col">${done ? '<strong style="color:#16a34a;">✓ Completed</strong>' : '<strong style="color:#0284c7;">In Progress</strong>'} • ${cnt.total} Material(s) • ${cnt.passed + cnt.completed} Verified</td></tr>`;
+          }).join('')}
         </tbody>
       </table>
 
-      <!-- Live Inspection Observations -->
+      <!-- Live NDT Inspection Observations across all 5 methods -->
       <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin: 14px 0 6px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">
-        3. DISMANTLING OBSERVATIONS & RECOMMENDATIONS:
+        3. NDT INSPECTION OBSERVATIONS &amp; RECOMMENDATIONS (UT, MPI, LPT, HT, RT):
       </div>
       <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 14px; border: 1px solid #cbd5e1;">
         <thead>
           <tr style="background: #f1f5f9;">
-            <th style="padding: 5px; border: 1px solid #cbd5e1;">S/N</th>
-            <th style="padding: 5px; border: 1px solid #cbd5e1;">Part Details</th>
+            <th style="padding: 5px; border: 1px solid #cbd5e1;">Method</th>
+            <th style="padding: 5px; border: 1px solid #cbd5e1;">Material / Component</th>
             <th style="padding: 5px; border: 1px solid #cbd5e1;">Findings / Observation</th>
-            <th style="padding: 5px; border: 1px solid #cbd5e1;">Recommendation</th>
+            <th style="padding: 5px; border: 1px solid #cbd5e1;">Result / Recommendation</th>
           </tr>
         </thead>
         <tbody>
-          ${observations.map((obs, idx) => `
-            <tr>
-              <td style="padding: 5px; border: 1px solid #cbd5e1; text-align:center;">${idx + 1}</td>
-              <td style="padding: 5px; border: 1px solid #cbd5e1; font-weight:600;">${obs.part}</td>
-              <td style="padding: 5px; border: 1px solid #cbd5e1;">${obs.findings}</td>
-              <td style="padding: 5px; border: 1px solid #cbd5e1; font-weight:700; color:${obs.recType === 'REPLACE' ? '#dc2626' : (obs.recType === 'REUSE' ? '#16a34a' : '#0284c7')};">${obs.recType}${obs.recDetail ? ` (${obs.recDetail})` : ''}</td>
-            </tr>
-          `).join('')}
+          ${NDT_METHOD_STAGES.map(m => {
+            const methodObs = getItemObservations(job, 0, m.id);
+            return methodObs.map(obs => `
+              <tr>
+                <td style="padding: 5px; border: 1px solid #cbd5e1; font-weight:700; text-align:center;">${m.code}</td>
+                <td style="padding: 5px; border: 1px solid #cbd5e1; font-weight:600;">${obs.part}</td>
+                <td style="padding: 5px; border: 1px solid #cbd5e1;">${obs.findings}</td>
+                <td style="padding: 5px; border: 1px solid #cbd5e1; font-weight:700; color:${obs.recType === 'REPLACE' || obs.recType === 'REJECT' ? '#dc2626' : (obs.recType === 'REUSE' || obs.recType === 'ACCEPT' ? '#16a34a' : '#0284c7')};">${obs.recType}${obs.recDetail ? ` (${obs.recDetail})` : ''}</td>
+              </tr>
+            `).join('');
+          }).join('')}
         </tbody>
       </table>
 
