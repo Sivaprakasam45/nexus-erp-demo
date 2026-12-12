@@ -3,86 +3,36 @@
  * Implements strict Role-Based Access Control (RBAC) across 7 distinct personas.
  */
 
-const STORAGE_KEY = 'NEXUS_NDT_FULL_ERP_V1';
+const STORAGE_KEY = 'NEXUS_NDT_FULL_ERP_V2';
 
-// 9 Standard Unified ERP Modules (From System Design Sketch)
+// 11 Standard Unified ERP Modules (Dashboard to Calibrated Equipment)
 const COMMON_ERP_MODULES = [
-  { id: 'dashboard', num: '0', label: 'Dashboard', icon: '📊', badge: '' },
-  { id: 'sales', num: '1', label: '1. Sales', icon: '💼', badge: '3', primaryRoles: ['sales'] },
-  { id: 'operations', num: '2', label: '2. Operation', icon: '⚙️', badge: '5', primaryRoles: ['workshop_manager'] },
-  { id: 'inventory', num: '3', label: '3. Inventory', icon: '📦', badge: 'Stores', primaryRoles: ['warehouse_manager'] },
-  { id: 'purchase', num: '4', label: '4. Purchase', icon: '🛒', badge: '2', primaryRoles: ['purchaser', 'country_manager'] },
-  { id: 'technician', num: '5', label: '5. Job', icon: '🔧', badge: 'Tech', primaryRoles: ['technician'] },
-  { id: 'reports', num: '6', label: '6. Reports', icon: '📑', badge: '', primaryRoles: ['workshop_manager', 'country_manager'] },
-  { id: 'assets', num: '7', label: '7. Asset', icon: '🏭', badge: '', primaryRoles: ['asset_manager'] },
-  { id: 'settings', num: '8', label: '8. Setting', icon: '🛡️', badge: 'IMS', primaryRoles: ['workshop_manager', 'qa_inspector', 'country_manager'] },
-  { id: 'confidentiality_doc', num: '9', label: '9. DMS', icon: '🔒', badge: 'Doc', primaryRoles: ['country_manager', 'workshop_manager', 'qa_inspector'] },
-  { id: 'calibration_equipment', num: '10', label: '10. Calibrated Equipment', icon: '📐', badge: 'ISO', primaryRoles: ['qa_inspector', 'technician', 'workshop_manager'] }
+  { id: 'dashboard', num: '0', label: 'Dashboard', icon: '📊', badge: '', primaryRoles: ['operations_manager', 'administrator'] },
+  { id: 'sales', num: '1', label: '1. Sales', icon: '💼', badge: '3', primaryRoles: ['salesperson'] },
+  { id: 'operations', num: '2', label: '2. Operation', icon: '⚙️', badge: '5', primaryRoles: ['operations_manager', 'level3', 'level2_inspector'] },
+  { id: 'inventory', num: '3', label: '3. Inventory', icon: '📦', badge: 'Stores', primaryRoles: [] },
+  { id: 'purchase', num: '4', label: '4. Purchase', icon: '🛒', badge: '2', primaryRoles: ['accounts'] },
+  { id: 'technician', num: '5', label: '5. Job', icon: '🔧', badge: 'Tech', primaryRoles: ['level1_tech', 'level2_inspector'] },
+  { id: 'reports', num: '6', label: '6. Reports', icon: '📑', badge: '', primaryRoles: ['operations_manager', 'level3', 'accounts'] },
+  { id: 'assets', num: '7', label: '7. Asset', icon: '🏭', badge: '', primaryRoles: [] },
+  { id: 'settings', num: '8', label: '8. Setting', icon: '🛡️', badge: 'IMS', primaryRoles: ['administrator', 'level3'] },
+  { id: 'confidentiality_doc', num: '9', label: '9. DMS', icon: '🔒', badge: 'Doc', primaryRoles: ['administrator', 'operations_manager'] },
+  { id: 'calibration_equipment', num: '10', label: '10. Calibrated Equipment', icon: '📐', badge: 'ISO', primaryRoles: ['level2_inspector', 'level3', 'operations_manager'] }
 ];
 
-// Strict RBAC Role Configurations & Authorized Modules Matrix
+// NDT Role Configurations & Authorized Modules Matrix
 const RBAC_CONFIG = {
-  sales: {
-    key: 'sales',
-    name: 'Alex Turner',
-    title: 'Sales Executive',
-    avatar: '👔',
-    badge: 'Sales & Commercial',
-    department: 'Sales & Commercial',
-    allowedTabs: [
-      { id: 'sales', label: 'Sales Dashboard', icon: '💼', badge: '3' },
-      { id: 'enquiries', label: 'Customer Enquiries', icon: '📩' },
-      { id: 'quotations', label: 'Quotations & Discount', icon: '📑' },
-      { id: 'invoicing', label: 'Delivery Notes & Invoices', icon: '💵' }
-    ],
-    defaultTab: 'sales',
-    permissions: [
-      'create_enquiry',
-      'handover_to_workshop',
-      'send_quotation',
-      'request_discount',
-      'convert_service_to_job'
-    ],
-    description: 'Authorized for customer enquiries, equipment handover, quote preparation, discount revision, and customer invoicing.'
-  },
-
-  asset_manager: {
-    key: 'asset_manager',
-    name: 'Alex Carter',
-    title: 'Asset Manager',
-    avatar: '🏭',
-    badge: 'Asset Management',
-    department: 'Asset Management',
-    allowedTabs: [
-      { id: 'assets', label: 'Equipment & Assets Master', icon: '🏭', badge: 'Assets' }
-    ],
-    defaultTab: 'assets',
-    permissions: [
-      'manage_assets',
-      'view_asset_history',
-      'scan_asset_qr',
-      'tag_serial_numbers'
-    ],
-    description: 'Authorized exclusively for equipment master register, serial/QR tracking, and asset service history. No access to inward delivery notes (DN).'
-  },
-
-  workshop_manager: {
-    key: 'workshop_manager',
+  operations_manager: {
+    key: 'operations_manager',
     name: 'S. Patel',
-    title: 'Workshop Manager',
+    title: 'Operations Manager',
     avatar: '👨‍💼',
     badge: 'Operations Head',
     department: 'Operations',
-    allowedTabs: [
-      { id: 'dashboard', label: 'Workshop Overview', icon: '📊' },
-      { id: 'operations', label: 'Operations Pipeline', icon: '⚙️', badge: '5' },
-      { id: 'assignments', label: 'Technician Assignments', icon: '👥' },
-      { id: 'inspection_review', label: 'Inspection & Assessment Review', icon: '🔍' },
-      { id: 'costing_prep', label: 'Repair Cost Estimation', icon: '💰' },
-      { id: 'reports', label: 'Workshop Analytics', icon: '📑' }
-    ],
+    allowedTabs: COMMON_ERP_MODULES,
     defaultTab: 'dashboard',
     permissions: [
+      'full_system_access',
       'accept_handover',
       'assign_technician',
       'approve_initial_inspection',
@@ -91,95 +41,106 @@ const RBAC_CONFIG = {
       'raise_purchase_request',
       'approve_predispatch_final'
     ],
-    description: 'Full supervisory authority over the repair floor, technician job allocation, technical review, costing formulation, and final dispatch.'
+    description: 'Full supervisory authority over NDT operations, technician job allocation, inspection review, and approvals.'
   },
-
-  technician: {
-    key: 'technician',
-    name: 'Raj Kumar / A. Chen',
-    title: 'Lead Hydraulic Technician',
-    avatar: '🔧',
-    badge: 'Workshop Workshop',
-    department: 'Workshop',
-    allowedTabs: [
-      { id: 'technician', label: 'My Assigned Jobs', icon: '👨‍🔧', badge: 'Active' },
-      { id: 'stage_inspection', label: '3-Stage Inspection Console', icon: '🔍' },
-      { id: 'assembly_tracking', label: 'Assembly & Wrench Log', icon: '⚙️' },
-      { id: 'rig_testing', label: '350-Bar Test Bench', icon: '🎯' }
+  level3: {
+    key: 'level3',
+    name: 'Dr. R. Nair',
+    title: 'Level III',
+    avatar: '🎓',
+    badge: 'Level III Authority',
+    department: 'NDT Engineering',
+    allowedTabs: COMMON_ERP_MODULES,
+    defaultTab: 'operations',
+    permissions: [
+      'full_system_access',
+      'verify_test_readings',
+      'sign_qa_test_cert',
+      'approve_initial_inspection',
+      'approve_tech_assessment',
+      'approve_predispatch_checklist'
     ],
+    description: 'ASNT/ISO Level III certifying authority for NDT procedures (UT, MPI, LPT, HT, RT), audits, and approvals.'
+  },
+  level2_inspector: {
+    key: 'level2_inspector',
+    name: 'Raj Kumar',
+    title: 'Level II Inspector',
+    avatar: '🔍',
+    badge: 'NDT Inspector',
+    department: 'Inspection',
+    allowedTabs: COMMON_ERP_MODULES,
+    defaultTab: 'operations',
+    permissions: [
+      'accept_assigned_job',
+      'submit_initial_inspection',
+      'submit_tech_assessment',
+      'verify_test_readings',
+      'sign_technician_cert'
+    ],
+    description: 'Certified Level II NDT Inspector executing UT, MPI, LPT, HT, RT inspections and signing material reports.'
+  },
+  level1_tech: {
+    key: 'level1_tech',
+    name: 'A. Chen',
+    title: 'Level I Technician',
+    avatar: '🔧',
+    badge: 'NDT Technician',
+    department: 'Inspection',
+    allowedTabs: COMMON_ERP_MODULES,
     defaultTab: 'technician',
     permissions: [
       'accept_assigned_job',
       'execute_stage1_dismantling',
       'execute_stage2_cleaning',
       'execute_stage3_inspection',
-      'submit_initial_inspection',
-      'submit_tech_assessment',
-      'request_parts_from_assessment',
-      'log_assembly_work',
-      'run_bench_test',
-      'sign_technician_cert'
+      'submit_initial_inspection'
     ],
-    description: 'Hands-on technical access for dismantling, ultrasonic cleaning, micrometer tolerances, parts requests, assembly timing, and bench testing.'
+    description: 'Level I NDT Technician assisting with surface preparation, thickness readings, and proofing photos.'
   },
-
-  purchaser: {
-    key: 'purchaser',
-    name: 'David Vance',
-    title: 'Purchaser',
-    avatar: '📑',
-    badge: 'Procurement',
-    department: 'Procurement',
-    allowedTabs: [
-      { id: 'purchase', label: 'Purchase Orders (PO)', icon: '🛒' },
-      { id: 'material_requests', label: 'Job Material Requests', icon: '📝' }
+  salesperson: {
+    key: 'salesperson',
+    name: 'Alex Turner',
+    title: 'Salesperson',
+    avatar: '👔',
+    badge: 'Sales & Commercial',
+    department: 'Sales & Commercial',
+    allowedTabs: COMMON_ERP_MODULES,
+    defaultTab: 'sales',
+    permissions: [
+      'create_enquiry',
+      'handover_to_workshop',
+      'send_quotation',
+      'request_discount',
+      'convert_service_to_job'
     ],
-    defaultTab: 'purchase',
+    description: 'Authorized for customer enquiries, equipment handover, quote preparation, and commercial coordination.'
+  },
+  accounts: {
+    key: 'accounts',
+    name: 'Maya Lin',
+    title: 'Accounts',
+    avatar: '💵',
+    badge: 'Billing & Finance',
+    department: 'Accounts',
+    allowedTabs: COMMON_ERP_MODULES,
+    defaultTab: 'reports',
     permissions: [
       'create_po_from_pr',
-      'receive_supplier_goods',
-      'manage_vendors'
+      'view_executive_financials',
+      'export_management_reports'
     ],
-    description: 'Handles supplier procurement, converts job purchase requests (PR) into Purchase Orders (PO), and tracks vendor deliveries.'
+    description: 'Manages invoicing, payment tracking, purchase order billing, and financial reporting.'
   },
-
-  warehouse_manager: {
-    key: 'warehouse_manager',
-    name: 'Maya Lin',
-    title: 'Warehouse Manager',
-    avatar: '📦',
-    badge: 'Warehouse & Stores',
-    department: 'Warehouse',
-    allowedTabs: [
-      { id: 'inventory', label: 'Warehouse Stock Master', icon: '📦' },
-      { id: 'lgrn_inward', label: 'Inward LGRN Goods Notes', icon: '📥' },
-      { id: 'issuance', label: 'Material Issuance & Returns', icon: '🔄' }
-    ],
-    defaultTab: 'inventory',
-    permissions: [
-      'create_lgrn',
-      'issue_material_to_job',
-      'process_part_returns',
-      'adjust_stock_inventory'
-    ],
-    description: 'Manages warehouse spare parts inventory, Local Goods Received Notes (LGRN), job material issuance, and stock adjustments.'
-  },
-
-  country_manager: {
-    key: 'country_manager',
+  administrator: {
+    key: 'administrator',
     name: 'Marcus Sterling',
-    title: 'Country Manager',
+    title: 'Administrator',
     avatar: '⭐',
-    badge: 'Full System Access',
-    department: 'Executive Management',
-    allowedTabs: [
-      { id: 'executive_dashboard', label: 'Executive Command Center', icon: '👑', badge: 'Action' },
-      { id: 'costing_approvals', label: 'Repair Costing Sign-offs', icon: '💰' },
-      { id: 'discount_approvals', label: 'Quotation Discount Approvals', icon: '🏷️' },
-      { id: 'po_approvals', label: 'Purchase Order Approvals', icon: '🛒' },
-      { id: 'reports', label: 'Monthly Conversion & Margins', icon: '📈' }
-    ],
-    defaultTab: 'executive_dashboard',
+    badge: 'System Admin',
+    department: 'Administration',
+    allowedTabs: COMMON_ERP_MODULES,
+    defaultTab: 'dashboard',
     permissions: [
       'full_system_access',
       'approve_repair_costing',
@@ -188,30 +149,7 @@ const RBAC_CONFIG = {
       'view_executive_financials',
       'export_management_reports'
     ],
-    description: 'Full unrestricted executive access across all ERP modules, approvals, sales, operations, warehouse, purchasing, assets, and reports.'
-  },
-
-  qa_inspector: {
-    key: 'qa_inspector',
-    name: 'John Doe',
-    title: 'QA / QC Inspector',
-    avatar: '🔍',
-    badge: 'Quality Assurance',
-    department: 'Quality Assurance',
-    allowedTabs: [
-      { id: 'qa_dashboard', label: 'QA / QC Inspection Console', icon: '🛡️' },
-      { id: 'rig_testing', label: 'Bench Test Rig Verification', icon: '🎯' },
-      { id: 'predispatch', label: 'Pre-Dispatch QA Checklist', icon: '📋' },
-      { id: 'test_certificates', label: 'Test Certificates & Standards', icon: '📜' }
-    ],
-    defaultTab: 'qa_dashboard',
-    permissions: [
-      'verify_test_readings',
-      'sign_qa_test_cert',
-      'approve_predispatch_checklist',
-      'reject_for_rework_retest'
-    ],
-    description: 'Responsible for independent quality audits, pressure test curve verification, dual test certification signatures, and pre-dispatch sign-off.'
+    description: 'Full unrestricted system administrator access across all NDT ERP modules, approvals, and settings.'
   }
 };
 
@@ -221,91 +159,91 @@ const DEFAULT_USERS = [
     name: 'S. Patel',
     email: 'manager@nexus-erp.com',
     password: 'password123',
-    roleKey: 'workshop_manager',
-    role: 'Workshop Manager',
+    roleKey: 'operations_manager',
+    role: 'Operations Manager',
     avatar: '👨‍💼',
     badge: 'Operations Head',
     department: 'Operations',
-    lastLogin: '2026-11-24 08:30',
-    empId: 'NEX-EMP-1044'
+    lastLogin: '2026-12-12 08:30',
+    empId: 'NDT-EMP-1001'
   },
   {
     id: 'USR-002',
-    name: 'Alex Turner',
-    email: 'sales@nexus-erp.com',
+    name: 'Dr. R. Nair',
+    email: 'level3@nexus-erp.com',
     password: 'password123',
-    roleKey: 'sales',
-    role: 'Sales Executive',
-    avatar: '👔',
-    badge: 'Sales & Commercial',
-    department: 'Sales & Commercial',
-    lastLogin: '2026-11-24 09:15',
-    empId: 'NEX-EMP-1082'
+    roleKey: 'level3',
+    role: 'Level III',
+    avatar: '🎓',
+    badge: 'Level III Authority',
+    department: 'NDT Engineering',
+    lastLogin: '2026-12-12 09:00',
+    empId: 'NDT-EMP-1002'
   },
   {
     id: 'USR-003',
-    name: 'Alex Carter',
-    email: 'assets@nexus-erp.com',
+    name: 'Raj Kumar',
+    email: 'inspector@nexus-erp.com',
     password: 'password123',
-    roleKey: 'asset_manager',
-    role: 'Asset Manager',
-    avatar: '🏭',
-    badge: 'Asset Management',
-    department: 'Asset Management',
-    lastLogin: '2026-11-24 08:00',
-    empId: 'NEX-EMP-1090'
+    roleKey: 'level2_inspector',
+    role: 'Level II Inspector',
+    avatar: '🔍',
+    badge: 'NDT Inspector',
+    department: 'Inspection',
+    lastLogin: '2026-12-12 08:45',
+    empId: 'NDT-EMP-1003'
   },
   {
     id: 'USR-004',
-    name: 'Raj Kumar',
-    email: 'technician@nexus-erp.com',
+    name: 'A. Chen',
+    email: 'tech@nexus-erp.com',
     password: 'password123',
-    roleKey: 'technician',
-    role: 'Lead Hydraulic Technician',
+    roleKey: 'level1_tech',
+    role: 'Level I Technician',
     avatar: '🔧',
-    badge: 'Workshop Workshop',
-    department: 'Workshop',
-    lastLogin: '2026-11-24 07:45',
-    empId: 'NEX-EMP-9082'
+    badge: 'NDT Technician',
+    department: 'Inspection',
+    lastLogin: '2026-12-12 07:45',
+    empId: 'NDT-EMP-1004'
   },
   {
     id: 'USR-005',
-    name: 'David Vance',
-    email: 'purchase@nexus-erp.com',
+    name: 'Alex Turner',
+    email: 'sales@nexus-erp.com',
     password: 'password123',
-    roleKey: 'purchaser',
-    role: 'Purchaser & Storekeeper',
-    avatar: '📑',
-    badge: 'Procurement & Stores',
-    department: 'Procurement & Stores',
-    lastLogin: '2026-11-24 09:30',
-    empId: 'NEX-EMP-1055'
+    roleKey: 'salesperson',
+    role: 'Salesperson',
+    avatar: '👔',
+    badge: 'Sales & Commercial',
+    department: 'Sales & Commercial',
+    lastLogin: '2026-12-12 09:15',
+    empId: 'NDT-EMP-1005'
   },
   {
     id: 'USR-006',
-    name: 'Marcus Sterling',
-    email: 'director@nexus-erp.com',
+    name: 'Maya Lin',
+    email: 'accounts@nexus-erp.com',
     password: 'password123',
-    roleKey: 'country_manager',
-    role: 'Country Manager',
-    avatar: '⭐',
-    badge: 'Executive Management',
-    department: 'Executive Management',
-    lastLogin: '2026-11-24 10:00',
-    empId: 'NEX-EMP-0001'
+    roleKey: 'accounts',
+    role: 'Accounts',
+    avatar: '💵',
+    badge: 'Billing & Finance',
+    department: 'Accounts',
+    lastLogin: '2026-12-12 09:30',
+    empId: 'NDT-EMP-1006'
   },
   {
     id: 'USR-007',
-    name: 'John Doe',
-    email: 'qa@nexus-erp.com',
+    name: 'Marcus Sterling',
+    email: 'admin@nexus-erp.com',
     password: 'password123',
-    roleKey: 'qa_inspector',
-    role: 'QA / QC Inspector',
-    avatar: '🔍',
-    badge: 'Quality Assurance',
-    department: 'Quality Assurance',
-    lastLogin: '2026-11-24 08:45',
-    empId: 'NEX-EMP-1031'
+    roleKey: 'administrator',
+    role: 'Administrator',
+    avatar: '⭐',
+    badge: 'System Admin',
+    department: 'Administration',
+    lastLogin: '2026-12-12 10:00',
+    empId: 'NDT-EMP-0001'
   }
 ];
 

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * NEXUS Industrial Overhaul & Service ERP - Operations Workflow & Execution Module
  * Implements:
  * 1. 10-Step Operations Workflow matching Excel sheets:
@@ -748,21 +748,246 @@ function getItemStageMajorFieldsConfig(stageKey, item) {
   }
 }
 
+function getNdtReportMeta(job, stageKey) {
+  const activeKey = isNdtInspectionStage(stageKey) ? stageKey : 'ut_inspection';
+  if (!job.ndtReportMeta) job.ndtReportMeta = {};
+  if (!job.ndtReportMeta[activeKey]) {
+    const isUt = activeKey === 'ut_inspection';
+    const m = getNdtMethodMeta(activeKey);
+    job.ndtReportMeta[activeKey] = {
+      rig: job.rig || 'ADM-655',
+      location: job.location || 'Saab Energy Facility - DMM',
+      reportDate: '27-Jan-25',
+      reportNo: isUt ? 'C/OL/UTG/25/03216' : `C/OL/${m.code}/25/03217`,
+      jobOrderNo: job.id || 'JO/24-446 / Seq25021',
+      customerPo: job.clientReference || 'Saab Energy J/O: RC25002',
+      probeType: 'TR Probe - Straight Beam',
+      probeModel: 'OLYMPUS, D7906-SM (Thru-Coat)',
+      std: isUt ? 'API RP 574/ASTME 797' : 'ASTM E 709 / API RP 574',
+      cat: 'N/A',
+      accStd: isUt ? 'ACT/MWT/FINS/001/2014-15/Rev: 2' : 'API RP 574 / API RP 577',
+      procNo: isUt ? 'N/A' : 'DWO-DOE&CD-SWIM-002-R0, Sec:36',
+      eqItem: isUt ? 'UT (G)' : (m.code === 'MPI' ? 'AC Yoke' : `${m.code} Gauge`),
+      eqMake: isUt ? 'OLYMPUS' : 'Parker',
+      eqSn: isUt ? '130075601' : '27010',
+      eqCalDue: isUt ? '14-Dec-25' : '10-Mar-25',
+      typeMpi: m.code === 'MPI',
+      typeDim: false,
+      typeVis: true,
+      typeOther: m.code !== 'MPI',
+      consPaintMake: 'ZChek-WP',
+      consPaintBatch: '221120',
+      consPaintExp: 'October-25',
+      consInkMake: 'ZChek-9E Black',
+      consInkBatch: '220704',
+      consInkExp: 'June-25',
+      mfi: 'Burmah Castrol Strip',
+      surfaceCond: 'Clean, Dry & Free of Contaminants.',
+      technique: m.code === 'MPI' ? 'Wet visible continuous magnetization' : `${m.fullTitle} Standard Procedure`,
+      inspectedAreas: `${m.code} Done on Hammer union, Weld Joints, Male & Female End Critical Areas, Integral Threads etc. Full body visual inspection Done.`,
+      resultSummary: isUt
+        ? 'ACCEPTED. All measured values are above the minimum required wall thickness.'
+        : 'ACCEPTED. The above mentioned item inspected and no relevant indications found at the time of inspection.',
+      customerSignName: 'Tamilselvan',
+      customerPosition: 'Recertification Engineer'
+    };
+  }
+  return job.ndtReportMeta[activeKey];
+}
+
+function updateNdtReportMeta(jobId, stageKey, field, value) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const meta = getNdtReportMeta(job, stageKey);
+  meta[field] = value;
+  saveERPData(erpState);
+}
+window.updateNdtReportMeta = updateNdtReportMeta;
+
+function getUtThicknessRows(job, itemIdx) {
+  const list = getJobReceivedMaterials(job);
+  const item = list[itemIdx];
+  if (!item) return [];
+  const st = getItemStageState(item, 'ut_inspection');
+  if (!Array.isArray(st.utRows) || st.utRows.length === 0) {
+    st.utRows = [
+      { loc: '1', a: '0.333', b: '0.340', c: '0.342', d: '0.344', top: '...', bottom: '...', minT: '0.333', origT: '', dim: '-', pctDim: '-', comment: 'T min = 0.178 Inches' },
+      { loc: '2', a: '0.341', b: '0.336', c: '0.332', d: '0.331', top: '...', bottom: '...', minT: '0.331', origT: '', dim: '-', pctDim: '-', comment: 'T min = 0.178 Inches' },
+      { loc: '3', a: '0.327', b: '0.340', c: '0.330', d: '0.328', top: '...', bottom: '...', minT: '0.327', origT: '', dim: '-', pctDim: '-', comment: 'T min = 0.178 Inches' },
+      { loc: '4', a: '0.527', b: '0.541', c: '0.532', d: '...', top: '...', bottom: '...', minT: '0.527', origT: '', dim: '-', pctDim: '-', comment: 'T min = 0.255 Inches' },
+      { loc: '5', a: '0.560', b: '0.542', c: '0.570', d: '...', top: '...', bottom: '...', minT: '0.542', origT: '', dim: '-', pctDim: '-', comment: 'T min = 0.255 Inches' }
+    ];
+  }
+  return st.utRows;
+}
+
+function addUtThicknessRow(jobId, itemIdx) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const rows = getUtThicknessRows(job, itemIdx);
+  rows.push({ loc: String(rows.length + 1), a: '', b: '', c: '', d: '', top: '...', bottom: '...', minT: '', origT: '', dim: '-', pctDim: '-', comment: '' });
+  saveERPData(erpState);
+  renderCurrentTab();
+}
+
+function updateUtThicknessField(jobId, itemIdx, rowIdx, field, value) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const rows = getUtThicknessRows(job, itemIdx);
+  const row = rows[rowIdx];
+  if (!row) return;
+  row[field] = value;
+  if (['a', 'b', 'c', 'd', 'top', 'bottom'].includes(field)) {
+    const nums = ['a', 'b', 'c', 'd', 'top', 'bottom']
+      .map(k => parseFloat(row[k]))
+      .filter(n => !isNaN(n) && n > 0);
+    if (nums.length) row.minT = Math.min(...nums).toFixed(3);
+  }
+  saveERPData(erpState);
+}
+
+function removeUtThicknessRow(jobId, itemIdx, rowIdx) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const rows = getUtThicknessRows(job, itemIdx);
+  if (rows.length <= 1) {
+    showToast('At least one gauged location row is required.', 'warning');
+    return;
+  }
+  rows.splice(rowIdx, 1);
+  saveERPData(erpState);
+  renderCurrentTab();
+}
+
+function getRigInspectionRows(job, itemIdx, stageKey) {
+  const list = getJobReceivedMaterials(job);
+  const item = list[itemIdx];
+  if (!item) return [];
+  const sk = isNdtInspectionStage(stageKey) ? stageKey : 'mpi_inspection';
+  const st = getItemStageState(item, sk);
+  if (!Array.isArray(st.rigRows) || st.rigRows.length === 0) {
+    st.rigRows = [
+      { data: 'Hammer Union Lug Height to Wing ID', measured: 'N/A', limit: 'N/A', result: 'N/A' }
+    ];
+  }
+  return st.rigRows;
+}
+
+function addRigInspectionRow(jobId, itemIdx, stageKey) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const rows = getRigInspectionRows(job, itemIdx, stageKey);
+  rows.push({ data: '', measured: '', limit: '', result: 'Accepted' });
+  saveERPData(erpState);
+  renderCurrentTab();
+}
+
+function updateRigInspectionField(jobId, itemIdx, rowIdx, field, value, stageKey) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const rows = getRigInspectionRows(job, itemIdx, stageKey);
+  if (rows[rowIdx]) {
+    rows[rowIdx][field] = value;
+    saveERPData(erpState);
+  }
+}
+
+function removeRigInspectionRow(jobId, itemIdx, rowIdx, stageKey) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const rows = getRigInspectionRows(job, itemIdx, stageKey);
+  if (rows.length <= 1) {
+    showToast('At least one inspection data row is required.', 'warning');
+    return;
+  }
+  rows.splice(rowIdx, 1);
+  saveERPData(erpState);
+  renderCurrentTab();
+}
+
+window.addUtThicknessRow = addUtThicknessRow;
+window.updateUtThicknessField = updateUtThicknessField;
+window.removeUtThicknessRow = removeUtThicknessRow;
+window.addRigInspectionRow = addRigInspectionRow;
+window.updateRigInspectionField = updateRigInspectionField;
+window.removeRigInspectionRow = removeRigInspectionRow;
+
 function renderItemStageSpecificBodyHTML(stageKey, job, item, idx) {
   const st = getItemStageState(item, stageKey);
   const cfg = getItemStageMajorFieldsConfig(stageKey, item);
 
-  // NDT Inspection per-item Observations + Reference Images + Remarks + Single-Material PDF button
-  if (stageKey === 'initial_inspection' || isNdtInspectionStage(stageKey)) {
-    const activeKey = isNdtInspectionStage(stageKey) ? stageKey : 'ut_inspection';
-    const methodMeta = getNdtMethodMeta(activeKey);
-    const obs = getItemObservations(job, idx, activeKey);
+  // UT Thickness Gauging Table (matching FOR NDT R0.docx image1.png)
+  if (stageKey === 'ut_inspection') {
+    const utRows = getUtThicknessRows(job, idx);
     return `
       <div style="display: flex; justify-content: space-between; align-items: center; margin: 4px 0 8px; flex-wrap: wrap; gap: 8px;">
-        <div style="font-size: 12px; font-weight: 800; color: var(--cyan);">${methodMeta.icon} ${methodMeta.fullTitle} — Observations &amp; Recommendations</div>
+        <div style="font-size: 12px; font-weight: 800; color: var(--cyan);">📡 Ultrasonic Thickness Gauging — ${item.name || 'Material'} (ID: ${item.serialNo || '-'})</div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <button type="button" class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px;" onclick="addItemObservationRow('${job.id}', ${idx}, '${activeKey}')">
-            + Add Observation Row
+          <button type="button" class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px;" onclick="addUtThicknessRow('${job.id}', ${idx})">
+            + Add Location Row
+          </button>
+          <button type="button" class="btn-red-action" style="padding: 4px 10px; font-size: 11px;" onclick="generateInspectionReportPDF('${job.id}', ${idx}, 'ut_inspection')">
+            📄 UT Report PDF
+          </button>
+        </div>
+      </div>
+      <div style="overflow-x: auto; margin-bottom: 12px;">
+        <table class="erp-table">
+          <thead>
+            <tr>
+              <th>Loc</th>
+              <th>Pos A</th>
+              <th>Pos B</th>
+              <th>Pos C</th>
+              <th>Pos D</th>
+              <th>TOP</th>
+              <th>BOTTOM</th>
+              <th>Min Thick.</th>
+              <th>Orig Thick.</th>
+              <th>Diminution</th>
+              <th>% Dim</th>
+              <th>Comment</th>
+              <th>Del</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${utRows.map((r, rIdx) => `
+              <tr>
+                <td><input type="text" class="erp-inline-input" style="width:42px; text-align:center;" value="${(r.loc || '').replace(/"/g, '&quot;')}" oninput="updateUtThicknessField('${job.id}', ${idx}, ${rIdx}, 'loc', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" style="width:58px;" value="${(r.a || '').replace(/"/g, '&quot;')}" oninput="updateUtThicknessField('${job.id}', ${idx}, ${rIdx}, 'a', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" style="width:58px;" value="${(r.b || '').replace(/"/g, '&quot;')}" oninput="updateUtThicknessField('${job.id}', ${idx}, ${rIdx}, 'b', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" style="width:58px;" value="${(r.c || '').replace(/"/g, '&quot;')}" oninput="updateUtThicknessField('${job.id}', ${idx}, ${rIdx}, 'c', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" style="width:58px;" value="${(r.d || '').replace(/"/g, '&quot;')}" oninput="updateUtThicknessField('${job.id}', ${idx}, ${rIdx}, 'd', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" style="width:52px;" value="${(r.top || '').replace(/"/g, '&quot;')}" oninput="updateUtThicknessField('${job.id}', ${idx}, ${rIdx}, 'top', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" style="width:52px;" value="${(r.bottom || '').replace(/"/g, '&quot;')}" oninput="updateUtThicknessField('${job.id}', ${idx}, ${rIdx}, 'bottom', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" style="width:62px; font-weight:700;" value="${(r.minT || '').replace(/"/g, '&quot;')}" oninput="updateUtThicknessField('${job.id}', ${idx}, ${rIdx}, 'minT', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" style="width:58px;" value="${(r.origT || '').replace(/"/g, '&quot;')}" oninput="updateUtThicknessField('${job.id}', ${idx}, ${rIdx}, 'origT', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" style="width:54px;" value="${(r.dim || '').replace(/"/g, '&quot;')}" oninput="updateUtThicknessField('${job.id}', ${idx}, ${rIdx}, 'dim', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" style="width:50px;" value="${(r.pctDim || '').replace(/"/g, '&quot;')}" oninput="updateUtThicknessField('${job.id}', ${idx}, ${rIdx}, 'pctDim', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" style="min-width:120px;" value="${(r.comment || '').replace(/"/g, '&quot;')}" oninput="updateUtThicknessField('${job.id}', ${idx}, ${rIdx}, 'comment', this.value)" /></td>
+                <td style="text-align:center;">
+                  <button type="button" onclick="removeUtThicknessRow('${job.id}', ${idx}, ${rIdx})" style="background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.35); color: #f87171; border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 11px;">✕</button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+      ${renderStagePhotosManagerHTML(`ut_inspection_item_${idx}`, job, `Reference Images / Gauging Photo (UT) — ${item.name || 'Material'}`)}
+    `;
+  }
+
+  // MPI / LPT / HT / RT Rig Equipment Inspection Table (matching FOR NDT R0.docx image2.png)
+  if (stageKey === 'initial_inspection' || isNdtInspectionStage(stageKey)) {
+    const activeKey = isNdtInspectionStage(stageKey) ? stageKey : 'mpi_inspection';
+    const methodMeta = getNdtMethodMeta(activeKey);
+    const rigRows = getRigInspectionRows(job, idx, activeKey);
+    return `
+      <div style="display: flex; justify-content: space-between; align-items: center; margin: 4px 0 8px; flex-wrap: wrap; gap: 8px;">
+        <div style="font-size: 12px; font-weight: 800; color: var(--cyan);">${methodMeta.icon} ${methodMeta.fullTitle} — Data &amp; Dimensional / Visual Findings</div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px;" onclick="addRigInspectionRow('${job.id}', ${idx}, '${activeKey}')">
+            + Add Data Row
           </button>
           <button type="button" class="btn-red-action" style="padding: 4px 10px; font-size: 11px;" onclick="generateInspectionReportPDF('${job.id}', ${idx}, '${activeKey}')">
             📄 ${methodMeta.code} Report PDF
@@ -773,35 +998,25 @@ function renderItemStageSpecificBodyHTML(stageKey, job, item, idx) {
         <table class="erp-table">
           <thead>
             <tr>
-              <th style="width: 40px;">S/N</th>
-              <th style="width: 24%;">Weld / Component / Location</th>
-              <th>${methodMeta.code} Findings / Observation</th>
-              <th style="text-align: center; width: 200px;">RESULT / RECOMMENDATION</th>
+              <th style="width: 34%;">Data / Inspection Parameter</th>
+              <th>Measured Value</th>
+              <th>Acceptance Limit (Min / Max)</th>
+              <th>Result / Comment (Dimensional Insp)</th>
               <th style="text-align: center; width: 45px;">Del</th>
             </tr>
           </thead>
           <tbody>
-            ${obs.map((row, rIdx) => {
-              const recColor = row.recType === 'REPLACE' || row.recType === 'REJECT' ? '#f87171' : (row.recType === 'REUSE' || row.recType === 'ACCEPT' ? '#34d399' : '#38bdf8');
-              return `
-                <tr>
-                  <td style="font-weight: 700; color: var(--text-muted);">${rIdx + 1}</td>
-                  <td><input type="text" class="erp-inline-input" style="font-weight: 700;" value="${(row.part || '').replace(/"/g, '&quot;')}" oninput="updateItemObservationField('${job.id}', ${idx}, ${rIdx}, 'part', this.value, '${activeKey}')" placeholder="Joint / Material Details" /></td>
-                  <td><textarea class="erp-inline-textarea" rows="2" oninput="updateItemObservationField('${job.id}', ${idx}, ${rIdx}, 'findings', this.value, '${activeKey}')" placeholder="${methodMeta.code} Findings / Readings">${row.findings || ''}</textarea></td>
-                  <td>
-                    <div style="display: flex; flex-direction: column; gap: 4px;">
-                      <select class="erp-inline-select" style="color: ${recColor}; font-weight: 800;" onchange="updateItemObservationField('${job.id}', ${idx}, ${rIdx}, 'recType', this.value, '${activeKey}'); renderCurrentTab();">
-                        ${['ACCEPT', 'REJECT', 'REPAIR', 'REPLACE', 'REUSE', 'INSPECT'].map(opt => `<option value="${opt}" ${row.recType === opt ? 'selected' : ''}>${opt}</option>`).join('')}
-                      </select>
-                      <input type="text" class="erp-inline-input" value="${(row.recDetail || '').replace(/"/g, '&quot;')}" oninput="updateItemObservationField('${job.id}', ${idx}, ${rIdx}, 'recDetail', this.value, '${activeKey}')" placeholder="Action / Code Ref" />
-                    </div>
-                  </td>
-                  <td style="text-align: center;">
-                    <button type="button" onclick="removeItemObservationRow('${job.id}', ${idx}, ${rIdx}, '${activeKey}')" style="background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.35); color: #f87171; border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 11px;">✕</button>
-                  </td>
-                </tr>
-              `;
-            }).join('')}
+            ${rigRows.map((r, rIdx) => `
+              <tr>
+                <td><input type="text" class="erp-inline-input" style="font-weight: 700;" value="${(r.data || '').replace(/"/g, '&quot;')}" oninput="updateRigInspectionField('${job.id}', ${idx}, ${rIdx}, 'data', this.value, '${activeKey}')" placeholder="Inspection Parameter" /></td>
+                <td><input type="text" class="erp-inline-input" value="${(r.measured || '').replace(/"/g, '&quot;')}" oninput="updateRigInspectionField('${job.id}', ${idx}, ${rIdx}, 'measured', this.value, '${activeKey}')" placeholder="Measured Value" /></td>
+                <td><input type="text" class="erp-inline-input" value="${(r.limit || '').replace(/"/g, '&quot;')}" oninput="updateRigInspectionField('${job.id}', ${idx}, ${rIdx}, 'limit', this.value, '${activeKey}')" placeholder="Min / Max Limit" /></td>
+                <td><input type="text" class="erp-inline-input" value="${(r.result || '').replace(/"/g, '&quot;')}" oninput="updateRigInspectionField('${job.id}', ${idx}, ${rIdx}, 'result', this.value, '${activeKey}')" placeholder="Result / Comment" /></td>
+                <td style="text-align: center;">
+                  <button type="button" onclick="removeRigInspectionRow('${job.id}', ${idx}, ${rIdx}, '${activeKey}')" style="background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.35); color: #f87171; border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 11px;">✕</button>
+                </td>
+              </tr>
+            `).join('')}
           </tbody>
         </table>
       </div>
@@ -1773,13 +1988,15 @@ function getOpStepInspectionHTML(job, stageKey = 'ut_inspection') {
   const prevMethod = NDT_METHOD_STAGES[methodIdx - 1] || null;
   const isSigned = job.inspectionSigned !== false;
   const isDone = getJobCompletedStages(job).has(activeKey);
+  const meta = getNdtReportMeta(job, activeKey);
+  const isUt = activeKey === 'ut_inspection';
 
   return `
     <div class="op-sheet-card">
       <div class="op-sheet-header" style="justify-content: space-between; align-items: center;">
         <div style="display:flex; align-items:center; gap:8px;">
           <span style="font-size:18px;">${methodMeta.icon}</span>
-          <h4 style="margin:0; font-size:15px; font-weight:800; color:var(--text-main);">${methodMeta.fullTitle}</h4>
+          <h4 style="margin:0; font-size:15px; font-weight:800; color:var(--text-main);">${isUt ? 'Ultrasonic Thickness Gauging (UT)' : methodMeta.fullTitle}</h4>
         </div>
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
           <button class="quick-action-btn btn-primary" onclick="openAddNdtMaterialModal('${job.id}')">
@@ -1794,44 +2011,83 @@ function getOpStepInspectionHTML(job, stageKey = 'ut_inspection') {
         </div>
       </div>
 
-      <!-- Top Metadata Grid -->
+      <!-- Editable Report Header & Technical Details (Matching FOR NDT R0.docx) -->
       <div class="sheet-meta-grid" style="grid-template-columns: repeat(3, 1fr);">
         <div class="sheet-meta-item">
-          <label>Client Name:</label>
+          <label>Customer:</label>
           <div class="val">${job.customer}</div>
         </div>
         <div class="sheet-meta-item">
-          <label>Report Number:</label>
-          <div class="val" style="color: var(--cyan); font-family: monospace;">${methodMeta.code}-2026-088</div>
+          <label>Rig:</label>
+          <input type="text" class="erp-inline-input" value="${(meta.rig || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'rig', this.value)" />
         </div>
         <div class="sheet-meta-item">
-          <label>Report Date:</label>
-          <div class="val">12-Dec-2026</div>
+          <label>Location:</label>
+          <input type="text" class="erp-inline-input" value="${(meta.location || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'location', this.value)" />
         </div>
         <div class="sheet-meta-item">
-          <label>NDT Method:</label>
-          <div class="val">${methodMeta.fullTitle}</div>
+          <label>Report No:</label>
+          <input type="text" class="erp-inline-input" style="font-family:monospace; font-weight:700;" value="${(meta.reportNo || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'reportNo', this.value)" />
         </div>
         <div class="sheet-meta-item">
-          <label>Procedure / Code:</label>
-          <div class="val">ASME Section V / ISO 17635</div>
+          <label>Job Order No:</label>
+          <input type="text" class="erp-inline-input" value="${(meta.jobOrderNo || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'jobOrderNo', this.value)" />
         </div>
         <div class="sheet-meta-item">
-          <label>Model / Job Ref:</label>
-          <div class="val">${job.model || 'STD'} (${job.id})</div>
+          <label>Customer PO:</label>
+          <input type="text" class="erp-inline-input" value="${(meta.customerPo || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'customerPo', this.value)" />
         </div>
         <div class="sheet-meta-item">
-          <label>Serial Number:</label>
-          <div class="val" style="font-family: monospace;">${job.serialNumber || job.serialNo || '2026-NDT-01'}</div>
+          <label>Inspection Standard:</label>
+          <input type="text" class="erp-inline-input" value="${(meta.std || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'std', this.value)" />
         </div>
         <div class="sheet-meta-item">
-          <label>Your Reference / Job Number:</label>
-          <div class="val">${typeof idLinkHTML === 'function' ? idLinkHTML(job.id, 'job') : job.id}</div>
+          <label>Acceptance Standards:</label>
+          <input type="text" class="erp-inline-input" value="${(meta.accStd || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'accStd', this.value)" />
         </div>
         <div class="sheet-meta-item">
-          <label>Sales Person Name:</label>
-          <div class="val">${job.salesPerson || 'David Miller'}</div>
+          <label>OEM / Client Procedure No:</label>
+          <input type="text" class="erp-inline-input" value="${(meta.procNo || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'procNo', this.value)" />
         </div>
+        ${isUt ? `
+          <div class="sheet-meta-item">
+            <label>Type of Probe Used:</label>
+            <input type="text" class="erp-inline-input" value="${(meta.probeType || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'probeType', this.value)" />
+          </div>
+          <div class="sheet-meta-item">
+            <label>Probe Model:</label>
+            <input type="text" class="erp-inline-input" value="${(meta.probeModel || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'probeModel', this.value)" />
+          </div>
+          <div class="sheet-meta-item">
+            <label>UT Equipment (Make / S/N / Cal Due):</label>
+            <div style="display:flex; gap:4px;">
+              <input type="text" class="erp-inline-input" placeholder="Make" value="${(meta.eqMake || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'eqMake', this.value)" />
+              <input type="text" class="erp-inline-input" placeholder="S/N" value="${(meta.eqSn || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'eqSn', this.value)" />
+              <input type="text" class="erp-inline-input" placeholder="Cal Due" value="${(meta.eqCalDue || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'eqCalDue', this.value)" />
+            </div>
+          </div>
+        ` : `
+          <div class="sheet-meta-item">
+            <label>Equipment (Item / Make / S/N / Cal Due):</label>
+            <div style="display:flex; gap:4px;">
+              <input type="text" class="erp-inline-input" placeholder="Item" value="${(meta.eqItem || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'eqItem', this.value)" />
+              <input type="text" class="erp-inline-input" placeholder="Make" value="${(meta.eqMake || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'eqMake', this.value)" />
+              <input type="text" class="erp-inline-input" placeholder="S/N" value="${(meta.eqSn || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'eqSn', this.value)" />
+              <input type="text" class="erp-inline-input" placeholder="Cal Due" value="${(meta.eqCalDue || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'eqCalDue', this.value)" />
+            </div>
+          </div>
+          <div class="sheet-meta-item">
+            <label>MFI &amp; Surface Condition:</label>
+            <div style="display:flex; gap:4px;">
+              <input type="text" class="erp-inline-input" placeholder="MFI" value="${(meta.mfi || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'mfi', this.value)" />
+              <input type="text" class="erp-inline-input" placeholder="Surface Condition" value="${(meta.surfaceCond || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'surfaceCond', this.value)" />
+            </div>
+          </div>
+          <div class="sheet-meta-item">
+            <label>Inspection Technique:</label>
+            <input type="text" class="erp-inline-input" value="${(meta.technique || '').replace(/"/g, '&quot;')}" oninput="updateNdtReportMeta('${job.id}', '${activeKey}', 'technique', this.value)" />
+          </div>
+        `}
       </div>
 
       <!-- Per-Material NDT Inspection Accordions (Observations, Proof Images, Remarks & Separate Material PDF) -->
@@ -2716,95 +2972,259 @@ if (typeof jumpToTodoStep === 'undefined' && typeof window.jumpToTodoStep === 'f
 // 5. INTERACTIVE ACTION HANDLERS
 // ==========================================
 
-// Single-Material NDT Inspection Report PDF Generation (with Attached Proofing Photos)
+// Single-Material NDT Inspection Report PDF Generation (Matching FOR NDT R0.docx UT & MPI Formats + Attached Photos)
 function generateInspectionReportPDF(jobId, itemIdx = 0, stageKey = 'ut_inspection') {
   const job = erpState.jobs.find(j => j.id === jobId) || erpState.jobs[0];
   const activeKey = isNdtInspectionStage(stageKey) ? stageKey : 'ut_inspection';
   const methodMeta = getNdtMethodMeta(activeKey);
+  const isUt = activeKey === 'ut_inspection';
+  const meta = getNdtReportMeta(job, activeKey);
   const title = document.getElementById('modalTitle');
   const body = document.getElementById('modalBody');
   const footer = document.getElementById('modalFooter');
   const items = getJobReceivedMaterials(job);
   const safeIdx = (typeof itemIdx === 'number' && items[itemIdx]) ? itemIdx : 0;
   const item = items[safeIdx] || { name: job.equipment, serialNo: job.serialNumber || job.serialNo, model: job.model, qty: '1', uom: 'EA' };
-  const observations = getItemObservations(job, safeIdx, activeKey);
   const itemState = getItemStageState(item, activeKey);
-  const itemRemarks = (itemState.remark && itemState.remark.trim()) ? itemState.remark : (job.inspectionRemarks || `${methodMeta.fullTitle} completed per ASME Section V. All indications evaluated.`);
+  const resultText = (itemState.remark && itemState.remark.trim()) ? itemState.remark : meta.resultSummary;
 
-  title.textContent = `${methodMeta.code} Inspection Report (PDF Preview) - ${job.id} (${item.name || 'Material'})`;
-  body.innerHTML = `
-    <div style="background: #ffffff; color: #0f172a; padding: 24px; border-radius: 6px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
-      <!-- Document Header -->
-      <div style="display: flex; justify-content: space-between; border-bottom: 2px solid #234e4b; padding-bottom: 12px; margin-bottom: 16px;">
+  title.textContent = `${isUt ? 'Ultrasonic Thickness Gauging Report' : 'Rig Equipment Inspection Report (' + methodMeta.code + ')'} - ${item.name || 'Material'}`;
+
+  const commonHeaderHTML = `
+    <div style="background:#d9dde2; color:#111827; text-align:center; font-weight:800; font-size:13px; padding:6px; border:1px solid #334155; letter-spacing:0.5px;">
+      ${isUt ? 'ULTRASONIC THICKNESS GAUGING INSPECTION REPORT' : 'RIG EQUIPMENT INSPECTION REPORT'}
+    </div>
+    <table style="width:100%; border-collapse:collapse; font-size:11px; margin-top:6px;">
+      <tr>
+        <td style="width:16%; padding:3px 6px; color:#334155;">Customer:</td>
+        <td style="width:34%; padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8;">${job.customer}</td>
+        <td style="width:16%; padding:3px 6px; color:#334155; text-align:right;">Date:</td>
+        <td style="width:34%; padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8; text-align:center;">${meta.reportDate}</td>
+      </tr>
+      <tr>
+        <td style="padding:3px 6px; color:#334155;">Rig:</td>
+        <td style="padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8;">${meta.rig}</td>
+        <td style="padding:3px 6px; color:#334155; text-align:right;">Report No:</td>
+        <td style="padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8; text-align:center;">${meta.reportNo}-${safeIdx + 1}</td>
+      </tr>
+      <tr>
+        <td style="padding:3px 6px; color:#334155;">Location:</td>
+        <td style="padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8;">${meta.location}</td>
+        <td style="padding:3px 6px; color:#334155; text-align:right;">Job Order No:</td>
+        <td style="padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8; text-align:center;">${meta.jobOrderNo}</td>
+      </tr>
+      <tr>
+        <td></td><td></td>
+        <td style="padding:3px 6px; color:#334155; text-align:right;">Customer PO:</td>
+        <td style="padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8; text-align:center;">${meta.customerPo}</td>
+      </tr>
+    </table>
+  `;
+
+  let bodySpecificHTML = '';
+  if (isUt) {
+    const utRows = getUtThicknessRows(job, safeIdx);
+    bodySpecificHTML = `
+      <div style="background:#d9dde2; color:#111827; text-align:center; font-weight:800; font-size:11.5px; padding:4px; border:1px solid #334155; margin-top:8px;">TECHNICAL DETAILS</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:8px 4px; font-size:10.5px;">
         <div>
-          <div style="font-size: 20px; font-weight: 900; letter-spacing: 1px; color: #234e4b;">NEXUS NDT SERVICES</div>
-          <div style="font-size: 11px; color: #475569;">Non-Destructive Testing &amp; Certification Center</div>
+          <div style="display:flex; gap:12px; align-items:center; margin-bottom:8px;">
+            <div style="font-weight:700;">Gauging Position:</div>
+            <div style="border:1.5px dashed #334155; border-radius:50%; width:46px; height:46px; display:flex; align-items:center; justify-content:center; font-size:9px; font-weight:700; position:relative;">
+              <span style="position:absolute; top:-12px;">A</span>
+              <span style="position:absolute; right:-11px;">B</span>
+              <span style="position:absolute; bottom:-12px;">C</span>
+              <span style="position:absolute; left:-11px;">D</span>
+              +
+            </div>
+            <div style="font-size:9.5px; line-height:1.35;">
+              <div>A: 12'O CLOCK / FORWARD</div>
+              <div>B: 3'O CLOCK / STBD</div>
+              <div>C: 6'O CLOCK / AFT</div>
+              <div>D: 9'O CLOCK / PORT</div>
+              <div>TOP / BOTTOM</div>
+            </div>
+          </div>
+          <div><strong>Type of Probe Used:</strong> ${meta.probeType}</div>
+          <div style="margin-top:4px;"><strong>Probe Model:</strong> ${meta.probeModel}</div>
         </div>
-        <div style="text-align: right;">
-          <div style="font-size: 14px; font-weight: 800; color: #ec6745;">${methodMeta.fullTitle.toUpperCase()} REPORT</div>
-          <div style="font-size: 11px; color: #475569;">Report #: <strong>${methodMeta.code}-2026-088-${safeIdx + 1}</strong> • Date: 12-Dec-2026</div>
+        <div>
+          <div><strong>Inspection Standard:</strong> ${meta.std}</div>
+          <div style="margin-top:3px;"><strong>Inspection Category:</strong> ${meta.cat}</div>
+          <div style="margin-top:3px;"><strong>Acceptance Standards:</strong> ${meta.accStd}</div>
+          <div style="margin-top:3px;"><strong>OEM/Client Procedure No:</strong> ${meta.procNo}</div>
+          <table style="width:100%; border-collapse:collapse; font-size:10px; margin-top:6px; border:1px solid #334155;">
+            <tr style="background:#d9dde2; font-weight:700; text-align:center;">
+              <th style="border:1px solid #334155; padding:2px;">Item</th>
+              <th style="border:1px solid #334155; padding:2px;">Make</th>
+              <th style="border:1px solid #334155; padding:2px;">S/N</th>
+              <th style="border:1px solid #334155; padding:2px;">Cal: Due</th>
+            </tr>
+            <tr style="text-align:center;">
+              <td style="border:1px solid #334155; padding:2px;">${meta.eqItem}</td>
+              <td style="border:1px solid #334155; padding:2px;">${meta.eqMake}</td>
+              <td style="border:1px solid #334155; padding:2px;">${meta.eqSn}</td>
+              <td style="border:1px solid #334155; padding:2px;">${meta.eqCalDue}</td>
+            </tr>
+          </table>
         </div>
       </div>
 
-      <!-- Common Client & Material Details -->
-      <table style="width: 100%; border-collapse: collapse; font-size: 11.5px; margin-bottom: 16px;">
-        <tr style="border-bottom: 1px solid #e2e8f0;">
-          <td style="padding: 4px; color: #64748b; width: 25%;">Client Name:</td>
-          <td style="padding: 4px; font-weight: 700; width: 25%;">${job.customer}</td>
-          <td style="padding: 4px; color: #64748b; width: 25%;">Job Number:</td>
-          <td style="padding: 4px; font-weight: 700; width: 25%; color: #234e4b;">${job.id}</td>
-        </tr>
-        <tr style="border-bottom: 1px solid #e2e8f0;">
-          <td style="padding: 4px; color: #64748b;">Material / Item:</td>
-          <td style="padding: 4px; font-weight: 700;">${item.name || job.equipment} (${item.qty || '1'} ${item.uom || 'EA'})</td>
-          <td style="padding: 4px; color: #64748b;">Serial / Model:</td>
-          <td style="padding: 4px; font-weight: 700; font-family: monospace;">${item.serialNo || job.serialNo || '2026-NDT-01'} / ${item.model || job.model || 'STD'}</td>
+      <table style="width:100%; border-collapse:collapse; font-size:11px; margin-top:4px; border:1px solid #334155;">
+        <tr>
+          <td style="background:#d9dde2; font-weight:700; padding:4px 6px; border:1px solid #334155; width:18%;">ITEM DESCRIPTION:</td>
+          <td style="padding:4px 6px; font-weight:700; border:1px solid #334155; width:38%; text-align:center;">${item.name || job.equipment}</td>
+          <td style="background:#d9dde2; font-weight:700; padding:4px 6px; border:1px solid #334155; width:18%;">IDENTIFICATION No.</td>
+          <td style="padding:4px 6px; font-weight:700; border:1px solid #334155; text-align:center; font-family:monospace;">${item.serialNo || 'AI-D2104124015'}</td>
         </tr>
       </table>
 
-      <!-- Material-Specific NDT Findings & Recommendations -->
-      <div style="font-size: 12px; font-weight: 800; color: #234e4b; margin-bottom: 6px;">${methodMeta.code} FINDINGS &amp; RECOMMENDATIONS (${item.name || 'Material'}):</div>
-      <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 16px; border: 1px solid #cbd5e1;">
+      <table style="width:100%; border-collapse:collapse; font-size:10px; margin-top:4px; border:1px solid #334155; text-align:center;">
         <thead>
-          <tr style="background: #f3ece9; text-align: left;">
-            <th style="padding: 6px; border: 1px solid #cbd5e1;">S/N</th>
-            <th style="padding: 6px; border: 1px solid #cbd5e1;">Weld / Component / Location</th>
-            <th style="padding: 6px; border: 1px solid #cbd5e1;">${methodMeta.code} Observation</th>
-            <th style="padding: 6px; border: 1px solid #cbd5e1;">Result / Recommendation</th>
+          <tr style="background:#f1f5f9;">
+            <th rowspan="2" style="border:1px solid #334155; padding:3px;">Item</th>
+            <th rowspan="2" style="border:1px solid #334155; padding:3px;">Gauged Location</th>
+            <th colspan="6" style="border:1px solid #334155; padding:3px;">Thickness at Position</th>
+            <th rowspan="2" style="border:1px solid #334155; padding:3px;">Min Thick. Measured</th>
+            <th rowspan="2" style="border:1px solid #334155; padding:3px;">Original Thickness</th>
+            <th rowspan="2" style="border:1px solid #334155; padding:3px;">Diminution</th>
+            <th rowspan="2" style="border:1px solid #334155; padding:3px;">% Dim</th>
+            <th rowspan="2" style="border:1px solid #334155; padding:3px;">Comment</th>
+          </tr>
+          <tr style="background:#f1f5f9;">
+            <th style="border:1px solid #334155; padding:2px;">A</th>
+            <th style="border:1px solid #334155; padding:2px;">B</th>
+            <th style="border:1px solid #334155; padding:2px;">C</th>
+            <th style="border:1px solid #334155; padding:2px;">D</th>
+            <th style="border:1px solid #334155; padding:2px;">TOP</th>
+            <th style="border:1px solid #334155; padding:2px;">BOTTOM</th>
           </tr>
         </thead>
         <tbody>
-          ${observations.map((obs, idx) => `
+          ${utRows.map((r, rIdx) => `
             <tr>
-              <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: center;">${idx + 1}</td>
-              <td style="padding: 6px; border: 1px solid #cbd5e1; font-weight: 600;">${obs.part}</td>
-              <td style="padding: 6px; border: 1px solid #cbd5e1;">${obs.findings}</td>
-              <td style="padding: 6px; border: 1px solid #cbd5e1; font-weight: 700; color: ${obs.recType === 'REPLACE' || obs.recType === 'REJECT' ? '#dc2626' : (obs.recType === 'REUSE' || obs.recType === 'ACCEPT' ? '#16a34a' : '#234e4b')};">
-                ${obs.recType}${obs.recDetail ? ` (${obs.recDetail})` : ''}
-              </td>
+              ${rIdx === 0 ? `<td rowspan="${utRows.length}" style="border:1px solid #334155; padding:3px; font-weight:700;">${item.serialNo || 'ITEM'}</td>` : ''}
+              <td style="border:1px solid #334155; padding:3px;">${r.loc}</td>
+              <td style="border:1px solid #334155; padding:3px;">${r.a}</td>
+              <td style="border:1px solid #334155; padding:3px;">${r.b}</td>
+              <td style="border:1px solid #334155; padding:3px;">${r.c}</td>
+              <td style="border:1px solid #334155; padding:3px;">${r.d}</td>
+              <td style="border:1px solid #334155; padding:3px;">${r.top}</td>
+              <td style="border:1px solid #334155; padding:3px;">${r.bottom}</td>
+              <td style="border:1px solid #334155; padding:3px; font-weight:700;">${r.minT}</td>
+              <td style="border:1px solid #334155; padding:3px;">${r.origT}</td>
+              <td style="border:1px solid #334155; padding:3px;">${r.dim}</td>
+              <td style="border:1px solid #334155; padding:3px;">${r.pctDim}</td>
+              <td style="border:1px solid #334155; padding:3px; font-style:italic;">${r.comment}</td>
             </tr>
           `).join('')}
         </tbody>
       </table>
-
-      <!-- Material-Specific Attached Proofing Pictures -->
-      ${renderReportProofingPicturesHTML(job, `${activeKey}_item_${safeIdx}`)}
-
-      <div style="margin-top: 12px; font-size: 11.5px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 8px;">
-        <strong>Engineering Remarks:</strong> ${itemRemarks}
+      ${renderReportProofingPicturesHTML(job, `ut_inspection_item_${safeIdx}`)}
+    `;
+  } else {
+    const rigRows = getRigInspectionRows(job, safeIdx, activeKey);
+    bodySpecificHTML = `
+      <div style="background:#d9dde2; color:#111827; text-align:center; font-weight:800; font-size:11.5px; padding:4px; border:1px solid #334155; margin-top:8px;">TECHNICAL DETAILS</div>
+      <div style="display:grid; grid-template-columns:1fr 1.2fr; gap:12px; padding:8px 0; font-size:10.5px;">
+        <table style="width:100%; border-collapse:collapse; border:1px solid #334155;">
+          <tr style="background:#d9dde2;"><th colspan="2" style="padding:3px; border:1px solid #334155;">Type of Inspection</th></tr>
+          <tr><td style="padding:2px 6px; border:1px solid #334155;">Magnetic Particle Inspection:</td><td style="text-align:center; border:1px solid #334155;">${methodMeta.code === 'MPI' ? '☑' : '☐'}</td></tr>
+          <tr><td style="padding:2px 6px; border:1px solid #334155;">Dimensional Inspection:</td><td style="text-align:center; border:1px solid #334155;">☐</td></tr>
+          <tr><td style="padding:2px 6px; border:1px solid #334155;">Visual Inspection:</td><td style="text-align:center; border:1px solid #334155;">☑</td></tr>
+          <tr><td style="padding:2px 6px; border:1px solid #334155;">Others (${methodMeta.code}):</td><td style="text-align:center; border:1px solid #334155;">${methodMeta.code !== 'MPI' ? '☑' : '☐'}</td></tr>
+        </table>
+        <table style="width:100%; border-collapse:collapse; border:1px solid #334155;">
+          <tr><td style="padding:3px 6px; border:1px solid #334155; background:#f1f5f9; font-weight:700;">Inspection Standards:</td><td style="padding:3px 6px; border:1px solid #334155;">${meta.std}</td></tr>
+          <tr><td style="padding:3px 6px; border:1px solid #334155; background:#f1f5f9; font-weight:700;">Inspection Category:</td><td style="padding:3px 6px; border:1px solid #334155;">${meta.cat}</td></tr>
+          <tr><td style="padding:3px 6px; border:1px solid #334155; background:#f1f5f9; font-weight:700;">Acceptance Standards:</td><td style="padding:3px 6px; border:1px solid #334155;">${meta.accStd}</td></tr>
+          <tr><td style="padding:3px 6px; border:1px solid #334155; background:#f1f5f9; font-weight:700;">OEM/Client Procedure No:</td><td style="padding:3px 6px; border:1px solid #334155;">${meta.procNo}</td></tr>
+        </table>
       </div>
 
-      <!-- Common Digital Signature Stamps -->
-      <div style="display: flex; justify-content: space-between; margin-top: 20px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
-        <div style="text-align: center; width: 45%;">
-          <div style="font-family: 'Great Vibes', cursive; font-size: 24px; color: #0284c7;">Raj Kumar</div>
-          <div style="font-size: 11px; font-weight: 700; color: #0f172a;">Raj Kumar (Lead Technician)</div>
-          <div style="font-size: 10px; color: #16a34a;">🔒 Digitally Signed • Emp #TK-802</div>
+      <div style="display:grid; grid-template-columns:1fr 1.2fr; gap:8px; font-size:10px; margin-bottom:6px;">
+        <table style="width:100%; border-collapse:collapse; border:1px solid #334155; text-align:center;">
+          <tr style="background:#d9dde2;"><th colspan="4" style="padding:3px; border:1px solid #334155;">EQUIPMENTS</th></tr>
+          <tr style="background:#f1f5f9;"><th style="border:1px solid #334155;">Item</th><th style="border:1px solid #334155;">Make</th><th style="border:1px solid #334155;">S/N</th><th style="border:1px solid #334155;">Cal: Due</th></tr>
+          <tr><td style="border:1px solid #334155; padding:2px;">${meta.eqItem}</td><td style="border:1px solid #334155; padding:2px;">${meta.eqMake}</td><td style="border:1px solid #334155; padding:2px;">${meta.eqSn}</td><td style="border:1px solid #334155; padding:2px;">${meta.eqCalDue}</td></tr>
+        </table>
+        <table style="width:100%; border-collapse:collapse; border:1px solid #334155; text-align:center;">
+          <tr style="background:#d9dde2;"><th colspan="4" style="padding:3px; border:1px solid #334155;">CONSUMABLES</th></tr>
+          <tr style="background:#f1f5f9;"><th style="border:1px solid #334155;">Item</th><th style="border:1px solid #334155;">Make</th><th style="border:1px solid #334155;">Batch No</th><th style="border:1px solid #334155;">Expiry Date</th></tr>
+          <tr><td style="border:1px solid #334155; padding:2px;">White Contrast Paint</td><td style="border:1px solid #334155; padding:2px;">${meta.consPaintMake}</td><td style="border:1px solid #334155; padding:2px;">${meta.consPaintBatch}</td><td style="border:1px solid #334155; padding:2px;">${meta.consPaintExp}</td></tr>
+          <tr><td style="border:1px solid #334155; padding:2px;">Black Magnetic Ink</td><td style="border:1px solid #334155; padding:2px;">${meta.consInkMake}</td><td style="border:1px solid #334155; padding:2px;">${meta.consInkBatch}</td><td style="border:1px solid #334155; padding:2px;">${meta.consInkExp}</td></tr>
+        </table>
+      </div>
+
+      <table style="width:100%; border-collapse:collapse; font-size:10.5px; border:1px solid #334155; margin-bottom:8px;">
+        <tr>
+          <td style="background:#f1f5f9; font-weight:700; padding:3px 6px; border:1px solid #334155; width:15%;">MFI:</td>
+          <td style="padding:3px 6px; border:1px solid #334155; width:35%;">${meta.mfi}</td>
+          <td style="background:#f1f5f9; font-weight:700; padding:3px 6px; border:1px solid #334155; width:20%;">Surface Condition:</td>
+          <td style="padding:3px 6px; border:1px solid #334155;">${meta.surfaceCond}</td>
+        </tr>
+        <tr>
+          <td style="background:#d9dde2; font-weight:700; padding:3px 6px; border:1px solid #334155;">Inspection Technique:</td>
+          <td colspan="3" style="padding:3px 6px; border:1px solid #334155;">${meta.technique}</td>
+        </tr>
+        <tr>
+          <td style="background:#d9dde2; font-weight:700; padding:3px 6px; border:1px solid #334155;">Inspected Areas:</td>
+          <td colspan="3" style="padding:3px 6px; border:1px solid #334155;">${meta.inspectedAreas}</td>
+        </tr>
+      </table>
+
+      <table style="width:100%; border-collapse:collapse; font-size:11px; margin-bottom:8px; border:1px solid #334155;">
+        <tr>
+          <td style="background:#d9dde2; font-weight:700; padding:4px 6px; border:1px solid #334155; width:18%;">ITEM DESCRIPTION:</td>
+          <td style="padding:4px 6px; font-weight:700; border:1px solid #334155; width:38%; text-align:center;">${item.name || job.equipment}</td>
+          <td style="background:#d9dde2; font-weight:700; padding:4px 6px; border:1px solid #334155; width:18%;">IDENTIFICATION No.</td>
+          <td style="padding:4px 6px; font-weight:700; border:1px solid #334155; text-align:center; font-family:monospace;">${item.serialNo || 'AI-D2107195017'}</td>
+        </tr>
+      </table>
+
+      <table style="width:100%; border-collapse:collapse; font-size:10.5px; border:1px solid #334155; margin-bottom:8px;">
+        <thead>
+          <tr style="background:#f1f5f9;">
+            <th style="padding:4px; border:1px solid #334155;">Data</th>
+            <th style="padding:4px; border:1px solid #334155;">Measured Value</th>
+            <th style="padding:4px; border:1px solid #334155;">Acceptance Limit (Min / Max)</th>
+            <th style="padding:4px; border:1px solid #334155;">Result / Comment (Dimensional Insp)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rigRows.map(r => `
+            <tr>
+              <td style="padding:4px; border:1px solid #334155;">${r.data}</td>
+              <td style="padding:4px; border:1px solid #334155; text-align:center;">${r.measured}</td>
+              <td style="padding:4px; border:1px solid #334155; text-align:center;">${r.limit}</td>
+              <td style="padding:4px; border:1px solid #334155; text-align:center;">${r.result}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      ${renderReportProofingPicturesHTML(job, `${activeKey}_item_${safeIdx}`)}
+    `;
+  }
+
+  body.innerHTML = `
+    <div style="background: #ffffff; color: #0f172a; padding: 20px; border-radius: 6px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+      ${commonHeaderHTML}
+      ${bodySpecificHTML}
+      <div style="margin-top: 10px; font-size: 11px; border: 1px solid #334155; padding: 8px; background: #f8fafc;">
+        <strong>INSPECTION RESULT / COMMENTS:</strong> ${resultText}
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; padding-top: 10px; border-top: 1px solid #cbd5e1; font-size: 10.5px;">
+        <div>
+          <div><strong>Customer Name:</strong> ${meta.customerSignName}</div>
+          <div><strong>Position:</strong> ${meta.customerPosition}</div>
         </div>
-        <div style="text-align: center; width: 45%;">
-          <div style="font-family: 'Great Vibes', cursive; font-size: 24px; color: #0284c7;">David Miller</div>
-          <div style="font-size: 11px; font-weight: 700; color: #0f172a;">David Miller (Workshop Manager)</div>
-          <div style="font-size: 10px; color: #16a34a;">🔒 Cryptographically Approved • SHA-256 Verified</div>
+        <div style="text-align: center;">
+          <div style="font-family: 'Great Vibes', cursive; font-size: 22px; color: #0284c7;">Raj Kumar</div>
+          <div><strong>Inspected By:</strong> Raj Kumar (Inspector)</div>
+        </div>
+        <div style="text-align: center;">
+          <div style="font-family: 'Great Vibes', cursive; font-size: 22px; color: #0284c7;">David Miller</div>
+          <div><strong>Reviewed By:</strong> David Miller (QA/QC Supervisor)</div>
         </div>
       </div>
     </div>
@@ -3512,13 +3932,13 @@ function openDeviceUserModal() {
         <div>
           <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Role:</label>
           <select id="deviceUserRole" class="erp-select" style="width: 100%; margin-top: 4px;">
-            <option value="technician" ${erpState.currentUser && erpState.currentUser.roleKey === 'technician' ? 'selected' : ''}>Technician</option>
-            <option value="workshop_manager" ${erpState.currentUser && erpState.currentUser.roleKey === 'workshop_manager' ? 'selected' : ''}>Workshop Manager</option>
-            <option value="qa_inspector" ${erpState.currentUser && erpState.currentUser.roleKey === 'qa_inspector' ? 'selected' : ''}>QA Inspector</option>
-            <option value="sales_executive" ${erpState.currentUser && erpState.currentUser.roleKey === 'sales_executive' ? 'selected' : ''}>Salesperson</option>
-            <option value="country_manager" ${erpState.currentUser && erpState.currentUser.roleKey === 'country_manager' ? 'selected' : ''}>Country Manager</option>
-            <option value="storekeeper" ${erpState.currentUser && erpState.currentUser.roleKey === 'storekeeper' ? 'selected' : ''}>Storekeeper</option>
-            <option value="admin">Administrator</option>
+            <option value="operations_manager" ${erpState.currentUser && erpState.currentUser.roleKey === 'operations_manager' ? 'selected' : ''}>Operations Manager</option>
+            <option value="level3" ${erpState.currentUser && erpState.currentUser.roleKey === 'level3' ? 'selected' : ''}>Level III</option>
+            <option value="level2_inspector" ${erpState.currentUser && erpState.currentUser.roleKey === 'level2_inspector' ? 'selected' : ''}>Level II Inspector</option>
+            <option value="level1_tech" ${erpState.currentUser && erpState.currentUser.roleKey === 'level1_tech' ? 'selected' : ''}>Level I Technician</option>
+            <option value="salesperson" ${erpState.currentUser && erpState.currentUser.roleKey === 'salesperson' ? 'selected' : ''}>Salesperson</option>
+            <option value="accounts" ${erpState.currentUser && erpState.currentUser.roleKey === 'accounts' ? 'selected' : ''}>Accounts</option>
+            <option value="administrator" ${erpState.currentUser && erpState.currentUser.roleKey === 'administrator' ? 'selected' : ''}>Administrator</option>
           </select>
         </div>
       </div>

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * NEXUS Industrial Overhaul & Service ERP - Application Controller (v3.0)
  * Strict Role-Based Access Control (RBAC), Dynamic Sidebar Filtering & Distinct Role Views
  */
@@ -46,8 +46,8 @@ function checkAuthAndInitialize() {
       erpState.currentUser = erpState.users ? erpState.users[0] : null;
     }
 
-    const currentRoleKey = (erpState.currentUser && erpState.currentUser.roleKey) ? erpState.currentUser.roleKey : 'workshop_manager';
-    const roleConfig = (erpState.rbac && erpState.rbac[currentRoleKey]) ? erpState.rbac[currentRoleKey] : erpState.rbac['workshop_manager'];
+    const currentRoleKey = (erpState.currentUser && erpState.currentUser.roleKey) ? erpState.currentUser.roleKey : 'operations_manager';
+    const roleConfig = (erpState.rbac && erpState.rbac[currentRoleKey]) ? erpState.rbac[currentRoleKey] : erpState.rbac['operations_manager'];
 
     initRoleSwitcher();
     renderSidebarForActiveRole();
@@ -193,7 +193,7 @@ function updateUserHeader() {
 // Permission Gate Checker
 function hasPermission(permissionKey) {
   const roleKey = erpState.currentUser.roleKey;
-  if (roleKey === 'country_manager') return true; // Country Manager has full application access
+  if (roleKey === 'administrator' || roleKey === 'operations_manager' || roleKey === 'level3') return true;
   const roleConfig = erpState.rbac[roleKey];
   return roleConfig && (roleConfig.permissions.includes('full_system_access') || roleConfig.permissions.includes(permissionKey));
 }
@@ -263,7 +263,7 @@ function renderCurrentTab() {
   if (!container) return;
 
   const roleKey = erpState.currentUser.roleKey;
-  const roleConfig = erpState.rbac[roleKey] || erpState.rbac['workshop_manager'];
+  const roleConfig = erpState.rbac[roleKey] || erpState.rbac['operations_manager'];
   const allPerms = roleConfig.permissions || [];
   const visiblePerms = isRbacScopesExpanded ? allPerms : allPerms.slice(0, 3);
   const extraCount = allPerms.length - 3;
@@ -2057,16 +2057,16 @@ function showToast(message, type = 'info') {
 }
 
 function getRoleNotifications() {
-  const roleKey = (erpState && erpState.currentUser) ? erpState.currentUser.roleKey : 'workshop_manager';
+  const roleKey = (erpState && erpState.currentUser) ? erpState.currentUser.roleKey : 'operations_manager';
   const all = (erpState && Array.isArray(erpState.notifications)) ? erpState.notifications : [];
-  if (roleKey === 'country_manager') return all;
+  if (roleKey === 'administrator' || roleKey === 'operations_manager') return all;
   return all.filter(n => !n.targetRole || n.targetRole === roleKey);
 }
 
 function getRoleTodos() {
-  const roleKey = (erpState && erpState.currentUser) ? erpState.currentUser.roleKey : 'workshop_manager';
+  const roleKey = (erpState && erpState.currentUser) ? erpState.currentUser.roleKey : 'operations_manager';
   const all = (erpState && Array.isArray(erpState.todoList)) ? erpState.todoList : (typeof DEFAULT_DATA !== 'undefined' ? DEFAULT_DATA.todoList : []);
-  if (roleKey === 'country_manager') return all;
+  if (roleKey === 'administrator' || roleKey === 'operations_manager') return all;
   return all.filter(t => !t.roleKey || t.roleKey === roleKey);
 }
 
@@ -2454,18 +2454,18 @@ function handleAuthLogin(e) {
   let foundUser = users.find(u => u.email && u.email.toLowerCase() === email);
 
   if (!foundUser) {
-    if (email.includes('country') || email.includes('director') || email.includes('marcus')) {
-      foundUser = users.find(u => u.roleKey === 'country_manager');
+    if (email.includes('level3') || email.includes('nair')) {
+      foundUser = users.find(u => u.roleKey === 'level3');
     } else if (email.includes('sale') || email.includes('alex')) {
-      foundUser = users.find(u => u.roleKey === 'sales');
-    } else if (email.includes('receiv') || email.includes('carter')) {
-      foundUser = users.find(u => u.roleKey === 'receiving');
-    } else if (email.includes('tech') || email.includes('raj')) {
-      foundUser = users.find(u => u.roleKey === 'technician');
-    } else if (email.includes('purchas') || email.includes('store') || email.includes('vance')) {
-      foundUser = users.find(u => u.roleKey === 'purchaser');
-    } else if (email.includes('qa') || email.includes('inspect') || email.includes('doe')) {
-      foundUser = users.find(u => u.roleKey === 'qa_inspector');
+      foundUser = users.find(u => u.roleKey === 'salesperson');
+    } else if (email.includes('account') || email.includes('maya')) {
+      foundUser = users.find(u => u.roleKey === 'accounts');
+    } else if (email.includes('tech') || email.includes('chen')) {
+      foundUser = users.find(u => u.roleKey === 'level1_tech');
+    } else if (email.includes('inspect') || email.includes('raj')) {
+      foundUser = users.find(u => u.roleKey === 'level2_inspector');
+    } else if (email.includes('admin') || email.includes('marcus')) {
+      foundUser = users.find(u => u.roleKey === 'administrator');
     } else {
       foundUser = users[0];
     }
