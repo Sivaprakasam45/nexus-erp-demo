@@ -3,7 +3,7 @@
  * Implements strict Role-Based Access Control (RBAC) across 7 distinct personas.
  */
 
-const STORAGE_KEY = 'NEXUS_NDT_FULL_ERP_V2';
+const STORAGE_KEY = 'NEXUS_NDT_FULL_ERP_V3';
 
 // 11 Standard Unified ERP Modules (Dashboard to Calibrated Equipment)
 const COMMON_ERP_MODULES = [

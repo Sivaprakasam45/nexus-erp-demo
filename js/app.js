@@ -2603,13 +2603,19 @@ function openNewEnquiryModal() {
             <input type="text" id="mSerial" class="erp-input" value="Thiabjk" style="width: 100%; margin-top: 4px;" required>
           </div>
           <div>
-            <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Equipment type:</label>
-            <select id="mEquipType" class="erp-select" style="width: 100%; margin-top: 4px;">
-              <option value="Cylinder" selected>Cylinder</option>
-              <option value="Pump">Pump</option>
-              <option value="Motor">Motor</option>
-              <option value="Valve">Valve</option>
-            </select>
+            <label style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Equipment type:</label>
+            <input type="text" id="mEquipType" list="equipmentTypeSuggestions" class="erp-input" value="" placeholder="Enter or select equipment type..." style="width: 100%; margin-top: 4px;" required>
+            <datalist id="equipmentTypeSuggestions">
+              <option value="Pressure Vessel">
+              <option value="Pipe">
+              <option value="Weld Joint">
+              <option value="Chiksan Loop">
+              <option value="Plate / Structure">
+              <option value="Cylinder">
+              <option value="Pump">
+              <option value="Motor">
+              <option value="Valve">
+            </datalist>
           </div>
         </div>
 
@@ -3449,12 +3455,12 @@ function getAllowedEnquiryNextStatuses(currentStatus, roleKey) {
     'Workshop Inprogress': ['Inspection Submitted to Manager']
   };
 
-  if (roleKey === 'country_manager') {
+  if (roleKey === 'administrator' || roleKey === 'operations_manager' || roleKey === 'level3' || roleKey === 'country_manager') {
     return salesTransitions[st] || workshopMgrTransitions[st] || techTransitions[st] || [];
   }
-  if (roleKey === 'sales') return salesTransitions[st] || [];
+  if (roleKey === 'salesperson' || roleKey === 'sales') return salesTransitions[st] || [];
   if (roleKey === 'workshop_manager') return workshopMgrTransitions[st] || [];
-  if (roleKey === 'technician') return techTransitions[st] || [];
+  if (roleKey === 'level2_inspector' || roleKey === 'level1_tech' || roleKey === 'technician') return techTransitions[st] || [];
   return [];
 }
 window.getAllowedEnquiryNextStatuses = getAllowedEnquiryNextStatuses;

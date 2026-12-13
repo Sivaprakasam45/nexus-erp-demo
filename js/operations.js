@@ -752,44 +752,42 @@ function getNdtReportMeta(job, stageKey) {
   const activeKey = isNdtInspectionStage(stageKey) ? stageKey : 'ut_inspection';
   if (!job.ndtReportMeta) job.ndtReportMeta = {};
   if (!job.ndtReportMeta[activeKey]) {
-    const isUt = activeKey === 'ut_inspection';
     const m = getNdtMethodMeta(activeKey);
+    const todayStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }).replace(/ /g, '-');
     job.ndtReportMeta[activeKey] = {
-      rig: job.rig || 'ADM-655',
-      location: job.location || 'Saab Energy Facility - DMM',
-      reportDate: '27-Jan-25',
-      reportNo: isUt ? 'C/OL/UTG/25/03216' : `C/OL/${m.code}/25/03217`,
-      jobOrderNo: job.id || 'JO/24-446 / Seq25021',
-      customerPo: job.clientReference || 'Saab Energy J/O: RC25002',
-      probeType: 'TR Probe - Straight Beam',
-      probeModel: 'OLYMPUS, D7906-SM (Thru-Coat)',
-      std: isUt ? 'API RP 574/ASTME 797' : 'ASTM E 709 / API RP 574',
-      cat: 'N/A',
-      accStd: isUt ? 'ACT/MWT/FINS/001/2014-15/Rev: 2' : 'API RP 574 / API RP 577',
-      procNo: isUt ? 'N/A' : 'DWO-DOE&CD-SWIM-002-R0, Sec:36',
-      eqItem: isUt ? 'UT (G)' : (m.code === 'MPI' ? 'AC Yoke' : `${m.code} Gauge`),
-      eqMake: isUt ? 'OLYMPUS' : 'Parker',
-      eqSn: isUt ? '130075601' : '27010',
-      eqCalDue: isUt ? '14-Dec-25' : '10-Mar-25',
+      rig: job.rig || '',
+      location: job.location || '',
+      reportDate: todayStr,
+      reportNo: '',
+      jobOrderNo: job.id || '',
+      customerPo: job.clientReference || '',
+      probeType: '',
+      probeModel: '',
+      std: '',
+      cat: '',
+      accStd: '',
+      procNo: '',
+      eqItem: '',
+      eqMake: '',
+      eqSn: '',
+      eqCalDue: '',
       typeMpi: m.code === 'MPI',
       typeDim: false,
-      typeVis: true,
+      typeVis: false,
       typeOther: m.code !== 'MPI',
-      consPaintMake: 'ZChek-WP',
-      consPaintBatch: '221120',
-      consPaintExp: 'October-25',
-      consInkMake: 'ZChek-9E Black',
-      consInkBatch: '220704',
-      consInkExp: 'June-25',
-      mfi: 'Burmah Castrol Strip',
-      surfaceCond: 'Clean, Dry & Free of Contaminants.',
-      technique: m.code === 'MPI' ? 'Wet visible continuous magnetization' : `${m.fullTitle} Standard Procedure`,
-      inspectedAreas: `${m.code} Done on Hammer union, Weld Joints, Male & Female End Critical Areas, Integral Threads etc. Full body visual inspection Done.`,
-      resultSummary: isUt
-        ? 'ACCEPTED. All measured values are above the minimum required wall thickness.'
-        : 'ACCEPTED. The above mentioned item inspected and no relevant indications found at the time of inspection.',
-      customerSignName: 'Tamilselvan',
-      customerPosition: 'Recertification Engineer'
+      consPaintMake: '',
+      consPaintBatch: '',
+      consPaintExp: '',
+      consInkMake: '',
+      consInkBatch: '',
+      consInkExp: '',
+      mfi: '',
+      surfaceCond: '',
+      technique: '',
+      inspectedAreas: '',
+      resultSummary: '',
+      customerSignName: '',
+      customerPosition: ''
     };
   }
   return job.ndtReportMeta[activeKey];
@@ -811,11 +809,7 @@ function getUtThicknessRows(job, itemIdx) {
   const st = getItemStageState(item, 'ut_inspection');
   if (!Array.isArray(st.utRows) || st.utRows.length === 0) {
     st.utRows = [
-      { loc: '1', a: '0.333', b: '0.340', c: '0.342', d: '0.344', top: '...', bottom: '...', minT: '0.333', origT: '', dim: '-', pctDim: '-', comment: 'T min = 0.178 Inches' },
-      { loc: '2', a: '0.341', b: '0.336', c: '0.332', d: '0.331', top: '...', bottom: '...', minT: '0.331', origT: '', dim: '-', pctDim: '-', comment: 'T min = 0.178 Inches' },
-      { loc: '3', a: '0.327', b: '0.340', c: '0.330', d: '0.328', top: '...', bottom: '...', minT: '0.327', origT: '', dim: '-', pctDim: '-', comment: 'T min = 0.178 Inches' },
-      { loc: '4', a: '0.527', b: '0.541', c: '0.532', d: '...', top: '...', bottom: '...', minT: '0.527', origT: '', dim: '-', pctDim: '-', comment: 'T min = 0.255 Inches' },
-      { loc: '5', a: '0.560', b: '0.542', c: '0.570', d: '...', top: '...', bottom: '...', minT: '0.542', origT: '', dim: '-', pctDim: '-', comment: 'T min = 0.255 Inches' }
+      { loc: '1', a: '', b: '', c: '', d: '', top: '', bottom: '', minT: '', origT: '', dim: '', pctDim: '', comment: '' }
     ];
   }
   return st.utRows;
@@ -867,7 +861,7 @@ function getRigInspectionRows(job, itemIdx, stageKey) {
   const st = getItemStageState(item, sk);
   if (!Array.isArray(st.rigRows) || st.rigRows.length === 0) {
     st.rigRows = [
-      { data: 'Hammer Union Lug Height to Wing ID', measured: 'N/A', limit: 'N/A', result: 'N/A' }
+      { data: '', measured: '', limit: '', result: '' }
     ];
   }
   return st.rigRows;
@@ -2991,32 +2985,32 @@ function generateInspectionReportPDF(jobId, itemIdx = 0, stageKey = 'ut_inspecti
   title.textContent = `${isUt ? 'Ultrasonic Thickness Gauging Report' : 'Rig Equipment Inspection Report (' + methodMeta.code + ')'} - ${item.name || 'Material'}`;
 
   const commonHeaderHTML = `
-    <div style="background:#d9dde2; color:#111827; text-align:center; font-weight:800; font-size:13px; padding:6px; border:1px solid #334155; letter-spacing:0.5px;">
+    <div style="background:#234e4b; color:#ffffff; text-align:center; font-weight:800; font-size:13px; padding:7px; border:1px solid #1b3533; letter-spacing:0.6px;">
       ${isUt ? 'ULTRASONIC THICKNESS GAUGING INSPECTION REPORT' : 'RIG EQUIPMENT INSPECTION REPORT'}
     </div>
     <table style="width:100%; border-collapse:collapse; font-size:11px; margin-top:6px;">
       <tr>
         <td style="width:16%; padding:3px 6px; color:#334155;">Customer:</td>
-        <td style="width:34%; padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8;">${job.customer}</td>
+        <td style="width:34%; padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8;">${job.customer || ''}</td>
         <td style="width:16%; padding:3px 6px; color:#334155; text-align:right;">Date:</td>
-        <td style="width:34%; padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8; text-align:center;">${meta.reportDate}</td>
+        <td style="width:34%; padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8; text-align:center;">${meta.reportDate || ''}</td>
       </tr>
       <tr>
         <td style="padding:3px 6px; color:#334155;">Rig:</td>
-        <td style="padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8;">${meta.rig}</td>
+        <td style="padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8;">${meta.rig || ''}</td>
         <td style="padding:3px 6px; color:#334155; text-align:right;">Report No:</td>
-        <td style="padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8; text-align:center;">${meta.reportNo}-${safeIdx + 1}</td>
+        <td style="padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8; text-align:center;">${meta.reportNo ? `${meta.reportNo}-${safeIdx + 1}` : ''}</td>
       </tr>
       <tr>
         <td style="padding:3px 6px; color:#334155;">Location:</td>
-        <td style="padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8;">${meta.location}</td>
+        <td style="padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8;">${meta.location || ''}</td>
         <td style="padding:3px 6px; color:#334155; text-align:right;">Job Order No:</td>
-        <td style="padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8; text-align:center;">${meta.jobOrderNo}</td>
+        <td style="padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8; text-align:center;">${meta.jobOrderNo || ''}</td>
       </tr>
       <tr>
         <td></td><td></td>
         <td style="padding:3px 6px; color:#334155; text-align:right;">Customer PO:</td>
-        <td style="padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8; text-align:center;">${meta.customerPo}</td>
+        <td style="padding:3px 6px; font-weight:700; border-bottom:1px solid #94a3b8; text-align:center;">${meta.customerPo || ''}</td>
       </tr>
     </table>
   `;
@@ -3025,7 +3019,7 @@ function generateInspectionReportPDF(jobId, itemIdx = 0, stageKey = 'ut_inspecti
   if (isUt) {
     const utRows = getUtThicknessRows(job, safeIdx);
     bodySpecificHTML = `
-      <div style="background:#d9dde2; color:#111827; text-align:center; font-weight:800; font-size:11.5px; padding:4px; border:1px solid #334155; margin-top:8px;">TECHNICAL DETAILS</div>
+      <div style="background:#234e4b; color:#ffffff; text-align:center; font-weight:800; font-size:11.5px; padding:5px; border:1px solid #1b3533; margin-top:8px;">TECHNICAL DETAILS</div>
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:8px 4px; font-size:10.5px;">
         <div>
           <div style="display:flex; gap:12px; align-items:center; margin-bottom:8px;">
@@ -3045,26 +3039,26 @@ function generateInspectionReportPDF(jobId, itemIdx = 0, stageKey = 'ut_inspecti
               <div>TOP / BOTTOM</div>
             </div>
           </div>
-          <div><strong>Type of Probe Used:</strong> ${meta.probeType}</div>
-          <div style="margin-top:4px;"><strong>Probe Model:</strong> ${meta.probeModel}</div>
+          <div><strong>Type of Probe Used:</strong> ${meta.probeType || ''}</div>
+          <div style="margin-top:4px;"><strong>Probe Model:</strong> ${meta.probeModel || ''}</div>
         </div>
         <div>
-          <div><strong>Inspection Standard:</strong> ${meta.std}</div>
-          <div style="margin-top:3px;"><strong>Inspection Category:</strong> ${meta.cat}</div>
-          <div style="margin-top:3px;"><strong>Acceptance Standards:</strong> ${meta.accStd}</div>
-          <div style="margin-top:3px;"><strong>OEM/Client Procedure No:</strong> ${meta.procNo}</div>
+          <div><strong>Inspection Standard:</strong> ${meta.std || ''}</div>
+          <div style="margin-top:3px;"><strong>Inspection Category:</strong> ${meta.cat || ''}</div>
+          <div style="margin-top:3px;"><strong>Acceptance Standards:</strong> ${meta.accStd || ''}</div>
+          <div style="margin-top:3px;"><strong>OEM/Client Procedure No:</strong> ${meta.procNo || ''}</div>
           <table style="width:100%; border-collapse:collapse; font-size:10px; margin-top:6px; border:1px solid #334155;">
-            <tr style="background:#d9dde2; font-weight:700; text-align:center;">
+            <tr style="background:#f3ece9; color:#234e4b; font-weight:700; text-align:center;">
               <th style="border:1px solid #334155; padding:2px;">Item</th>
               <th style="border:1px solid #334155; padding:2px;">Make</th>
               <th style="border:1px solid #334155; padding:2px;">S/N</th>
               <th style="border:1px solid #334155; padding:2px;">Cal: Due</th>
             </tr>
             <tr style="text-align:center;">
-              <td style="border:1px solid #334155; padding:2px;">${meta.eqItem}</td>
-              <td style="border:1px solid #334155; padding:2px;">${meta.eqMake}</td>
-              <td style="border:1px solid #334155; padding:2px;">${meta.eqSn}</td>
-              <td style="border:1px solid #334155; padding:2px;">${meta.eqCalDue}</td>
+              <td style="border:1px solid #334155; padding:2px;">${meta.eqItem || ''}</td>
+              <td style="border:1px solid #334155; padding:2px;">${meta.eqMake || ''}</td>
+              <td style="border:1px solid #334155; padding:2px;">${meta.eqSn || ''}</td>
+              <td style="border:1px solid #334155; padding:2px;">${meta.eqCalDue || ''}</td>
             </tr>
           </table>
         </div>
@@ -3072,16 +3066,16 @@ function generateInspectionReportPDF(jobId, itemIdx = 0, stageKey = 'ut_inspecti
 
       <table style="width:100%; border-collapse:collapse; font-size:11px; margin-top:4px; border:1px solid #334155;">
         <tr>
-          <td style="background:#d9dde2; font-weight:700; padding:4px 6px; border:1px solid #334155; width:18%;">ITEM DESCRIPTION:</td>
-          <td style="padding:4px 6px; font-weight:700; border:1px solid #334155; width:38%; text-align:center;">${item.name || job.equipment}</td>
-          <td style="background:#d9dde2; font-weight:700; padding:4px 6px; border:1px solid #334155; width:18%;">IDENTIFICATION No.</td>
-          <td style="padding:4px 6px; font-weight:700; border:1px solid #334155; text-align:center; font-family:monospace;">${item.serialNo || 'AI-D2104124015'}</td>
+          <td style="background:#f3ece9; color:#234e4b; font-weight:700; padding:4px 6px; border:1px solid #334155; width:18%;">ITEM DESCRIPTION:</td>
+          <td style="padding:4px 6px; font-weight:700; border:1px solid #334155; width:38%; text-align:center;">${item.name || job.equipment || ''}</td>
+          <td style="background:#f3ece9; color:#234e4b; font-weight:700; padding:4px 6px; border:1px solid #334155; width:18%;">IDENTIFICATION No.</td>
+          <td style="padding:4px 6px; font-weight:700; border:1px solid #334155; text-align:center; font-family:monospace;">${item.serialNo || ''}</td>
         </tr>
       </table>
 
       <table style="width:100%; border-collapse:collapse; font-size:10px; margin-top:4px; border:1px solid #334155; text-align:center;">
         <thead>
-          <tr style="background:#f1f5f9;">
+          <tr style="background:#f3ece9; color:#234e4b;">
             <th rowspan="2" style="border:1px solid #334155; padding:3px;">Item</th>
             <th rowspan="2" style="border:1px solid #334155; padding:3px;">Gauged Location</th>
             <th colspan="6" style="border:1px solid #334155; padding:3px;">Thickness at Position</th>
@@ -3091,7 +3085,7 @@ function generateInspectionReportPDF(jobId, itemIdx = 0, stageKey = 'ut_inspecti
             <th rowspan="2" style="border:1px solid #334155; padding:3px;">% Dim</th>
             <th rowspan="2" style="border:1px solid #334155; padding:3px;">Comment</th>
           </tr>
-          <tr style="background:#f1f5f9;">
+          <tr style="background:#f3ece9; color:#234e4b;">
             <th style="border:1px solid #334155; padding:2px;">A</th>
             <th style="border:1px solid #334155; padding:2px;">B</th>
             <th style="border:1px solid #334155; padding:2px;">C</th>
@@ -3103,19 +3097,19 @@ function generateInspectionReportPDF(jobId, itemIdx = 0, stageKey = 'ut_inspecti
         <tbody>
           ${utRows.map((r, rIdx) => `
             <tr>
-              ${rIdx === 0 ? `<td rowspan="${utRows.length}" style="border:1px solid #334155; padding:3px; font-weight:700;">${item.serialNo || 'ITEM'}</td>` : ''}
-              <td style="border:1px solid #334155; padding:3px;">${r.loc}</td>
-              <td style="border:1px solid #334155; padding:3px;">${r.a}</td>
-              <td style="border:1px solid #334155; padding:3px;">${r.b}</td>
-              <td style="border:1px solid #334155; padding:3px;">${r.c}</td>
-              <td style="border:1px solid #334155; padding:3px;">${r.d}</td>
-              <td style="border:1px solid #334155; padding:3px;">${r.top}</td>
-              <td style="border:1px solid #334155; padding:3px;">${r.bottom}</td>
-              <td style="border:1px solid #334155; padding:3px; font-weight:700;">${r.minT}</td>
-              <td style="border:1px solid #334155; padding:3px;">${r.origT}</td>
-              <td style="border:1px solid #334155; padding:3px;">${r.dim}</td>
-              <td style="border:1px solid #334155; padding:3px;">${r.pctDim}</td>
-              <td style="border:1px solid #334155; padding:3px; font-style:italic;">${r.comment}</td>
+              ${rIdx === 0 ? `<td rowspan="${utRows.length}" style="border:1px solid #334155; padding:3px; font-weight:700;">${item.serialNo || ''}</td>` : ''}
+              <td style="border:1px solid #334155; padding:3px;">${r.loc || ''}</td>
+              <td style="border:1px solid #334155; padding:3px;">${r.a || ''}</td>
+              <td style="border:1px solid #334155; padding:3px;">${r.b || ''}</td>
+              <td style="border:1px solid #334155; padding:3px;">${r.c || ''}</td>
+              <td style="border:1px solid #334155; padding:3px;">${r.d || ''}</td>
+              <td style="border:1px solid #334155; padding:3px;">${r.top || ''}</td>
+              <td style="border:1px solid #334155; padding:3px;">${r.bottom || ''}</td>
+              <td style="border:1px solid #334155; padding:3px; font-weight:700;">${r.minT || ''}</td>
+              <td style="border:1px solid #334155; padding:3px;">${r.origT || ''}</td>
+              <td style="border:1px solid #334155; padding:3px;">${r.dim || ''}</td>
+              <td style="border:1px solid #334155; padding:3px;">${r.pctDim || ''}</td>
+              <td style="border:1px solid #334155; padding:3px; font-style:italic;">${r.comment || ''}</td>
             </tr>
           `).join('')}
         </tbody>
@@ -3125,66 +3119,66 @@ function generateInspectionReportPDF(jobId, itemIdx = 0, stageKey = 'ut_inspecti
   } else {
     const rigRows = getRigInspectionRows(job, safeIdx, activeKey);
     bodySpecificHTML = `
-      <div style="background:#d9dde2; color:#111827; text-align:center; font-weight:800; font-size:11.5px; padding:4px; border:1px solid #334155; margin-top:8px;">TECHNICAL DETAILS</div>
+      <div style="background:#234e4b; color:#ffffff; text-align:center; font-weight:800; font-size:11.5px; padding:5px; border:1px solid #1b3533; margin-top:8px;">TECHNICAL DETAILS</div>
       <div style="display:grid; grid-template-columns:1fr 1.2fr; gap:12px; padding:8px 0; font-size:10.5px;">
         <table style="width:100%; border-collapse:collapse; border:1px solid #334155;">
-          <tr style="background:#d9dde2;"><th colspan="2" style="padding:3px; border:1px solid #334155;">Type of Inspection</th></tr>
+          <tr style="background:#234e4b; color:#ffffff;"><th colspan="2" style="padding:3px; border:1px solid #334155;">Type of Inspection</th></tr>
           <tr><td style="padding:2px 6px; border:1px solid #334155;">Magnetic Particle Inspection:</td><td style="text-align:center; border:1px solid #334155;">${methodMeta.code === 'MPI' ? '☑' : '☐'}</td></tr>
           <tr><td style="padding:2px 6px; border:1px solid #334155;">Dimensional Inspection:</td><td style="text-align:center; border:1px solid #334155;">☐</td></tr>
           <tr><td style="padding:2px 6px; border:1px solid #334155;">Visual Inspection:</td><td style="text-align:center; border:1px solid #334155;">☑</td></tr>
           <tr><td style="padding:2px 6px; border:1px solid #334155;">Others (${methodMeta.code}):</td><td style="text-align:center; border:1px solid #334155;">${methodMeta.code !== 'MPI' ? '☑' : '☐'}</td></tr>
         </table>
         <table style="width:100%; border-collapse:collapse; border:1px solid #334155;">
-          <tr><td style="padding:3px 6px; border:1px solid #334155; background:#f1f5f9; font-weight:700;">Inspection Standards:</td><td style="padding:3px 6px; border:1px solid #334155;">${meta.std}</td></tr>
-          <tr><td style="padding:3px 6px; border:1px solid #334155; background:#f1f5f9; font-weight:700;">Inspection Category:</td><td style="padding:3px 6px; border:1px solid #334155;">${meta.cat}</td></tr>
-          <tr><td style="padding:3px 6px; border:1px solid #334155; background:#f1f5f9; font-weight:700;">Acceptance Standards:</td><td style="padding:3px 6px; border:1px solid #334155;">${meta.accStd}</td></tr>
-          <tr><td style="padding:3px 6px; border:1px solid #334155; background:#f1f5f9; font-weight:700;">OEM/Client Procedure No:</td><td style="padding:3px 6px; border:1px solid #334155;">${meta.procNo}</td></tr>
+          <tr><td style="padding:3px 6px; border:1px solid #334155; background:#f3ece9; color:#234e4b; font-weight:700;">Inspection Standards:</td><td style="padding:3px 6px; border:1px solid #334155;">${meta.std || ''}</td></tr>
+          <tr><td style="padding:3px 6px; border:1px solid #334155; background:#f3ece9; color:#234e4b; font-weight:700;">Inspection Category:</td><td style="padding:3px 6px; border:1px solid #334155;">${meta.cat || ''}</td></tr>
+          <tr><td style="padding:3px 6px; border:1px solid #334155; background:#f3ece9; color:#234e4b; font-weight:700;">Acceptance Standards:</td><td style="padding:3px 6px; border:1px solid #334155;">${meta.accStd || ''}</td></tr>
+          <tr><td style="padding:3px 6px; border:1px solid #334155; background:#f3ece9; color:#234e4b; font-weight:700;">OEM/Client Procedure No:</td><td style="padding:3px 6px; border:1px solid #334155;">${meta.procNo || ''}</td></tr>
         </table>
       </div>
 
       <div style="display:grid; grid-template-columns:1fr 1.2fr; gap:8px; font-size:10px; margin-bottom:6px;">
         <table style="width:100%; border-collapse:collapse; border:1px solid #334155; text-align:center;">
-          <tr style="background:#d9dde2;"><th colspan="4" style="padding:3px; border:1px solid #334155;">EQUIPMENTS</th></tr>
-          <tr style="background:#f1f5f9;"><th style="border:1px solid #334155;">Item</th><th style="border:1px solid #334155;">Make</th><th style="border:1px solid #334155;">S/N</th><th style="border:1px solid #334155;">Cal: Due</th></tr>
-          <tr><td style="border:1px solid #334155; padding:2px;">${meta.eqItem}</td><td style="border:1px solid #334155; padding:2px;">${meta.eqMake}</td><td style="border:1px solid #334155; padding:2px;">${meta.eqSn}</td><td style="border:1px solid #334155; padding:2px;">${meta.eqCalDue}</td></tr>
+          <tr style="background:#234e4b; color:#ffffff;"><th colspan="4" style="padding:3px; border:1px solid #334155;">EQUIPMENTS</th></tr>
+          <tr style="background:#f3ece9; color:#234e4b;"><th style="border:1px solid #334155;">Item</th><th style="border:1px solid #334155;">Make</th><th style="border:1px solid #334155;">S/N</th><th style="border:1px solid #334155;">Cal: Due</th></tr>
+          <tr><td style="border:1px solid #334155; padding:2px;">${meta.eqItem || ''}</td><td style="border:1px solid #334155; padding:2px;">${meta.eqMake || ''}</td><td style="border:1px solid #334155; padding:2px;">${meta.eqSn || ''}</td><td style="border:1px solid #334155; padding:2px;">${meta.eqCalDue || ''}</td></tr>
         </table>
         <table style="width:100%; border-collapse:collapse; border:1px solid #334155; text-align:center;">
-          <tr style="background:#d9dde2;"><th colspan="4" style="padding:3px; border:1px solid #334155;">CONSUMABLES</th></tr>
-          <tr style="background:#f1f5f9;"><th style="border:1px solid #334155;">Item</th><th style="border:1px solid #334155;">Make</th><th style="border:1px solid #334155;">Batch No</th><th style="border:1px solid #334155;">Expiry Date</th></tr>
-          <tr><td style="border:1px solid #334155; padding:2px;">White Contrast Paint</td><td style="border:1px solid #334155; padding:2px;">${meta.consPaintMake}</td><td style="border:1px solid #334155; padding:2px;">${meta.consPaintBatch}</td><td style="border:1px solid #334155; padding:2px;">${meta.consPaintExp}</td></tr>
-          <tr><td style="border:1px solid #334155; padding:2px;">Black Magnetic Ink</td><td style="border:1px solid #334155; padding:2px;">${meta.consInkMake}</td><td style="border:1px solid #334155; padding:2px;">${meta.consInkBatch}</td><td style="border:1px solid #334155; padding:2px;">${meta.consInkExp}</td></tr>
+          <tr style="background:#234e4b; color:#ffffff;"><th colspan="4" style="padding:3px; border:1px solid #334155;">CONSUMABLES</th></tr>
+          <tr style="background:#f3ece9; color:#234e4b;"><th style="border:1px solid #334155;">Item</th><th style="border:1px solid #334155;">Make</th><th style="border:1px solid #334155;">Batch No</th><th style="border:1px solid #334155;">Expiry Date</th></tr>
+          <tr><td style="border:1px solid #334155; padding:2px;">White Contrast Paint</td><td style="border:1px solid #334155; padding:2px;">${meta.consPaintMake || ''}</td><td style="border:1px solid #334155; padding:2px;">${meta.consPaintBatch || ''}</td><td style="border:1px solid #334155; padding:2px;">${meta.consPaintExp || ''}</td></tr>
+          <tr><td style="border:1px solid #334155; padding:2px;">Black Magnetic Ink</td><td style="border:1px solid #334155; padding:2px;">${meta.consInkMake || ''}</td><td style="border:1px solid #334155; padding:2px;">${meta.consInkBatch || ''}</td><td style="border:1px solid #334155; padding:2px;">${meta.consInkExp || ''}</td></tr>
         </table>
       </div>
 
       <table style="width:100%; border-collapse:collapse; font-size:10.5px; border:1px solid #334155; margin-bottom:8px;">
         <tr>
-          <td style="background:#f1f5f9; font-weight:700; padding:3px 6px; border:1px solid #334155; width:15%;">MFI:</td>
-          <td style="padding:3px 6px; border:1px solid #334155; width:35%;">${meta.mfi}</td>
-          <td style="background:#f1f5f9; font-weight:700; padding:3px 6px; border:1px solid #334155; width:20%;">Surface Condition:</td>
-          <td style="padding:3px 6px; border:1px solid #334155;">${meta.surfaceCond}</td>
+          <td style="background:#f3ece9; color:#234e4b; font-weight:700; padding:3px 6px; border:1px solid #334155; width:15%;">MFI:</td>
+          <td style="padding:3px 6px; border:1px solid #334155; width:35%;">${meta.mfi || ''}</td>
+          <td style="background:#f3ece9; color:#234e4b; font-weight:700; padding:3px 6px; border:1px solid #334155; width:20%;">Surface Condition:</td>
+          <td style="padding:3px 6px; border:1px solid #334155;">${meta.surfaceCond || ''}</td>
         </tr>
         <tr>
-          <td style="background:#d9dde2; font-weight:700; padding:3px 6px; border:1px solid #334155;">Inspection Technique:</td>
-          <td colspan="3" style="padding:3px 6px; border:1px solid #334155;">${meta.technique}</td>
+          <td style="background:#f3ece9; color:#234e4b; font-weight:700; padding:3px 6px; border:1px solid #334155;">Inspection Technique:</td>
+          <td colspan="3" style="padding:3px 6px; border:1px solid #334155;">${meta.technique || ''}</td>
         </tr>
         <tr>
-          <td style="background:#d9dde2; font-weight:700; padding:3px 6px; border:1px solid #334155;">Inspected Areas:</td>
-          <td colspan="3" style="padding:3px 6px; border:1px solid #334155;">${meta.inspectedAreas}</td>
+          <td style="background:#f3ece9; color:#234e4b; font-weight:700; padding:3px 6px; border:1px solid #334155;">Inspected Areas:</td>
+          <td colspan="3" style="padding:3px 6px; border:1px solid #334155;">${meta.inspectedAreas || ''}</td>
         </tr>
       </table>
 
       <table style="width:100%; border-collapse:collapse; font-size:11px; margin-bottom:8px; border:1px solid #334155;">
         <tr>
-          <td style="background:#d9dde2; font-weight:700; padding:4px 6px; border:1px solid #334155; width:18%;">ITEM DESCRIPTION:</td>
-          <td style="padding:4px 6px; font-weight:700; border:1px solid #334155; width:38%; text-align:center;">${item.name || job.equipment}</td>
-          <td style="background:#d9dde2; font-weight:700; padding:4px 6px; border:1px solid #334155; width:18%;">IDENTIFICATION No.</td>
-          <td style="padding:4px 6px; font-weight:700; border:1px solid #334155; text-align:center; font-family:monospace;">${item.serialNo || 'AI-D2107195017'}</td>
+          <td style="background:#f3ece9; color:#234e4b; font-weight:700; padding:4px 6px; border:1px solid #334155; width:18%;">ITEM DESCRIPTION:</td>
+          <td style="padding:4px 6px; font-weight:700; border:1px solid #334155; width:38%; text-align:center;">${item.name || job.equipment || ''}</td>
+          <td style="background:#f3ece9; color:#234e4b; font-weight:700; padding:4px 6px; border:1px solid #334155; width:18%;">IDENTIFICATION No.</td>
+          <td style="padding:4px 6px; font-weight:700; border:1px solid #334155; text-align:center; font-family:monospace;">${item.serialNo || ''}</td>
         </tr>
       </table>
 
       <table style="width:100%; border-collapse:collapse; font-size:10.5px; border:1px solid #334155; margin-bottom:8px;">
         <thead>
-          <tr style="background:#f1f5f9;">
+          <tr style="background:#f3ece9; color:#234e4b;">
             <th style="padding:4px; border:1px solid #334155;">Data</th>
             <th style="padding:4px; border:1px solid #334155;">Measured Value</th>
             <th style="padding:4px; border:1px solid #334155;">Acceptance Limit (Min / Max)</th>
@@ -3194,10 +3188,10 @@ function generateInspectionReportPDF(jobId, itemIdx = 0, stageKey = 'ut_inspecti
         <tbody>
           ${rigRows.map(r => `
             <tr>
-              <td style="padding:4px; border:1px solid #334155;">${r.data}</td>
-              <td style="padding:4px; border:1px solid #334155; text-align:center;">${r.measured}</td>
-              <td style="padding:4px; border:1px solid #334155; text-align:center;">${r.limit}</td>
-              <td style="padding:4px; border:1px solid #334155; text-align:center;">${r.result}</td>
+              <td style="padding:4px; border:1px solid #334155;">${r.data || ''}</td>
+              <td style="padding:4px; border:1px solid #334155; text-align:center;">${r.measured || ''}</td>
+              <td style="padding:4px; border:1px solid #334155; text-align:center;">${r.limit || ''}</td>
+              <td style="padding:4px; border:1px solid #334155; text-align:center;">${r.result || ''}</td>
             </tr>
           `).join('')}
         </tbody>
@@ -3210,20 +3204,20 @@ function generateInspectionReportPDF(jobId, itemIdx = 0, stageKey = 'ut_inspecti
     <div style="background: #ffffff; color: #0f172a; padding: 20px; border-radius: 6px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
       ${commonHeaderHTML}
       ${bodySpecificHTML}
-      <div style="margin-top: 10px; font-size: 11px; border: 1px solid #334155; padding: 8px; background: #f8fafc;">
-        <strong>INSPECTION RESULT / COMMENTS:</strong> ${resultText}
+      <div style="margin-top: 10px; font-size: 11px; border: 1px solid #334155; padding: 8px; background: #faf7f5; min-height: 36px;">
+        <strong>INSPECTION RESULT / COMMENTS:</strong> ${(itemState.remark && itemState.remark.trim()) ? itemState.remark : ''}
       </div>
       <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; padding-top: 10px; border-top: 1px solid #cbd5e1; font-size: 10.5px;">
         <div>
-          <div><strong>Customer Name:</strong> ${meta.customerSignName}</div>
-          <div><strong>Position:</strong> ${meta.customerPosition}</div>
+          <div><strong>Customer Name:</strong> ${meta.customerSignName || ''}</div>
+          <div><strong>Position:</strong> ${meta.customerPosition || ''}</div>
         </div>
         <div style="text-align: center;">
-          <div style="font-family: 'Great Vibes', cursive; font-size: 22px; color: #0284c7;">Raj Kumar</div>
+          <div style="font-family: 'Great Vibes', cursive; font-size: 22px; color: #234e4b;">Raj Kumar</div>
           <div><strong>Inspected By:</strong> Raj Kumar (Inspector)</div>
         </div>
         <div style="text-align: center;">
-          <div style="font-family: 'Great Vibes', cursive; font-size: 22px; color: #0284c7;">David Miller</div>
+          <div style="font-family: 'Great Vibes', cursive; font-size: 22px; color: #234e4b;">David Miller</div>
           <div><strong>Reviewed By:</strong> David Miller (QA/QC Supervisor)</div>
         </div>
       </div>
