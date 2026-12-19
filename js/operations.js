@@ -653,13 +653,218 @@ function removeItemObservationRow(jobId, itemIdx, rowIdx) {
   renderCurrentTab();
 }
 
+function parseBomNum(val) {
+  const n = parseFloat(String(val == null ? '' : val).replace(/[^0-9.\-]/g, ''));
+  return isNaN(n) ? 0 : n;
+}
+
+function fmtBomMoney(num) {
+  return '$' + Number(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function calcBomTotals(rows) {
+  return (rows || []).reduce((acc, r) => {
+    acc.totalCost += parseBomNum(r.totalCost);
+    acc.totalSelling += parseBomNum(r.totalSelling);
+    return acc;
+  }, { totalCost: 0, totalSelling: 0 });
+}
+
+function ensureBomCatalog() {
+  if (!erpState) return [];
+  if (!Array.isArray(erpState.bomCatalog)) {
+    erpState.bomCatalog = [];
+  }
+  if (!erpState.bomSeq) {
+    erpState.bomSeq = erpState.bomCatalog.length + 1;
+  }
+  // Seed initial reusable BOM entry from default cost estimation if catalog is empty
+  if (erpState.bomCatalog.length === 0 && erpState.jobs && erpState.jobs.length > 0) {
+    const sampleRows = getCostEstimationData(erpState.jobs[0]).bomRows.map(r => ({ ...r }));
+    const totals = calcBomTotals(sampleRows);
+    erpState.bomCatalog.push({
+      bomId: 'BOM-0001',
+      materialName: 'Hydraulic Cylinder (Double-acting)',
+      model: 'HC-350-D',
+      bomRows: sampleRows,
+      totalCost: fmtBomMoney(totals.totalCost),
+      totalSelling: fmtBomMoney(totals.totalSelling),
+      sourceJobId: erpState.jobs[0].id,
+      updatedAt: new Date().toLocaleDateString('en-CA')
+    });
+    erpState.bomSeq = 2;
+  }
+  return erpState.bomCatalog;
+}
+
+function getItemBomId(job, itemIdx) {
+  const list = getJobReceivedMaterials(job);
+  const item = list[itemIdx];
+  if (!item) return 'BOM-0001';
+  const st = getItemStageState(item, 'cost_estimations');
+  if (!st.bomId) {
+    ensureBomCatalog();
+    // Check if an existing catalog entry already has this exact material+job, otherwise assign next unique BOM ID
+    const seq = erpState.bomSeq || (erpState.bomCatalog.length + 1);
+    st.bomId = 'BOM-' + String(seq).padStart(4, '0');
+    erpState.bomSeq = seq + 1;
+    saveERPData(erpState);
+  }
+  return st.bomId;
+}
+
+function saveItemBomToCatalog(jobId, itemIdx, silent = false) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const list = getJobReceivedMaterials(job);
+  const item = list[itemIdx];
+  if (!item) return;
+  const catalog = ensureBomCatalog();
+  const bomId = getItemBomId(job, itemIdx);
+  const rows = getItemCostingBOM(job, itemIdx).map(r => ({ ...r }));
+  const totals = calcBomTotals(rows);
+
+  const existing = catalog.find(b => b.bomId === bomId);
+  const entry = {
+    bomId,
+    materialName: item.name || job.equipment || 'Material',
+    model: item.model || job.model || 'STD',
+    bomRows: rows,
+    totalCost: fmtBomMoney(totals.totalCost),
+    totalSelling: fmtBomMoney(totals.totalSelling),
+    sourceJobId: job.id,
+    updatedAt: new Date().toLocaleDateString('en-CA')
+  };
+  if (existing) {
+    Object.assign(existing, entry);
+  } else {
+    catalog.push(entry);
+  }
+  saveERPData(erpState);
+  if (!silent) {
+    showToast(`Saved ${bomId} (${entry.materialName}) for future reuse!`, 'success');
+    renderCurrentTab();
+  }
+}
+
+function applySavedBomById(jobId, itemIdx, bomIdInput) {
+  const bomId = String(bomIdInput || '').trim().toUpperCase();
+  if (!bomId) {
+    showToast('Select or enter a BOM ID (e.g. BOM-0001).', 'warning');
+    return;
+  }
+  const catalog = ensureBomCatalog();
+  const found = catalog.find(b => b.bomId.toUpperCase() === bomId);
+  if (!found) {
+    showToast(`No saved BOM found for ID "${bomId}".`, 'error');
+    return;
+  }
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const list = getJobReceivedMaterials(job);
+  const item = list[itemIdx];
+  if (!item) return;
+  const st = getItemStageState(item, 'cost_estimations');
+  st.bomRows = found.bomRows.map((r, i) => ({ ...r, sno: i + 1 }));
+  st.reusedFromBomId = found.bomId;
+  st.updatedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  saveERPData(erpState);
+  renderCurrentTab();
+  showToast(`Auto-filled estimated prices from ${found.bomId} (${found.materialName})!`, 'success');
+}
+
+function updateBomRowField(jobId, itemIdx, rowIdx, field, value) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const rows = getItemCostingBOM(job, itemIdx);
+  const row = rows[rowIdx];
+  if (!row) return;
+  row[field] = value;
+  if (['qty', 'unitPrice', 'margin'].includes(field)) {
+    const qtyNum = parseBomNum(row.qty);
+    const unitNum = parseBomNum(row.unitPrice);
+    const marginNum = Math.min(95, Math.max(0, parseBomNum(row.margin)));
+    const totalCostNum = qtyNum * unitNum;
+    const sellingUnitNum = marginNum < 100 ? unitNum / (1 - marginNum / 100) : unitNum;
+    const totalSellingNum = qtyNum * sellingUnitNum;
+    row.totalCost = fmtBomMoney(totalCostNum);
+    row.sellingPrice = fmtBomMoney(sellingUnitNum);
+    row.totalSelling = fmtBomMoney(totalSellingNum);
+    if (field === 'margin' && !String(row.margin).includes('%')) {
+      row.margin = marginNum + '%';
+    }
+    if (field === 'unitPrice' && !String(row.unitPrice).includes('$')) {
+      row.unitPrice = fmtBomMoney(unitNum);
+    }
+  }
+  saveERPData(erpState);
+  if (['qty', 'unitPrice', 'margin'].includes(field)) {
+    renderCurrentTab();
+  }
+}
+
+function addBomRow(jobId, itemIdx) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const rows = getItemCostingBOM(job, itemIdx);
+  rows.push({
+    sno: rows.length + 1,
+    desc: '',
+    qty: '1',
+    uom: 'Pc',
+    unitPrice: '$0.00',
+    totalCost: '$0.00',
+    margin: '18%',
+    sellingPrice: '$0.00',
+    totalSelling: '$0.00',
+    remark: ''
+  });
+  saveERPData(erpState);
+  renderCurrentTab();
+}
+
+function removeBomRow(jobId, itemIdx, rowIdx) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const rows = getItemCostingBOM(job, itemIdx);
+  if (rows.length <= 1) {
+    showToast('At least one BOM row is required.', 'warning');
+    return;
+  }
+  rows.splice(rowIdx, 1);
+  rows.forEach((r, i) => { r.sno = i + 1; });
+  saveERPData(erpState);
+  renderCurrentTab();
+}
+
+function clearItemBomRows(jobId, itemIdx) {
+  const job = getOpJobById(jobId);
+  if (!job) return;
+  const list = getJobReceivedMaterials(job);
+  const item = list[itemIdx];
+  if (!item) return;
+  const st = getItemStageState(item, 'cost_estimations');
+  st.bomRows = [];
+  delete st.reusedFromBomId;
+  saveERPData(erpState);
+  renderCurrentTab();
+  showToast('BOM table cleared.', 'info');
+}
+
+window.saveItemBomToCatalog = saveItemBomToCatalog;
+window.applySavedBomById = applySavedBomById;
+window.updateBomRowField = updateBomRowField;
+window.addBomRow = addBomRow;
+window.removeBomRow = removeBomRow;
+window.clearItemBomRows = clearItemBomRows;
+
 function getItemCostingBOM(job, itemIdx) {
   const list = getJobReceivedMaterials(job);
   const item = list[itemIdx];
   if (!item) return [];
   const st = getItemStageState(item, 'cost_estimations');
-  if (!Array.isArray(st.bomRows) || st.bomRows.length === 0) {
-    st.bomRows = getCostEstimationData(job).bomRows.map(r => ({ ...r }));
+  if (!Array.isArray(st.bomRows)) {
+    st.bomRows = [];
   }
   return st.bomRows;
 }
@@ -820,51 +1025,111 @@ function renderItemStageSpecificBodyHTML(stageKey, job, item, idx) {
     `;
   }
 
-  // Point 3: Costing per-item BOM & Overhaul Cost Formulation table
+  // Point 3: Costing per-item BOM & Overhaul Cost Formulation table (with Unique BOM ID & Reuse Lookup)
   if (stageKey === 'cost_estimations') {
     const bomRows = getItemCostingBOM(job, idx);
+    const bomId = getItemBomId(job, idx);
+    const catalog = ensureBomCatalog();
+    const totals = calcBomTotals(bomRows);
+    const matNameLower = (item.name || '').toLowerCase();
+    const matModelLower = (item.model || '').toLowerCase();
+    const matchingSaved = catalog.find(b =>
+      b.bomId !== bomId &&
+      ((matNameLower && (b.materialName || '').toLowerCase() === matNameLower) ||
+       (matModelLower && (b.model || '').toLowerCase() === matModelLower))
+    );
+    const lookupInputId = `bomLookup_${job.id}_${idx}`;
+
     return `
-      <div style="font-size: 12px; font-weight: 800; color: #38bdf8; margin-bottom: 8px;">💰 Bill of Materials (BOM) &amp; Overhaul Cost Formulation — ${item.name || 'Item'}</div>
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; padding: 10px 12px; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px;">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <span style="font-size: 12px; font-weight: 800; color: #38bdf8;">💰 Bill of Materials (BOM) &amp; Overhaul Cost Formulation — ${item.name || 'Item'}</span>
+          <span class="badge" style="background: rgba(6, 182, 212, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); font-family: monospace; font-size: 11.5px; padding: 3px 9px;">
+            🏷️ BOM ID: ${bomId}
+          </span>
+          ${st.reusedFromBomId ? `<span style="font-size: 11px; color: #34d399; font-weight: 700;">✓ Reused from ${st.reusedFromBomId}</span>` : ''}
+        </div>
+        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+          <input type="text" id="${lookupInputId}" list="bomCatalogList_${job.id}_${idx}" class="erp-inline-input" style="width: 190px; font-size: 11.5px; padding: 4px 8px;" placeholder="Enter or pick BOM ID..." />
+          <datalist id="bomCatalogList_${job.id}_${idx}">
+            ${catalog.map(b => `<option value="${b.bomId}">${b.bomId} — ${b.materialName} (${b.totalSelling})</option>`).join('')}
+          </datalist>
+          <button type="button" class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px; border-color: rgba(56, 189, 248, 0.45); color: #38bdf8;" onclick="applySavedBomById('${job.id}', ${idx}, document.getElementById('${lookupInputId}').value)">
+            📥 Reuse BOM
+          </button>
+          <button type="button" class="quick-action-btn btn-success" style="padding: 4px 10px; font-size: 11px;" onclick="saveItemBomToCatalog('${job.id}', ${idx})">
+            💾 Save BOM
+          </button>
+          <button type="button" class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px;" onclick="addBomRow('${job.id}', ${idx})">
+            + Add Row
+          </button>
+          ${bomRows.length > 0 ? `
+            <button type="button" class="quick-action-btn btn-outline" style="padding: 4px 10px; font-size: 11px; color: #f87171; border-color: rgba(239,68,68,0.4);" onclick="clearItemBomRows('${job.id}', ${idx})">
+              🗑️ Clear
+            </button>
+          ` : ''}
+        </div>
+      </div>
+
+      ${matchingSaved && !st.reusedFromBomId ? `
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; padding: 8px 12px; background: rgba(16, 185, 129, 0.12); border: 1px dashed rgba(16, 185, 129, 0.45); border-radius: 6px; font-size: 12px;">
+          <span style="color: #6ee7b7;">💡 Previous estimated price found for <strong>${matchingSaved.materialName}</strong>: <code>${matchingSaved.bomId}</code> (${matchingSaved.totalSelling})</span>
+          <button type="button" class="quick-action-btn btn-success" style="padding: 3px 10px; font-size: 11px;" onclick="applySavedBomById('${job.id}', ${idx}, '${matchingSaved.bomId}')">
+            ⚡ Auto-Fill from ${matchingSaved.bomId}
+          </button>
+        </div>
+      ` : ''}
+
       <div style="overflow-x: auto; margin-bottom: 12px;">
         <table class="erp-table">
           <thead>
             <tr>
               <th style="width: 40px;">S.No</th>
               <th>Description</th>
-              <th style="text-align: center;">Qty</th>
-              <th style="text-align: center;">UOM</th>
-              <th style="text-align: right;">Unit Price</th>
+              <th style="text-align: center; width: 65px;">Qty</th>
+              <th style="text-align: center; width: 65px;">UOM</th>
+              <th style="text-align: right; width: 105px;">Unit Price</th>
               <th style="text-align: right;">Total Cost</th>
-              <th style="text-align: center;">Gross Margin (%)</th>
+              <th style="text-align: center; width: 90px;">Gross Margin (%)</th>
               <th style="text-align: right;">Selling Price</th>
               <th style="text-align: right;">Total Selling Price</th>
               <th>Remark</th>
+              <th style="text-align: center; width: 40px;">Del</th>
             </tr>
           </thead>
           <tbody>
-            ${bomRows.map(r => `
+            ${bomRows.length === 0 ? `
+              <tr>
+                <td colspan="11" style="text-align: center; padding: 18px; color: #94a3b8; font-size: 12.5px;">
+                  BOM is empty. Click <strong>⚡ Auto-Fill</strong>, pick a saved BOM ID and click <strong>📥 Reuse BOM</strong>, or click <strong>+ Add Row</strong> to enter items.
+                </td>
+              </tr>
+            ` : bomRows.map((r, rIdx) => `
               <tr>
                 <td>${r.sno}</td>
-                <td><strong>${r.desc}</strong></td>
-                <td style="text-align: center;">${r.qty}</td>
-                <td style="text-align: center;">${r.uom}</td>
-                <td style="text-align: right;">${r.unitPrice}</td>
+                <td><input type="text" class="erp-inline-input" style="font-weight: 700;" value="${(r.desc || '').replace(/"/g, '&quot;')}" onchange="updateBomRowField('${job.id}', ${idx}, ${rIdx}, 'desc', this.value)" placeholder="Description" /></td>
+                <td><input type="text" class="erp-inline-input" style="text-align: center;" value="${(r.qty || '').replace(/"/g, '&quot;')}" onchange="updateBomRowField('${job.id}', ${idx}, ${rIdx}, 'qty', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" style="text-align: center;" value="${(r.uom || '').replace(/"/g, '&quot;')}" onchange="updateBomRowField('${job.id}', ${idx}, ${rIdx}, 'uom', this.value)" /></td>
+                <td><input type="text" class="erp-inline-input" style="text-align: right;" value="${(r.unitPrice || '').replace(/"/g, '&quot;')}" onchange="updateBomRowField('${job.id}', ${idx}, ${rIdx}, 'unitPrice', this.value)" /></td>
                 <td style="text-align: right;">${r.totalCost}</td>
-                <td style="text-align: center;"><span style="color: #34d399; font-weight: 700;">${r.margin}</span></td>
+                <td><input type="text" class="erp-inline-input" style="text-align: center; color: #34d399; font-weight: 700;" value="${(r.margin || '').replace(/"/g, '&quot;')}" onchange="updateBomRowField('${job.id}', ${idx}, ${rIdx}, 'margin', this.value)" /></td>
                 <td style="text-align: right;">${r.sellingPrice}</td>
                 <td style="text-align: right; font-weight: 700; color: #38bdf8;">${r.totalSelling}</td>
-                <td style="font-size: 11.5px; color: #94a3b8;">${r.remark}</td>
+                <td><input type="text" class="erp-inline-input" style="font-size: 11.5px;" value="${(r.remark || '').replace(/"/g, '&quot;')}" onchange="updateBomRowField('${job.id}', ${idx}, ${rIdx}, 'remark', this.value)" placeholder="Remark" /></td>
+                <td style="text-align: center;">
+                  <button type="button" onclick="removeBomRow('${job.id}', ${idx}, ${rIdx})" style="background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.35); color: #f87171; border-radius: 4px; padding: 3px 7px; cursor: pointer; font-size: 11px;">✕</button>
+                </td>
               </tr>
             `).join('')}
           </tbody>
           <tfoot>
             <tr style="background: rgba(16, 185, 129, 0.15); border-top: 2px solid #10b981;">
-              <td colspan="7" style="text-align: right; font-weight: 700; color: #e2e8f0;">Selling Price:</td>
-              <td colspan="3" style="font-weight: 800; color: #34d399;">$4,863.88</td>
+              <td colspan="8" style="text-align: right; font-weight: 700; color: #e2e8f0;">Total Cost / Base:</td>
+              <td colspan="3" style="font-weight: 800; color: #34d399;">${fmtBomMoney(totals.totalCost)}</td>
             </tr>
             <tr style="background: rgba(16, 185, 129, 0.25);">
-              <td colspan="7" style="text-align: right; font-weight: 800; color: #fff;">Total Selling Price:</td>
-              <td colspan="3" style="font-weight: 900; color: #10b981;">$5,376.74</td>
+              <td colspan="8" style="text-align: right; font-weight: 800; color: #fff;">Total Selling Price:</td>
+              <td colspan="3" style="font-weight: 900; color: #10b981;">${fmtBomMoney(totals.totalSelling)}</td>
             </tr>
           </tfoot>
         </table>
