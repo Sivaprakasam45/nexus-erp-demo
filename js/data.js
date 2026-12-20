@@ -3,7 +3,7 @@
  * Implements strict Role-Based Access Control (RBAC) across 7 distinct personas.
  */
 
-const STORAGE_KEY = 'NEXUS_CAL_ERP_V3';
+const STORAGE_KEY = 'NEXUS_CAL_ERP_V4';
 
 // 11 Standard Unified ERP Modules (Calibration renamed to Asset)
 const COMMON_ERP_MODULES = [
@@ -17,7 +17,7 @@ const COMMON_ERP_MODULES = [
   { id: 'assets', num: '7', label: '7. Asset', icon: '🏭', badge: '', primaryRoles: ['admin'] },
   { id: 'settings', num: '8', label: '8. Setting', icon: '🛡️', badge: 'IMS', primaryRoles: ['admin'] },
   { id: 'confidentiality_doc', num: '9', label: '9. DMS', icon: '🔒', badge: 'Doc', primaryRoles: ['admin', 'qa_qc'] },
-  { id: 'calibration_equipment', num: '10', label: '10. Asset', icon: '📐', badge: 'ISO', primaryRoles: ['inspector', 'qa_qc', 'admin'] }
+  { id: 'calibration_equipment', num: '10', label: '10. Calibration Equipment', icon: '📐', badge: 'ISO', primaryRoles: ['inspector', 'qa_qc', 'admin'] }
 ];
 
 // Roles from Document.docx
@@ -185,10 +185,10 @@ const DEFAULT_DATA = {
     {
       id: 'ENQ-2026-091',
       date: '2026-11-23',
-      customer: 'Petro Energy Ltd',
-      contactPerson: 'Sarah Jenkins',
-      phone: '+1 555-8833',
-      email: 'sjenkins@petroenergy.com',
+      customer: 'Apex Precision Mfg Ltd',
+      contactPerson: 'Meera Nair',
+      phone: '+1 555-2410',
+      email: 'meera@apexprecision.example',
       equipmentName: 'High Pressure Valve Unit',
       equipmentType: 'Valve',
       equipment: 'High Pressure Valve Unit',
@@ -206,7 +206,7 @@ const DEFAULT_DATA = {
       id: 'J000245',
       receiptNo: 'ER000245',
       enquiryId: 'ENQ-2026-082',
-      customer: 'Metro Construction',
+      customer: 'Horizon Infrastructure Ltd',
       equipment: 'Directional Control Valve Block',
       manufacturer: 'Danfoss PVG',
       model: 'PVG-32-6Bank',
@@ -266,7 +266,7 @@ const DEFAULT_DATA = {
       assetId: 'AST-000125',
       serialNo: 'VLV-1187',
       description: 'Directional Control Valve Block PVG-32',
-      customer: 'Metro Construction',
+      customer: 'Horizon Infrastructure Ltd',
       manufacturer: 'Danfoss PVG',
       model: 'PVG-32-6Bank',
       capacity: '350 Bar / 120 LPM',
@@ -283,7 +283,7 @@ const DEFAULT_DATA = {
       assetId: 'AST-000126',
       serialNo: 'HP778321',
       description: 'Variable Displacement Piston Pump PVP333',
-      customer: 'Riverside Plant',
+      customer: 'Vertex Engineering Works',
       manufacturer: 'Parker Hannifin',
       model: 'PVP333',
       capacity: '280 Bar / 130 LPM',
@@ -300,7 +300,7 @@ const DEFAULT_DATA = {
       assetId: 'AST-000127',
       serialNo: 'HCY-9021',
       description: 'Heavy Duty Excavator Boom Cylinder',
-      customer: 'Summit Mining',
+      customer: 'Zenith Energy Systems',
       manufacturer: 'Caterpillar OEM',
       model: 'CYL-HD400',
       capacity: '400 Bar Working Pressure',
@@ -347,7 +347,7 @@ const DEFAULT_DATA = {
       {
         number: '1.0',
         title: 'Customer Proprietary Drawings & Equipment Specifications',
-        content: 'All instrument calibration drawings, tolerances, certificate templates, and operational telemetry furnished by clients (including ABC Mining Corp, Petro Energy LLC, Gulf Power) are protected trade secrets. No schematics or dimensions may be photographed or shared externally without written authorization from the Country Manager.'
+        content: 'All instrument calibration drawings, tolerances, certificate templates, and operational telemetry furnished by clients (including Apex Precision Mfg, Horizon Infrastructure, Vertex Engineering) are protected trade secrets. No schematics or dimensions may be photographed or shared externally without written authorization from the Country Manager.'
       },
       {
         number: '2.0',

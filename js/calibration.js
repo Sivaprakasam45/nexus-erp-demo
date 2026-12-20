@@ -112,9 +112,9 @@ function getCalState(job) {
       rev: 0,
       certNo: '',
       verifyToken: '',
-      jobRef: job.id || 'MR260957722',
+      jobRef: job.id || 'JOB-2026-001',
       customerName: job.customer || '',
-      customerAddress: 'Misfa, Muscat, S. O. Oman',
+      customerAddress: 'Plot 42, Industrial Tech Park, Sector 5',
       dateOfIssue: today,
       uutReceivedDate: today,
       instrumentType: tplName,
@@ -410,7 +410,7 @@ function calOpenRejectModal(jobId) {
   }
   document.getElementById('modalTitle').textContent = 'Reject Calibration Record';
   document.getElementById('modalBody').innerHTML = `
-    <p style="font-size:13px; color:#cbd5e1; margin-bottom:10px;">
+    <p style="font-size:13px; color:var(--text-main); margin-bottom:10px;">
       Rejecting sends the record back to the Inspector (<strong>${cal.inspectorName || 'Inspector'}</strong>). A remark is mandatory.
     </p>
     <label style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase;">Mandatory Rejection Remark *</label>
@@ -491,8 +491,8 @@ function calOpenRejectItemModal(jobId, itemIdx) {
   if (!item) return;
   document.getElementById('modalTitle').textContent = `Reject Equipment — ${item.instrumentName || item.itemId}`;
   document.getElementById('modalBody').innerHTML = `
-    <p style="font-size:13px; color:#cbd5e1; margin-bottom:10px;">
-      Rejecting <strong>${item.itemId}: ${item.instrumentName}</strong> (S/N: <code>${item.serialNo || '-'}</code>) returns the record to the Inspector (<strong>${cal.inspectorName || 'Inspector'}</strong>) for correction.
+    <p style="font-size:13px; color:var(--text-main); margin-bottom:10px;">
+      Rejecting <strong>${item.instrumentName || 'Equipment'}</strong> (S/N: <code>${item.serialNo || '-'}</code>) returns the record to the Inspector (<strong>${cal.inspectorName || 'Inspector'}</strong>) for correction.
     </p>
     <label style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase;">Mandatory Rejection Remark *</label>
     <textarea id="calRejectItemRemarkInput" class="erp-input" rows="3" style="width:100%; margin-top:6px;" placeholder="Enter reason for rejecting this equipment..." required></textarea>
@@ -527,7 +527,7 @@ function calConfirmRejectItem(jobId, itemIdx) {
   showToast(`${item.instrumentName} rejected and returned to Inspector.`, 'warning');
 }
 
-function calGenerateCertificate(jobId) {
+function calGenerateCertificate(jobId, itemIdx = null) {
   const job = getOpJobById(jobId);
   if (!job) return;
   const cal = getCalState(job);
@@ -543,7 +543,7 @@ function calGenerateCertificate(jobId) {
   if (cal.status !== 'Locked') {
     if (!cal.certNo) {
       const seq = erpState.calCertSeq || 1;
-      cal.certNo = 'C26097' + String(9400 + seq);
+      cal.certNo = 'CAL-2026-' + String(1000 + seq).padStart(4, '0');
       erpState.calCertSeq = seq + 1;
     }
     if (!cal.verifyToken) {
@@ -558,7 +558,7 @@ function calGenerateCertificate(jobId) {
     saveERPData(erpState);
     renderCurrentTab();
   }
-  openCalibrationCertificatePDF(jobId);
+  openCalibrationCertificatePDF(jobId, itemIdx);
 }
 
 function calCreateRevision(jobId) {
@@ -619,14 +619,14 @@ function renderQrSvgHTML(text, sizePx = 76) {
   return `<svg viewBox="0 0 ${n} ${n}" width="${sizePx}" height="${sizePx}" style="background:#fff; padding:3px; border:1px solid #cbd5e1; border-radius:4px;">${rects}</svg>`;
 }
 
-function openCalibrationCertificatePDF(jobId) {
+function openCalibrationCertificatePDF(jobId, itemIdx = null) {
   const job = getOpJobById(jobId);
   if (!job) return;
   const cal = getCalState(job);
   const stds = (cal.selectedStandards || []).map(id => (MASTER_STANDARDS || []).find(s => s.id === id)).filter(Boolean);
   const qrUrl = `${window.location.origin}${window.location.pathname}#verify=${cal.verifyToken || 'DEMO'}`;
 
-  const items = (cal.items && cal.items.length > 0) ? cal.items : [{
+  const allItems = (cal.items && cal.items.length > 0) ? cal.items : [{
     itemId: 'ITEM-1',
     instrumentName: cal.instrumentName,
     manufacturer: cal.manufacturer,
@@ -642,13 +642,19 @@ function openCalibrationCertificatePDF(jobId) {
     comments: cal.comments,
     qaStatus: cal.status === 'Approved' || cal.status === 'Locked' ? 'Approved' : 'Pending'
   }];
+  const isSingle = itemIdx !== null && itemIdx !== undefined && allItems[itemIdx];
+  const items = isSingle ? [allItems[itemIdx]] : allItems;
+  const displayCertNo = cal.certNo ? (isSingle ? `${cal.certNo}-${itemIdx + 1}` : cal.certNo) : 'PENDING';
+  const docTitle = isSingle ? `CALIBRATION CERTIFICATE` : `CALIBRATION CERTIFICATE &amp; FINAL INSPECTION REPORT`;
 
-  document.getElementById('modalTitle').textContent = `Final Inspection Report / Calibration Certificate - ${cal.certNo || 'Draft'}`;
+  document.getElementById('modalTitle').textContent = isSingle
+    ? `Calibration Certificate — ${items[0].instrumentName || 'Equipment'} (${displayCertNo})`
+    : `Final Inspection Report / Calibration Certificate - ${cal.certNo || 'Draft'}`;
   document.getElementById('modalBody').innerHTML = `
     <div style="background:#ffffff; color:#0f172a; padding:24px; border-radius:6px; font-family:'Segoe UI', Tahoma, sans-serif; font-size:11.5px;">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:12px;">
         <div>
-          <div style="font-size:20px; font-weight:900; letter-spacing:1px; color:#0f172a;">CALIBRATION CERTIFICATE &amp; FINAL INSPECTION REPORT</div>
+          <div style="font-size:20px; font-weight:900; letter-spacing:1px; color:#0f172a;">${docTitle}</div>
           <div style="font-size:11px; color:#475569;">NEXUS Accredited Calibration Laboratory (ISO/IEC 17025)</div>
         </div>
         <div style="text-align:right;">
@@ -659,12 +665,12 @@ function openCalibrationCertificatePDF(jobId) {
 
       <div style="display:grid; grid-template-columns:1.2fr 1fr; gap:12px; margin-bottom:12px;">
         <table style="width:100%; border-collapse:collapse; font-size:11px;">
-          <tr><td style="padding:2px 4px; color:#475569; width:36%;">Certificate No. :</td><td style="font-weight:800;">${cal.certNo || 'PENDING'}</td></tr>
+          <tr><td style="padding:2px 4px; color:#475569; width:36%;">Certificate No. :</td><td style="font-weight:800;">${displayCertNo}</td></tr>
           <tr><td style="padding:2px 4px; color:#475569;">Job Ref. :</td><td style="font-weight:700;">${cal.jobRef}</td></tr>
           <tr><td style="padding:2px 4px; color:#475569;">Customer:</td><td><strong>${cal.customerName}</strong><br>${cal.customerAddress || ''}</td></tr>
           <tr><td style="padding:2px 4px; color:#475569;">Test Temp. &amp; R.H:</td><td>${cal.testTempHumidity}</td></tr>
           <tr><td style="padding:2px 4px; color:#475569;">Test Location:</td><td>${cal.testLocation}</td></tr>
-          <tr><td style="padding:2px 4px; color:#475569;">Total Equipment:</td><td><strong>${items.length} Unit(s)</strong></td></tr>
+          <tr><td style="padding:2px 4px; color:#475569;">${isSingle ? 'Unit Under Test:' : 'Total Equipment:'}</td><td><strong>${isSingle ? (items[0].instrumentName || 'Instrument') : `${items.length} Unit(s)`}</strong></td></tr>
         </table>
         <div style="display:flex; flex-direction:column; align-items:flex-end; justify-content:space-between;">
           ${renderQrSvgHTML(qrUrl, 86)}
@@ -697,7 +703,7 @@ function openCalibrationCertificatePDF(jobId) {
       ${items.map((it, itIdx) => `
         <div style="border:1px solid #cbd5e1; border-radius:4px; padding:10px; margin-bottom:12px; page-break-inside:avoid;">
           <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #cbd5e1; padding-bottom:4px; margin-bottom:6px;">
-            <div style="font-weight:800; font-size:11.5px;">${itIdx + 1}. ${it.instrumentName || 'Instrument'} (${it.itemId || `ITEM-${itIdx + 1}`})</div>
+            <div style="font-weight:800; font-size:11.5px;">${itIdx + 1}. ${it.instrumentName || 'Instrument'}</div>
             <div style="font-size:10px; font-weight:700; color:${it.qaStatus === 'Approved' ? '#16a34a' : it.qaStatus === 'Rejected' ? '#dc2626' : '#475569'};">QC Status: ${it.qaStatus || 'Pending'}</div>
           </div>
           <table style="width:100%; border-collapse:collapse; font-size:10.5px; margin-bottom:8px;">
@@ -768,6 +774,7 @@ function openCalibrationCertificatePDF(jobId) {
   `;
   document.getElementById('modalFooter').innerHTML = `
     <button class="quick-action-btn btn-outline" onclick="closeModal()">Close</button>
+    ${isSingle && allItems.length > 1 ? `<button class="quick-action-btn btn-outline" onclick="openCalibrationCertificatePDF('${jobId}')">📄 All Equipment Report</button>` : ''}
     <button class="quick-action-btn btn-primary" onclick="window.print()">🖨️ Print / Save PDF</button>
   `;
   openModal();
@@ -788,7 +795,7 @@ function openCalLabelModal(jobId) {
   document.getElementById('modalTitle').textContent = `Print Calibration Label (${cal.certNo})`;
   document.getElementById('modalBody').innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap;">
-      <label style="font-size:12px; color:#cbd5e1; font-weight:700;">Label Size:
+      <label style="font-size:12px; color:var(--text-main); font-weight:700;">Label Size:
         <select class="erp-select" style="margin-left:8px;" onchange="updateCalField('${jobId}', 'labelSize', this.value); openCalLabelModal('${jobId}');">
           ${Object.entries(sizeMap).map(([k, v]) => `<option value="${k}" ${(cal.labelSize || '50x25') === k ? 'selected' : ''}>${v.label}</option>`).join('')}
         </select>
@@ -815,7 +822,7 @@ function openCalLabelModal(jobId) {
     </div>
 
     <div style="margin-top:14px;">
-      <div style="font-size:12px; font-weight:700; color:#cbd5e1; margin-bottom:6px;">Print Log (${(cal.printLog || []).length})</div>
+      <div style="font-size:12px; font-weight:700; color:var(--text-main); margin-bottom:6px;">Print Log (${(cal.printLog || []).length})</div>
       <div style="max-height:120px; overflow-y:auto; font-size:11.5px; color:#94a3b8;">
         ${(cal.printLog || []).length === 0 ? 'No prints recorded yet.' : cal.printLog.map((p, i) => `<div>#${cal.printLog.length - i} • ${p.who} • ${p.when} • Size: ${p.size}</div>`).join('')}
       </div>
@@ -926,8 +933,8 @@ function getCalInspectionHTML(job) {
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
           <span style="font-size:20px;">📐</span>
           <div>
-            <h4 style="margin:0; font-size:15px; font-weight:800; color:#f8fafc;">Calibration Inspection &amp; Certification</h4>
-            <div style="font-size:11.5px; color:#94a3b8;">Status: <strong style="color:#38bdf8;">${cal.status}</strong>${cal.rev ? ` • Rev ${cal.rev}` : ''}${cal.certNo ? ` • Cert: ${cal.certNo}` : ''}</div>
+            <h4 style="margin:0; font-size:15px; font-weight:800; color:var(--text-main);">Calibration Inspection &amp; Certification</h4>
+            <div style="font-size:11.5px; color:var(--text-muted);">Status: <strong style="color:#0284c7;">${cal.status}</strong>${cal.rev ? ` • Rev ${cal.rev}` : ''}${cal.certNo ? ` • Cert: ${cal.certNo}` : ''}</div>
           </div>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -952,13 +959,13 @@ function getCalInspectionHTML(job) {
       </div>
 
       ${cal.rejectionRemark ? `
-        <div style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.4); color:#fca5a5; padding:10px 14px; border-radius:8px; margin-bottom:14px; font-size:12.5px;">
+        <div style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.4); color:#b91c1c; padding:10px 14px; border-radius:8px; margin-bottom:14px; font-size:12.5px;">
           <strong>QA/QC Rejection Remark:</strong> ${cal.rejectionRemark}
         </div>
       ` : ''}
 
       <!-- Common Values (Shared Across All Equipment in This Job) -->
-      <div style="font-size: 12.5px; font-weight: 800; color: #38bdf8; margin-bottom: 8px;">📋 Common Inspection Details</div>
+      <div style="font-size: 12.5px; font-weight: 800; color: #0284c7; margin-bottom: 8px;">📋 Common Inspection Details</div>
       <div class="sheet-meta-grid" style="grid-template-columns: repeat(3, 1fr);">
         <div class="sheet-meta-item">
           <label>Customer Name *:</label>
@@ -970,7 +977,7 @@ function getCalInspectionHTML(job) {
         </div>
         <div class="sheet-meta-item">
           <label>Certificate No. (Auto on Generation):</label>
-          <div class="val" style="font-family:monospace; color:#38bdf8;">${cal.certNo || 'Auto-generated after QA approval'}</div>
+          <div class="val" style="font-family:monospace; color:#0284c7;">${cal.certNo || 'Auto-generated after QA approval'}</div>
         </div>
         <div class="sheet-meta-item">
           <label>Job Ref. / UUT Received Date:</label>
@@ -1000,18 +1007,18 @@ function getCalInspectionHTML(job) {
       </div>
 
       <!-- Master Reference Standards Selection (Expired Blocked) -->
-      <div style="margin: 16px 0; padding: 14px; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;">
-        <div style="font-size: 12.5px; font-weight: 800; color: #38bdf8; margin-bottom: 8px;">📐 Standards Used (Master List — Expired Standards Blocked)</div>
+      <div style="margin: 16px 0; padding: 14px; background: var(--card-surface, #faf7f5); border: 1px solid var(--border-color); border-radius: 8px;">
+        <div style="font-size: 12.5px; font-weight: 800; color: #0284c7; margin-bottom: 8px;">📐 Standards Used (Master List — Expired Standards Blocked)</div>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px;">
           ${(MASTER_STANDARDS || []).map(s => {
             const isExp = s.dueDate < calToday();
             const chk = (cal.selectedStandards || []).includes(s.id);
             return `
-              <label style="display:flex; align-items:flex-start; gap:8px; padding:8px 10px; border-radius:6px; border:1px solid ${isExp ? 'rgba(239,68,68,0.4)' : 'rgba(255,255,255,0.1)'}; background:${isExp ? 'rgba(239,68,68,0.08)' : 'rgba(255,255,255,0.02)'}; cursor:pointer; font-size:12px;">
+              <label style="display:flex; align-items:flex-start; gap:8px; padding:8px 10px; border-radius:6px; border:1px solid ${isExp ? 'rgba(239,68,68,0.4)' : 'var(--border-color)'}; background:${isExp ? 'rgba(239,68,68,0.08)' : '#ffffff'}; cursor:pointer; font-size:12px;">
                 <input type="checkbox" ${dis} ${chk ? 'checked' : ''} onchange="toggleCalStandard('${job.id}', '${s.id}', this.checked)" />
                 <div>
-                  <div style="font-weight:700; color:${isExp ? '#f87171' : '#f8fafc'};">${s.name} ${isExp ? '(EXPIRED)' : ''}</div>
-                  <div style="font-size:11px; color:#94a3b8;">S/N: ${s.serialNo} • Due: ${s.dueDate}</div>
+                  <div style="font-weight:700; color:${isExp ? '#dc2626' : 'var(--text-main)'};">${s.name} ${isExp ? '(EXPIRED)' : ''}</div>
+                  <div style="font-size:11px; color:var(--text-muted);">S/N: ${s.serialNo} • Due: ${s.dueDate}</div>
                 </div>
               </label>
             `;
@@ -1022,7 +1029,7 @@ function getCalInspectionHTML(job) {
       <!-- Equipment-Wise Calibration Inspection Accordions -->
       <div id="calItemsAccordionContainer" style="margin: 16px 0;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-          <div style="font-size: 12.5px; font-weight: 800; color: #38bdf8;">🔬 Equipment-Wise Calibration Inspection (${(cal.items || []).length} Equipment)</div>
+          <div style="font-size: 12.5px; font-weight: 800; color: #0284c7;">🔬 Equipment-Wise Calibration Inspection (${(cal.items || []).length} Equipment)</div>
           <div style="display:flex; gap:6px;">
             <button type="button" class="quick-action-btn btn-outline" style="padding:3px 10px; font-size:11px;" onclick="toggleAllItemAccordions('calItemsAccordionContainer', true)">Expand All</button>
             <button type="button" class="quick-action-btn btn-outline" style="padding:3px 10px; font-size:11px;" onclick="toggleAllItemAccordions('calItemsAccordionContainer', false)">Collapse All</button>
@@ -1043,25 +1050,24 @@ function getCalInspectionHTML(job) {
               <div class="item-accordion-card ${idx === 0 ? 'expanded' : ''}" id="${accId}">
                 <div class="item-accordion-header" onclick="toggleItemAccordion('${accId}')">
                   <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                    <span class="badge" style="background:rgba(56,189,248,0.18); color:#38bdf8; font-weight:800;">${item.itemId || `ITEM-${idx + 1}`}</span>
-                    <strong style="font-size:13px; color:#f8fafc;">${item.instrumentName || 'Instrument'}</strong>
-                    <span style="font-size:11.5px; color:#94a3b8;">S/N: <code>${item.serialNo || '-'}</code> • Type: ${item.instrumentType || '-'}</span>
+                    <strong style="font-size:13px; color:var(--text-main);">${item.instrumentName || 'Instrument'}</strong>
+                    <span style="font-size:11.5px; color:var(--text-muted);">S/N: <code>${item.serialNo || '-'}</code> • Type: ${item.instrumentType || '-'}</span>
                   </div>
                   <div style="display:flex; align-items:center; gap:10px;">
                     <span style="font-size:11px; font-weight:800; color:${qaColor};">${qaLabel}</span>
                     <span style="font-size:11px; font-weight:800; color:${summaryColor};">${summaryLabel}</span>
-                    <span class="acc-chevron" style="font-size:11px; color:#94a3b8;">▼</span>
+                    <span class="acc-chevron" style="font-size:11px; color:var(--text-muted);">▼</span>
                   </div>
                 </div>
                 <div class="item-accordion-body">
                   ${item.qaRemark ? `
-                    <div style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.4); color:#fca5a5; padding:8px 12px; border-radius:6px; margin-bottom:12px; font-size:12px;">
+                    <div style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.4); color:#b91c1c; padding:8px 12px; border-radius:6px; margin-bottom:12px; font-size:12px;">
                       <strong>QC Rejection Remark (${item.qaReviewer || 'QA/QC'}):</strong> ${item.qaRemark}
                     </div>
                   ` : ''}
                   ${cal.status === 'Submitted' && isQa ? `
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 12px; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.25); border-radius:6px; margin-bottom:12px;">
-                      <span style="font-size:12px; font-weight:700; color:#cbd5e1;">QA/QC Equipment Review (${item.itemId || `ITEM-${idx + 1}`}): <strong style="color:${qaColor};">${qaSt}</strong></span>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 12px; background:rgba(2,132,199,0.08); border:1px solid rgba(2,132,199,0.25); border-radius:6px; margin-bottom:12px;">
+                      <span style="font-size:12px; font-weight:700; color:var(--text-main);">QA/QC Equipment Review (${item.instrumentName || 'Equipment'}): <strong style="color:${qaColor};">${qaSt}</strong></span>
                       <div style="display:flex; gap:8px;">
                         <button type="button" class="btn-red-action" style="padding:5px 10px; font-size:11.5px;" onclick="calOpenRejectItemModal('${job.id}', ${idx})">✕ Reject Equipment</button>
                         <button type="button" class="quick-action-btn btn-success" style="padding:5px 10px; font-size:11.5px;" onclick="calQaApproveItem('${job.id}', ${idx})">✓ Approve Equipment</button>
@@ -1104,7 +1110,7 @@ function getCalInspectionHTML(job) {
                   </div>
 
                   <div style="margin: 12px 0;">
-                    <div style="font-size: 12px; font-weight: 800; color: #38bdf8; margin-bottom: 6px;">📊 Test Results (Deviation &amp; Pass/Fail Auto-Calculated)</div>
+                    <div style="font-size: 12px; font-weight: 800; color: #0284c7; margin-bottom: 6px;">📊 Test Results (Deviation &amp; Pass/Fail Auto-Calculated)</div>
                     <div style="overflow-x: auto;">
                       <table class="erp-table">
                         <thead>
@@ -1151,6 +1157,9 @@ function getCalInspectionHTML(job) {
                     <label>Inspector Observations / Comments:</label>
                     <textarea class="erp-inline-textarea" rows="2" ${dis} onchange="updateCalItemField('${job.id}', ${idx}, 'comments', this.value)" placeholder="Enter calibration observations or comments for this equipment...">${item.comments || ''}</textarea>
                   </div>
+                  <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid var(--border-color);">
+                    <button type="button" class="quick-action-btn btn-primary" style="padding:6px 14px; font-size:12px; background: linear-gradient(135deg, #0ea5e9, #0284c7); color: #ffffff; border: none; font-weight: 700;" onclick="openCalibrationCertificatePDF('${job.id}', ${idx})">📜 Equipment Calibration Certificate</button>
+                  </div>
                 </div>
               </div>
             `;
@@ -1159,9 +1168,9 @@ function getCalInspectionHTML(job) {
       </div>
 
       <!-- Audit Trail -->
-      <div style="margin-top: 16px; padding: 12px 14px; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;">
-        <div style="font-size: 12px; font-weight: 800; color: #cbd5e1; margin-bottom: 8px;">🕒 Audit Trail (${(cal.auditTrail || []).length} events)</div>
-        <div style="max-height: 140px; overflow-y: auto; font-size: 11.5px; color: #94a3b8; display:flex; flex-direction:column; gap:4px;">
+      <div style="margin-top: 16px; padding: 12px 14px; background: var(--card-surface, #faf7f5); border: 1px solid var(--border-color); border-radius: 8px;">
+        <div style="font-size: 12px; font-weight: 800; color: var(--text-main); margin-bottom: 8px;">🕒 Audit Trail (${(cal.auditTrail || []).length} events)</div>
+        <div style="max-height: 140px; overflow-y: auto; font-size: 11.5px; color: var(--text-muted); display:flex; flex-direction:column; gap:4px;">
           ${(cal.auditTrail || []).map(a => `
             <div>• <strong>${a.action}</strong> — ${a.user} (${a.role}) • ${a.at}${a.remark ? ` — <em>${a.remark}</em>` : ''}</div>
           `).join('')}

@@ -23,11 +23,11 @@
 // 1. STAGE & SUB-TAB ARCHITECTURE (ISSUE 5)
 // ==========================================
 const NDT_METHOD_STAGES = [
-  { id: 'ut_inspection', code: 'UT', title: 'UT', fullTitle: 'Ultrasonic Testing (UT)', icon: '📡' },
-  { id: 'mpi_inspection', code: 'MPI', title: 'MPI', fullTitle: 'Magnetic Particle Inspection (MPI)', icon: '🧲' },
-  { id: 'lpt_inspection', code: 'LPT', title: 'LPT', fullTitle: 'Liquid Penetrant Testing (LPT)', icon: '🧪' },
-  { id: 'ht_inspection', code: 'HT', title: 'HT', fullTitle: 'Hardness Testing (HT)', icon: '🔨' },
-  { id: 'rt_inspection', code: 'RT', title: 'RT', fullTitle: 'Radiographic Testing (RT)', icon: '☢️' }
+  { id: 'ut_inspection', code: 'DIM', title: 'DIM', fullTitle: 'Dimensional Calibration (DIM)', icon: '📏' },
+  { id: 'mpi_inspection', code: 'PRS', title: 'PRS', fullTitle: 'Pressure & Vacuum Calibration (PRS)', icon: '⏲️' },
+  { id: 'lpt_inspection', code: 'TRQ', title: 'TRQ', fullTitle: 'Torque & Force Calibration (TRQ)', icon: '🔧' },
+  { id: 'ht_inspection', code: 'TMP', title: 'TMP', fullTitle: 'Thermal / Temperature Calibration (TMP)', icon: '🌡️' },
+  { id: 'rt_inspection', code: 'ELC', title: 'ELC', fullTitle: 'Electrical & Flow Calibration (ELC)', icon: '⚡' }
 ];
 
 function isNdtInspectionStage(stageKey) {
@@ -522,19 +522,19 @@ function getDefaultNdtObservations(stageKey) {
   const m = getNdtMethodMeta(stageKey);
   const defaults = {
     ut_inspection: [
-      { part: 'Weld Seam / Parent Plate (UT)', findings: 'Scanned with 2.25 MHz 60° angle beam probe on IIW V1 calibration block. No reportable planar defects; max echo 18% DAC.', recType: 'REUSE', recDetail: 'Accept per ASME V' }
+      { part: 'Linear / Bore Reference Points (DIM)', findings: 'Verified against NABL-traceable Gauge Block Set and Caliper Checker across 0–300 mm range. Max deviation ±0.01 mm.', recType: 'PASS', recDetail: 'Within ISO 17025 Tolerance' }
     ],
     mpi_inspection: [
-      { part: 'Weld Cap & HAZ (MPI)', findings: 'AC/DC electromagnetic yoke lift test passed (4.5 kg). Wet fluorescent suspension under 1200 lux UV; zero linear indications.', recType: 'REUSE', recDetail: 'Accept' }
+      { part: 'Ascending / Descending Pressure Points (PRS)', findings: 'Tested on Dead Weight Tester up to 400 Bar. Hysteresis and repeatability within ±0.5 Bar.', recType: 'PASS', recDetail: 'Within Tolerance' }
     ],
     lpt_inspection: [
-      { part: 'Machined Surface & Nozzle Weld (LPT)', findings: 'Solvent-removable visible dye penetrant applied; 15 min dwell time. No bleed-out or linear surface cracks observed.', recType: 'REUSE', recDetail: 'Accept' }
+      { part: '20% / 60% / 100% Full Scale Torque (TRQ)', findings: 'Verified on Digital Torque Analyzer at 40, 120, and 200 Nm. Deviation within ±1.2%.', recType: 'PASS', recDetail: 'Within Tolerance' }
     ],
     ht_inspection: [
-      { part: 'Weld Metal / HAZ / Base Metal (HT)', findings: 'Leeb / Brinell hardness readings: 168 HB, 172 HB, 170 HB (avg 170 HB). Within permissible 225 HB limit.', recType: 'REUSE', recDetail: 'Accept' }
+      { part: 'Thermal Reference & Stability Check (TMP)', findings: 'Checked at ambient (20 ± 2)°C and controlled bath points. Deviation within ±0.5°C.', recType: 'PASS', recDetail: 'Within Tolerance' }
     ],
     rt_inspection: [
-      { part: 'Circumferential Butt Weld (RT)', findings: 'SWSI X-ray exposure, IQI sensitivity 2-2T achieved, film density 2.45. Minor isolated porosity within ASME Sec VIII limit.', recType: 'REUSE', recDetail: 'Accept' }
+      { part: 'Zero / Span & Repeatability Verification (ELC)', findings: 'As-found and as-left readings verified against master reference standard; zero drift within limits.', recType: 'PASS', recDetail: 'Within Tolerance' }
     ]
   };
   return (defaults[stageKey] || defaults.ut_inspection).map(r => ({ ...r }));
@@ -2174,7 +2174,7 @@ function getCostEstimationData(job) {
       { label: 'Receiving Date:', value: '24-Nov-2026' },
       { label: 'Client Receipt No:', value: safeJob.customerReceiptNo || 'CRN-88219' },
       { label: 'Sales Person:', value: safeJob.salesPerson || 'David Miller' },
-      { label: 'Client Name:', value: safeJob.customer || 'Riverside Plant' },
+      { label: 'Client Name:', value: safeJob.customer || 'Vertex Engineering Works' },
       { label: 'Client Reference:', value: safeJob.clientReference || 'PO-REF-2026-991' },
       { label: 'Job Description:', value: safeJob.jobDescription || 'Heavy Duty Hydraulic Cylinder 350-Bar Overhaul' },
       { label: 'Scope:', value: safeJob.scope || 'Overhaul, hard chroming, rod replacement, precision honing & hydro-testing' },
@@ -2652,7 +2652,7 @@ function getOpStepThirdPartyHTML(job) {
             <div>
               <h4 style="margin: 0; font-size: 14px; color: var(--text-main); font-weight: 700;">Witness Certificate #BV-2026-9912</h4>
               <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">
-                Surveyor: R. Dupont • Verified 350-bar holding pressure and NDT liquid penetrant testing records.
+                Surveyor: R. Dupont • Verified calibration standards, traceability, and inspection records.
               </p>
             </div>
           </div>
@@ -3334,10 +3334,10 @@ function openNewJobCardModal() {
         <div>
           <label style="display: block; font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px; margin-bottom: 6px;">Customer Name:</label>
           <select id="newJobCustomer" class="erp-select" style="width: 100%;" required>
-            <option value="ABC Mining Corp">ABC Mining Corp</option>
-            <option value="Petro Energy LLC">Petro Energy LLC</option>
-            <option value="Gulf Power Station">Gulf Power Station</option>
-            <option value="Marine Offshore Heavy">Marine Offshore Heavy</option>
+            <option value="Meridian Industrial Labs">Meridian Industrial Labs</option>
+            <option value="Apex Precision Mfg Ltd">Apex Precision Mfg Ltd</option>
+            <option value="Horizon Infrastructure Ltd">Horizon Infrastructure Ltd</option>
+            <option value="Vertex Engineering Works">Vertex Engineering Works</option>
           </select>
         </div>
 
@@ -3529,7 +3529,7 @@ function openStageReportModal(stageKey, jobId) {
   const remarksVal = stageKey === 'dismantling'
     ? (job.dismantlingRemarks || 'Piston rod scored at 450mm mark. Honing and new induction hardened rod required.')
     : (stageKey === 'initial_inspection'
-      ? (job.inspectionRemarks || 'NDT penetrant testing completed.')
+      ? (job.inspectionRemarks || 'Calibration inspection completed.')
       : (job.technicianRemarks || 'Need approval'));
 
   title.textContent = `${stageTitle} Report Preview`;
@@ -3679,7 +3679,7 @@ function openFullJobReportModal(jobId) {
       <div class="clean-report-title">
         <div>
           <div style="font-size: 20px; font-weight: 800; color: #0284c7;">NEXUS FULL JOB LIFECYCLE REPORT</div>
-          <div style="font-size: 11px; color: #64748b; font-weight: normal; margin-top: 2px;">Comprehensive Technical & Overhaul Audit</div>
+          <div style="font-size: 11px; color: #64748b; font-weight: normal; margin-top: 2px;">Comprehensive Calibration &amp; Inspection Lifecycle Audit</div>
         </div>
         <div style="text-align: right; font-size: 11px; color: #475569; font-weight: normal;">
           Job No: <strong style="color: #0284c7;">${job.id}</strong><br>
@@ -3757,27 +3757,27 @@ function openFullJobReportModal(jobId) {
       </table>
 
       <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin: 14px 0 6px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">
-        2. NDT METHOD PROGRESSION SUMMARY:
+        2. CALIBRATION DISCIPLINE PROGRESSION SUMMARY:
       </div>
       <table class="clean-report-table">
         <tbody>
           ${NDT_METHOD_STAGES.map(m => {
             const done = getJobCompletedStages(job).has(m.id);
             const cnt = getStageItemSummaryCounts(job, m.id);
-            return `<tr><td class="label-col">${m.icon} ${m.fullTitle}</td><td class="val-col">${done ? '<strong style="color:#16a34a;">✓ Completed</strong>' : '<strong style="color:#0284c7;">In Progress</strong>'} • ${cnt.total} Material(s) • ${cnt.passed + cnt.completed} Verified</td></tr>`;
+            return `<tr><td class="label-col">${m.icon} ${m.fullTitle}</td><td class="val-col">${done ? '<strong style="color:#16a34a;">✓ Completed</strong>' : '<strong style="color:#0284c7;">In Progress</strong>'} • ${cnt.total} Equipment • ${cnt.passed + cnt.completed} Verified</td></tr>`;
           }).join('')}
         </tbody>
       </table>
 
-      <!-- Live NDT Inspection Observations across all 5 methods -->
+      <!-- Live Calibration Inspection Observations across all 5 disciplines -->
       <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin: 14px 0 6px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">
-        3. NDT INSPECTION OBSERVATIONS &amp; RECOMMENDATIONS (UT, MPI, LPT, HT, RT):
+        3. CALIBRATION INSPECTION OBSERVATIONS &amp; RECOMMENDATIONS (DIM, PRS, TRQ, TMP, ELC):
       </div>
       <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 14px; border: 1px solid #cbd5e1;">
         <thead>
           <tr style="background: #f1f5f9;">
-            <th style="padding: 5px; border: 1px solid #cbd5e1;">Method</th>
-            <th style="padding: 5px; border: 1px solid #cbd5e1;">Material / Component</th>
+            <th style="padding: 5px; border: 1px solid #cbd5e1;">Discipline</th>
+            <th style="padding: 5px; border: 1px solid #cbd5e1;">Equipment / Reference</th>
             <th style="padding: 5px; border: 1px solid #cbd5e1;">Findings / Observation</th>
             <th style="padding: 5px; border: 1px solid #cbd5e1;">Result / Recommendation</th>
           </tr>
@@ -3790,7 +3790,7 @@ function openFullJobReportModal(jobId) {
                 <td style="padding: 5px; border: 1px solid #cbd5e1; font-weight:700; text-align:center;">${m.code}</td>
                 <td style="padding: 5px; border: 1px solid #cbd5e1; font-weight:600;">${obs.part}</td>
                 <td style="padding: 5px; border: 1px solid #cbd5e1;">${obs.findings}</td>
-                <td style="padding: 5px; border: 1px solid #cbd5e1; font-weight:700; color:${obs.recType === 'REPLACE' || obs.recType === 'REJECT' ? '#dc2626' : (obs.recType === 'REUSE' || obs.recType === 'ACCEPT' ? '#16a34a' : '#0284c7')};">${obs.recType}${obs.recDetail ? ` (${obs.recDetail})` : ''}</td>
+                <td style="padding: 5px; border: 1px solid #cbd5e1; font-weight:700; color:${obs.recType === 'REPLACE' || obs.recType === 'REJECT' || obs.recType === 'FAIL' ? '#dc2626' : (obs.recType === 'REUSE' || obs.recType === 'ACCEPT' || obs.recType === 'PASS' ? '#16a34a' : '#0284c7')};">${obs.recType}${obs.recDetail ? ` (${obs.recDetail})` : ''}</td>
               </tr>
             `).join('');
           }).join('')}

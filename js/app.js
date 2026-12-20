@@ -853,7 +853,7 @@ function getTechnicianConsoleHTML() {
     model: 'HD-Custom',
     serialNo: '2026-HC-8912',
     serialNumber: '2026-HC-8912',
-    customer: 'ABC Mining Corp',
+    customer: 'Meridian Industrial Labs',
     status: 'In Progress'
   };
 
@@ -2616,7 +2616,7 @@ function openNewEnquiryModal() {
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
           <div>
             <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Customer name:</label>
-            <input type="text" id="mCust" class="erp-input" value="Avhha Mining Ltd" style="width: 100%; margin-top: 4px;" required>
+            <input type="text" id="mCust" class="erp-input" value="Meridian Industrial Labs" style="width: 100%; margin-top: 4px;" required>
           </div>
           <div>
             <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Contact number:</label>
@@ -2765,7 +2765,7 @@ function openReceiveEquipmentModal() {
       <div class="form-grid">
         <div class="form-group"><label>Receipt No</label><input type="text" value="ER000250" readonly></div>
         <div class="form-group"><label>Customer Inward DN</label><input type="text" id="mDN" value="DN-CUST-8812"></div>
-        <div class="form-group"><label>Customer</label><input type="text" id="mRCust" value="Riverside Plant"></div>
+        <div class="form-group"><label>Customer</label><input type="text" id="mRCust" value="Vertex Engineering Works"></div>
         <div class="form-group"><label>Equipment</label><input type="text" id="mREquip" value="Pressure Gauge"></div>
         <div class="form-group"><label>Serial Number</label><input type="text" id="mRSerial" value="HP778321"></div>
         <div class="form-group col-span-2"><label>Remarks</label><textarea rows="2">Received on pallet with customer DN attached.</textarea></div>
@@ -3408,7 +3408,7 @@ function openRegisterAssetModal() {
       <div class="form-group"><label>Asset ID</label><input type="text" id="mAssetId" value="${assetId}" readonly></div>
       <div class="form-group"><label>Serial Number</label><input type="text" id="mAssetSerial" value="SN-${Date.now().toString().slice(-5)}"></div>
       <div class="form-group"><label>Equipment Description</label><input type="text" id="mAssetDesc" placeholder="e.g. Pressure Gauge 400-Bar" value="Pressure Gauge 400-Bar"></div>
-      <div class="form-group"><label>Customer / Owner</label><input type="text" id="mAssetCustomer" placeholder="e.g. Riverside Plant" value="Riverside Plant"></div>
+      <div class="form-group"><label>Customer / Owner</label><input type="text" id="mAssetCustomer" placeholder="e.g. Vertex Engineering Works" value="Vertex Engineering Works"></div>
     </div>
   `;
   footer.innerHTML = `
