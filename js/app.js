@@ -7,7 +7,7 @@ let erpState = (typeof getERPData === 'function') ? getERPData() : null;
 if (typeof window !== 'undefined') window.erpState = erpState;
 let currentTab = 'dashboard';
 let currentFilter = 'all';
-let currentOpStep = 'ut_inspection';
+let currentOpStep = 'receiving';
 let selectedOpJobId = 'J000248';
 let currentJobStageFilter = 'all';
 let currentTodoFilter = 'all';
@@ -46,8 +46,8 @@ function checkAuthAndInitialize() {
       erpState.currentUser = erpState.users ? erpState.users[0] : null;
     }
 
-    const currentRoleKey = (erpState.currentUser && erpState.currentUser.roleKey) ? erpState.currentUser.roleKey : 'operations_manager';
-    const roleConfig = (erpState.rbac && erpState.rbac[currentRoleKey]) ? erpState.rbac[currentRoleKey] : erpState.rbac['operations_manager'];
+    const currentRoleKey = (erpState.currentUser && erpState.currentUser.roleKey) ? erpState.currentUser.roleKey : 'admin';
+    const roleConfig = (erpState.rbac && erpState.rbac[currentRoleKey]) ? erpState.rbac[currentRoleKey] : erpState.rbac['admin'];
 
     initRoleSwitcher();
     renderSidebarForActiveRole();
@@ -63,15 +63,23 @@ function checkAuthAndInitialize() {
     renderCurrentTab();
     updateTopbarNotifications();
   }
+
+  // Public QR verification without login (#verify=TOKEN)
+  if (typeof window !== 'undefined' && window.location.hash && window.location.hash.startsWith('#verify=')) {
+    const token = window.location.hash.replace('#verify=', '').trim();
+    if (token && typeof openPublicQrVerifyModal === 'function') {
+      setTimeout(() => openPublicQrVerifyModal(token), 100);
+    }
+  }
 }
 
-// Unified ERP Sidebar Builder - Common Navigation across all 9 core modules (From Design Sketch)
+// Unified ERP Sidebar Builder - Common Navigation across all modules
 function renderSidebarForActiveRole() {
   const navContainer = document.getElementById('sidebarNavContainer');
   if (!navContainer) return;
 
   const roleKey = erpState.currentUser.roleKey;
-  const roleConfig = erpState.rbac[roleKey] || erpState.rbac['workshop_manager'];
+  const roleConfig = erpState.rbac[roleKey] || erpState.rbac['admin'];
   const modules = erpState.commonModules || COMMON_ERP_MODULES;
 
   navContainer.innerHTML = `
@@ -193,7 +201,7 @@ function updateUserHeader() {
 // Permission Gate Checker
 function hasPermission(permissionKey) {
   const roleKey = erpState.currentUser.roleKey;
-  if (roleKey === 'administrator' || roleKey === 'operations_manager' || roleKey === 'level3') return true;
+  if (roleKey === 'admin') return true;
   const roleConfig = erpState.rbac[roleKey];
   return roleConfig && (roleConfig.permissions.includes('full_system_access') || roleConfig.permissions.includes(permissionKey));
 }
@@ -290,9 +298,9 @@ function renderCurrentTab() {
   // Route to the appropriate view
   let viewHTML = '';
   switch (currentTab) {
-    // Workshop Manager Views
+    // Lab Manager Views
     case 'dashboard':
-      viewHTML = getWorkshopDashboardHTML();
+      viewHTML = getLabDashboardHTML();
       break;
     case 'operations':
       viewHTML = getOperationsModuleHTML();
@@ -378,7 +386,7 @@ function renderCurrentTab() {
       break;
 
     default:
-      viewHTML = getWorkshopDashboardHTML();
+      viewHTML = getLabDashboardHTML();
   }
 
   container.innerHTML = rbacStripHTML + viewHTML;
@@ -393,8 +401,8 @@ function formatPermissionTag(p) {
 // 3. ROLE-SPECIFIC VIEWS IMPLEMENTATION
 // ==========================================
 
-// 3A. WORKSHOP MANAGER DASHBOARD
-function getWorkshopDashboardHTML() {
+// 3A. LAB MANAGER DASHBOARD
+function getLabDashboardHTML() {
   const totalJobs = erpState.jobs.length;
   const pendingJobs = erpState.jobs.filter(j => j.status.includes('Pending') || j.status.includes('Assessment') || j.status.includes('Assigned')).length;
   const ongoingJobs = erpState.jobs.filter(j => j.status.includes('Progress') || j.status.includes('Production')).length;
@@ -405,7 +413,7 @@ function getWorkshopDashboardHTML() {
   return `
     <div class="page-header">
       <div>
-        <h2>Workshop Operations & Capacity Control</h2>
+        <h2>Lab Operations & Capacity Control</h2>
         <p>Live overhaul pipeline, technician bay throughput, and inspection bottlenecks.</p>
       </div>
       <div style="display: flex; gap: 10px;">
@@ -529,15 +537,15 @@ function getWorkshopDashboardHTML() {
         <div style="display: flex; flex-direction: column; gap: 10px;">
           ${(() => {
             const dynamicItems = [];
-            (erpState.enquiries || []).filter(e => e.status === 'Handed over to Workshop').forEach(e => {
+            (erpState.enquiries || []).filter(e => e.status === 'Handed over to Lab').forEach(e => {
               dynamicItems.push(`
                 <div class="urgent-action-item">
                   <div class="urgent-num">${dynamicItems.length + 1}.</div>
                   <div style="flex: 1;">
-                    <strong>Enquiry #${idLinkHTML(e.id, 'enquiry')} - Handed Over to Workshop</strong>
-                    <p style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">${e.customer} • ${e.equipment}. Pending Workshop Manager acceptance.</p>
+                    <strong>Enquiry #${idLinkHTML(e.id, 'enquiry')} - Handed Over to Lab</strong>
+                    <p style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">${e.customer} • ${e.equipment}. Pending Lab Manager acceptance.</p>
                   </div>
-                  <button class="quick-action-btn btn-success" style="padding: 4px 10px; font-size: 11px;" onclick="workshopAcceptEnquiry('${e.id}')">✓ Accept →</button>
+                  <button class="quick-action-btn btn-success" style="padding: 4px 10px; font-size: 11px;" onclick="labAcceptEnquiry('${e.id}')">✓ Accept →</button>
                 </div>
               `);
             });
@@ -589,10 +597,10 @@ function getWorkshopDashboardHTML() {
       </div>
     </div>
 
-    <!-- Incoming Workshop Enquiries Assessment Queue -->
+    <!-- Incoming Lab Enquiries Assessment Queue -->
     <div class="content-card" style="margin-bottom: 22px;">
       <div class="card-header">
-        <h3>📥 Incoming Enquiries for Workshop Assessment</h3>
+        <h3>📥 Incoming Enquiries for Lab Assessment</h3>
         <span style="font-size: 12px; color: var(--cyan);">Accept / Reject Handovers &amp; Review Lead Tech Inspections</span>
       </div>
       <div class="table-responsive">
@@ -603,11 +611,11 @@ function getWorkshopDashboardHTML() {
               <th>Customer</th>
               <th>Equipment</th>
               <th>Status</th>
-              <th>Workshop Manager Action</th>
+              <th>Lab Manager Action</th>
             </tr>
           </thead>
           <tbody>
-            ${(erpState.enquiries || []).filter(e => ['Handed over to Workshop', 'Workshop Accepted', 'Workshop Rejected', 'Workshop Inprogress', 'Inspection Submitted to Manager'].includes(e.status)).map(enq => `
+            ${(erpState.enquiries || []).filter(e => ['Handed over to Lab', 'Lab Accepted', 'Lab Rejected', 'Lab Inprogress', 'Inspection Submitted to Manager'].includes(e.status)).map(enq => `
               <tr>
                 <td>${idLinkHTML(enq.id, 'enquiry')}</td>
                 <td><strong>${enq.customer}</strong></td>
@@ -615,11 +623,11 @@ function getWorkshopDashboardHTML() {
                 <td><span class="status-pill ${getStatusClass(enq.status)}">${enq.status}</span></td>
                 <td>
                   <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                    ${enq.status === 'Handed over to Workshop' ? `
-                      <button class="quick-action-btn btn-success" style="padding: 3px 9px; font-size: 11px;" onclick="workshopAcceptEnquiry('${enq.id}')">✓ Workshop Accepted</button>
-                      <button class="quick-action-btn btn-danger" style="padding: 3px 9px; font-size: 11px;" onclick="workshopRejectEnquiry('${enq.id}')">✕ Workshop Rejected</button>
+                    ${enq.status === 'Handed over to Lab' ? `
+                      <button class="quick-action-btn btn-success" style="padding: 3px 9px; font-size: 11px;" onclick="labAcceptEnquiry('${enq.id}')">✓ Lab Accepted</button>
+                      <button class="quick-action-btn btn-danger" style="padding: 3px 9px; font-size: 11px;" onclick="labRejectEnquiry('${enq.id}')">✕ Lab Rejected</button>
                     ` : ''}
-                    ${['Workshop Accepted', 'Workshop Inprogress'].includes(enq.status) ? `
+                    ${['Lab Accepted', 'Lab Inprogress'].includes(enq.status) ? `
                       <button class="quick-action-btn btn-outline" style="padding: 3px 9px; font-size: 11px;" onclick="selectedOpJobId='${enq.jobNo || enq.id}'; switchTab('operations');">⚙️ Assess in Operations ➔</button>
                     ` : ''}
                     ${enq.status === 'Inspection Submitted to Manager' ? `
@@ -628,7 +636,7 @@ function getWorkshopDashboardHTML() {
                   </div>
                 </td>
               </tr>
-            `).join('') || `<tr><td colspan="5" style="text-align:center; color:#64748b;">No enquiries pending workshop assessment.</td></tr>`}
+            `).join('') || `<tr><td colspan="5" style="text-align:center; color:#64748b;">No enquiries pending lab assessment.</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -637,7 +645,7 @@ function getWorkshopDashboardHTML() {
     <!-- Active Jobs Table -->
     <div class="content-card">
       <div class="card-header">
-        <h3>⚡ Active Workshop Jobs (Manager Allocation View)</h3>
+        <h3>⚡ Active Lab Jobs (Manager Allocation View)</h3>
         <span style="font-size: 12px; color: var(--cyan);">Full Manager Permissions Active</span>
       </div>
       <div class="table-responsive">
@@ -659,7 +667,7 @@ function getWorkshopDashboardHTML() {
               <tr>
                 <td>${idLinkHTML(j.id, 'job')}</td>
                 <td>${j.customer || 'Client'}</td>
-                <td>${j.equipment || 'Hydraulic Component'}</td>
+                <td>${j.equipment || 'Calibration Instrument'}</td>
                 <td><code>${j.serialNo || j.serialNumber || 'SN-8912'}</code></td>
                 <td style="color: #34d399; font-weight: 600;">${j.leadTechnician || j.technician || 'Raj Kumar'}</td>
                 <td><span class="status-pill ${getStatusClass(j.status)}">${j.status || 'In Progress'}</span></td>
@@ -841,7 +849,7 @@ function getTechnicianConsoleHTML() {
   const activeJobId = selectedOpJobId || (allJobs[0] ? allJobs[0].id : 'J000248');
   const myJob = allJobs.find(j => j.id === activeJobId) || allJobs[0] || {
     id: 'J000248',
-    equipment: 'Hydraulic Cylinder Overhaul',
+    equipment: 'Calibration Instrument',
     model: 'HD-Custom',
     serialNo: '2026-HC-8912',
     serialNumber: '2026-HC-8912',
@@ -859,7 +867,7 @@ function getTechnicianConsoleHTML() {
   return `
     <div class="page-header">
       <div>
-        <h2>Lead Technician Workshop Console (Job Bay)</h2>
+        <h2>Lead Technician Lab Console (Job Bay)</h2>
         <p>Active bay workbench, 3-stage dismantling & cleaning logs, torque assembly specs, and 350-Bar test rig calibration.</p>
       </div>
       <div style="display: flex; gap: 10px; align-items: center;">
@@ -1012,7 +1020,8 @@ function getSalesDashboardHTML() {
               <th>Enquiry Ref</th>
               <th>Customer</th>
               <th>Sales Person</th>
-              <th>Equipment</th>
+              <th>Equipment Name</th>
+              <th>Equipment Type</th>
               <th>Serial Number</th>
               <th>Status</th>
               <th>Sales Action</th>
@@ -1024,7 +1033,8 @@ function getSalesDashboardHTML() {
                 <td>${idLinkHTML(enq.id, 'enquiry')}</td>
                 <td><strong>${enq.customer}</strong></td>
                 <td>${enq.contactPerson}</td>
-                <td>${enq.equipment}</td>
+                <td>${enq.equipmentName || enq.equipment || '-'}</td>
+                <td>${enq.equipmentType || '-'}</td>
                 <td><code>${enq.serialNo}</code></td>
                 <td><span class="status-pill ${getStatusClass(enq.status)}">${enq.status}</span></td>
                 <td>
@@ -1399,8 +1409,8 @@ function getReportsModuleHTML() {
   return `
     <div class="page-header">
       <div>
-        <h2>Executive & Workshop Operations Reports</h2>
-        <p>Weekly workshop status and monthly enquiry-to-job conversion funnels.</p>
+        <h2>Executive & Lab Operations Reports</h2>
+        <p>Weekly lab status and monthly enquiry-to-job conversion funnels.</p>
       </div>
       <div style="display: flex; gap: 10px;">
         <button class="quick-action-btn btn-outline" onclick="triggerEmailReportAlert()">📧 Email Management Report</button>
@@ -1410,7 +1420,7 @@ function getReportsModuleHTML() {
 
     <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px;">
       <div class="content-card">
-        <div class="card-header"><h3>📅 Weekly Workshop Status</h3></div>
+        <div class="card-header"><h3>📅 Weekly Lab Status</h3></div>
         <p style="font-size: 12.5px; line-height: 1.8;">Active: <strong>${erpState.jobs.length + 143}</strong><br>In Assembly: <strong>6</strong><br>Completed This Week: <strong>8</strong><br>Awaiting Parts: <strong>3</strong></p>
         <button class="quick-action-btn btn-outline" style="width: 100%; margin-top: 10px;" onclick="downloadCSVReport('weekly')">Download CSV</button>
       </div>
@@ -1419,6 +1429,43 @@ function getReportsModuleHTML() {
         <div class="card-header"><h3>📈 Monthly Conversion Funnel</h3></div>
         <p style="font-size: 12.5px; line-height: 1.8;">Enquiries: <strong>48</strong><br>Inspections: <strong>42 (87.5%)</strong><br>Quotes Sent: <strong>39 (81.2%)</strong><br>Jobs Won: <strong style="color: #34d399;">30 (62.5%)</strong></p>
         <button class="quick-action-btn btn-outline" style="width: 100%; margin-top: 10px;" onclick="downloadCSVReport('monthly')">Export Conversion</button>
+      </div>
+    </div>
+
+    <div class="content-card" style="margin-top: 20px;">
+      <div class="card-header">
+        <h3>📄 Final Inspection &amp; Calibration Reports</h3>
+      </div>
+      <div class="table-responsive">
+        <table class="erp-table">
+          <thead>
+            <tr>
+              <th>Job ID</th>
+              <th>Customer</th>
+              <th>Equipment</th>
+              <th>Inspection Status</th>
+              <th>Certificate No.</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${(erpState.jobs || []).map(j => {
+              const cal = (typeof getCalState === 'function') ? getCalState(j) : (j.calData || {});
+              return `
+                <tr>
+                  <td>${idLinkHTML(j.id, 'job')}</td>
+                  <td><strong>${j.customer || '-'}</strong></td>
+                  <td>${j.equipment || (cal && cal.instrumentName) || '-'}</td>
+                  <td><span class="status-pill">${(cal && cal.status) || j.status || 'Draft'}</span></td>
+                  <td><code>${(cal && cal.certNo) || 'Pending'}</code></td>
+                  <td>
+                    <button class="quick-action-btn btn-primary" style="padding: 4px 10px; font-size: 11.5px;" onclick="openCalibrationCertificatePDF('${j.id}')">📄 Final Inspection Report</button>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
       </div>
     </div>
   `;
@@ -1891,7 +1938,7 @@ function openAddCalibrationModal() {
   const body = document.getElementById('modalBody');
   const footer = document.getElementById('modalFooter');
 
-  title.textContent = "Register New Workshop Calibration Instrument";
+  title.textContent = "Register New Lab Calibration Instrument";
   body.innerHTML = `
     <form id="addCalibrationForm" onsubmit="saveNewCalibrationInstrument(event)" style="font-size: 13px;">
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
@@ -1951,8 +1998,8 @@ function openAddCalibrationModal() {
           <input type="date" id="newCalDate" class="erp-input" value="2026-11-28" style="width: 100%;" required>
         </div>
         <div>
-          <label style="display:block; font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 4px;">WORKSHOP LOCATION:</label>
-          <input type="text" id="newCalLoc" class="erp-input" value="Workshop Test Rig Bay #1" style="width: 100%;" required>
+          <label style="display:block; font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 4px;">LAB LOCATION:</label>
+          <input type="text" id="newCalLoc" class="erp-input" value="Lab Test Rig Bay #1" style="width: 100%;" required>
         </div>
       </div>
 
@@ -2057,16 +2104,16 @@ function showToast(message, type = 'info') {
 }
 
 function getRoleNotifications() {
-  const roleKey = (erpState && erpState.currentUser) ? erpState.currentUser.roleKey : 'operations_manager';
+  const roleKey = (erpState && erpState.currentUser) ? erpState.currentUser.roleKey : 'admin';
   const all = (erpState && Array.isArray(erpState.notifications)) ? erpState.notifications : [];
-  if (roleKey === 'administrator' || roleKey === 'operations_manager') return all;
+  if (roleKey === 'admin') return all;
   return all.filter(n => !n.targetRole || n.targetRole === roleKey);
 }
 
 function getRoleTodos() {
-  const roleKey = (erpState && erpState.currentUser) ? erpState.currentUser.roleKey : 'operations_manager';
+  const roleKey = (erpState && erpState.currentUser) ? erpState.currentUser.roleKey : 'admin';
   const all = (erpState && Array.isArray(erpState.todoList)) ? erpState.todoList : (typeof DEFAULT_DATA !== 'undefined' ? DEFAULT_DATA.todoList : []);
-  if (roleKey === 'administrator' || roleKey === 'operations_manager') return all;
+  if (roleKey === 'admin') return all;
   return all.filter(t => !t.roleKey || t.roleKey === roleKey);
 }
 
@@ -2214,7 +2261,7 @@ function renderTodoList() {
     if (typeof window !== 'undefined') window.erpState = erpState;
   }
   let list = (erpState && erpState.todoList) ? erpState.todoList : (typeof DEFAULT_DATA !== 'undefined' ? DEFAULT_DATA.todoList : []);
-  const currentRole = (erpState && erpState.currentUser) ? erpState.currentUser.roleKey : 'workshop_manager';
+  const currentRole = (erpState && erpState.currentUser) ? erpState.currentUser.roleKey : 'lab_manager';
 
   if (currentTodoFilter === 'mine') {
     list = list.filter(t => t.roleKey === currentRole);
@@ -2309,8 +2356,7 @@ function jumpToTodoStep(jobRef, stepKey, targetTab) {
   currentTab = destTab;
   if (jobRef) selectedOpJobId = jobRef;
   if (destTab === 'operations') {
-    const validNdt = (typeof isNdtInspectionStage === 'function') && isNdtInspectionStage(stepKey);
-    currentOpStep = validNdt ? stepKey : 'ut_inspection';
+    currentOpStep = (stepKey === 'receiving' || stepKey === 'cal_inspection') ? stepKey : 'cal_inspection';
   }
   closeTodoPanel();
 
@@ -2454,18 +2500,14 @@ function handleAuthLogin(e) {
   let foundUser = users.find(u => u.email && u.email.toLowerCase() === email);
 
   if (!foundUser) {
-    if (email.includes('level3') || email.includes('nair')) {
-      foundUser = users.find(u => u.roleKey === 'level3');
-    } else if (email.includes('sale') || email.includes('alex')) {
-      foundUser = users.find(u => u.roleKey === 'salesperson');
-    } else if (email.includes('account') || email.includes('maya')) {
-      foundUser = users.find(u => u.roleKey === 'accounts');
-    } else if (email.includes('tech') || email.includes('chen')) {
-      foundUser = users.find(u => u.roleKey === 'level1_tech');
-    } else if (email.includes('inspect') || email.includes('raj')) {
-      foundUser = users.find(u => u.roleKey === 'level2_inspector');
-    } else if (email.includes('admin') || email.includes('marcus')) {
-      foundUser = users.find(u => u.roleKey === 'administrator');
+    if (email.includes('qa')) {
+      foundUser = users.find(u => u.roleKey === 'qa_qc');
+    } else if (email.includes('auth')) {
+      foundUser = users.find(u => u.roleKey === 'authorized_person');
+    } else if (email.includes('client')) {
+      foundUser = users.find(u => u.roleKey === 'client_public');
+    } else if (email.includes('inspect')) {
+      foundUser = users.find(u => u.roleKey === 'inspector');
     } else {
       foundUser = users[0];
     }
@@ -2599,8 +2641,8 @@ function openNewEnquiryModal() {
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
           <div>
-            <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Serial number:</label>
-            <input type="text" id="mSerial" class="erp-input" value="Thiabjk" style="width: 100%; margin-top: 4px;" required>
+            <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Equipment name:</label>
+            <input type="text" id="mEquipName" class="erp-input" value="" placeholder="Enter equipment name..." style="width: 100%; margin-top: 4px;" required>
           </div>
           <div>
             <label style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Equipment type:</label>
@@ -2619,6 +2661,11 @@ function openNewEnquiryModal() {
           </div>
         </div>
 
+        <div style="margin-bottom: 12px;">
+          <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Serial number:</label>
+          <input type="text" id="mSerial" class="erp-input" value="Thiabjk" style="width: 100%; margin-top: 4px;" required>
+        </div>
+
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
           <div>
             <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Manufacturer:</label>
@@ -2631,7 +2678,7 @@ function openNewEnquiryModal() {
         </div>
 
         <div style="margin-bottom: 12px;">
-          <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Customer complaint:</label>
+          <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Remarks:</label>
           <textarea id="mComp" class="erp-input" rows="2" style="width: 100%; margin-top: 4px;" required>Repair</textarea>
         </div>
 
@@ -2658,10 +2705,11 @@ function handleNewEnquirySave() {
   const sales = document.getElementById('mSales').value;
   const priority = document.getElementById('mPriority').value;
   const serial = document.getElementById('mSerial').value;
+  const equipName = document.getElementById('mEquipName').value;
   const equipType = document.getElementById('mEquipType').value;
   const manufacturer = document.getElementById('mManufacturer').value;
   const model = document.getElementById('mModel').value;
-  const complaint = document.getElementById('mComp').value;
+  const remarks = document.getElementById('mComp').value;
   const targetDate = document.getElementById('mTargetDate').value;
 
   const newEnq = {
@@ -2673,30 +2721,34 @@ function handleNewEnquirySave() {
     priority: priority,
     serialNo: serial,
     serialNumber: serial,
-    equipment: equipType,
+    equipmentName: equipName,
+    equipmentType: equipType,
+    equipment: equipName || equipType,
     manufacturer: manufacturer,
     model: model,
-    complaint: complaint,
-    problem: complaint,
+    remarks: remarks,
+    complaint: remarks,
+    problem: remarks,
     targetDate: targetDate,
     status: 'Enquiry Created',
     date: new Date().toISOString().slice(0, 10)
   };
 
   erpState.enquiries.unshift(newEnq);
+  saveERPData(erpState);
   pushWorkflowEvent({
     targetRole: 'sales',
     title: `New Enquiry Created: ${enqId}`,
-    desc: `${cust} (${equipType}) logged. Handover to Workshop when ready for assessment.`,
+    desc: `${cust} (${equipType}) logged. Handover to Lab when ready for assessment.`,
     type: 'info',
     tab: 'sales',
     jobRef: enqId,
-    todoTitle: `Handover ${enqId} to Workshop`,
+    todoTitle: `Handover ${enqId} to Lab`,
     todoSubtitle: `${cust} • ${equipType}. Forward for technical assessment.`,
     todoPriority: 'High'
   });
   closeModal();
-  showToast(`Enquiry ${enqId} created! Handover to Workshop for technical assessment before converting to Job.`, 'success');
+  showToast(`Enquiry ${enqId} created! Handover to Lab for technical assessment before converting to Job.`, 'success');
 
   currentTab = 'sales';
   renderSidebarForActiveRole();
@@ -2714,7 +2766,7 @@ function openReceiveEquipmentModal() {
         <div class="form-group"><label>Receipt No</label><input type="text" value="ER000250" readonly></div>
         <div class="form-group"><label>Customer Inward DN</label><input type="text" id="mDN" value="DN-CUST-8812"></div>
         <div class="form-group"><label>Customer</label><input type="text" id="mRCust" value="Riverside Plant"></div>
-        <div class="form-group"><label>Equipment</label><input type="text" id="mREquip" value="Hydraulic Pump"></div>
+        <div class="form-group"><label>Equipment</label><input type="text" id="mREquip" value="Pressure Gauge"></div>
         <div class="form-group"><label>Serial Number</label><input type="text" id="mRSerial" value="HP778321"></div>
         <div class="form-group col-span-2"><label>Remarks</label><textarea rows="2">Received on pallet with customer DN attached.</textarea></div>
       </div>
@@ -2746,7 +2798,7 @@ function handleInwardReceiveSave() {
 function openJobAssignModal(jobId) {
   enforcePermission('assign_technician', () => {
     const jobs = (erpState && erpState.jobs) ? erpState.jobs : [];
-    const activeJob = jobs.find(j => j.id === jobId) || jobs[0] || { id: jobId || 'J000248', customer: 'Client', equipment: 'Hydraulic Equipment', leadTechnician: 'Raj Kumar' };
+    const activeJob = jobs.find(j => j.id === jobId) || jobs[0] || { id: jobId || 'J000248', customer: 'Client', equipment: 'Calibration Instrument', leadTechnician: 'Raj Kumar' };
     const title = document.getElementById('modalTitle');
     const body = document.getElementById('modalBody');
     const footer = document.getElementById('modalFooter');
@@ -3046,14 +3098,15 @@ function openEnquiryDetailModal(enqId) {
       <div class="detail-kv-item"><label>Enquiry Date</label><div class="val">${record.date || record.createdDate || '-'}</div></div>
       <div class="detail-kv-item"><label>Sales Representative</label><div class="val">${record.salesPerson || record.salesperson || 'Alex Turner'}</div></div>
       <div class="detail-kv-item"><label>Target Completion</label><div class="val">${record.targetDate || 'Pending Confirmation'}</div></div>
-      <div class="detail-kv-item"><label>Equipment Type</label><div class="val">${record.equipment || '-'}</div></div>
+      <div class="detail-kv-item"><label>Equipment Name</label><div class="val">${record.equipmentName || record.equipment || '-'}</div></div>
+      <div class="detail-kv-item"><label>Equipment Type</label><div class="val">${record.equipmentType || record.equipment || '-'}</div></div>
       <div class="detail-kv-item"><label>Manufacturer &amp; Model</label><div class="val">${[record.manufacturer, record.model].filter(Boolean).join(' / ') || '-'}</div></div>
       <div class="detail-kv-item"><label>Serial Number</label><div class="val"><code>${record.serialNo || record.serialNumber || '-'}</code></div></div>
     </div>
 
     <div style="background: rgba(255,255,255,0.03); border: 1px solid #e2d8d3; border-radius: 8px; padding: 12px 14px; margin-bottom: 16px;">
-      <div style="font-size: 10.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">Reported Issue / Scope of Enquiry</div>
-      <div style="font-size: 13px; color: var(--text-main); margin-top: 4px; line-height: 1.5;">${record.complaint || record.problem || 'Standard inspection and overhaul required.'}</div>
+      <div style="font-size: 10.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">Remarks</div>
+      <div style="font-size: 13px; color: var(--text-main); margin-top: 4px; line-height: 1.5;">${record.remarks || record.complaint || record.problem || 'Standard calibration and inspection required.'}</div>
     </div>
 
     ${linkedReceipt ? `
@@ -3066,7 +3119,7 @@ function openEnquiryDetailModal(enqId) {
     ` : ''}
 
     ${linkedJob ? `
-      <div class="detail-section-title">⚙️ Linked Workshop Service Job</div>
+      <div class="detail-section-title">⚙️ Linked Lab Service Job</div>
       <div class="detail-kv-grid">
         <div class="detail-kv-item"><label>Linked Job ID</label><div class="val">${idLinkHTML(linkedJob.id, 'job')}</div></div>
         <div class="detail-kv-item"><label>Current Stage / Status</label><div class="val">${linkedJob.stage || linkedJob.status || 'In Progress'}</div></div>
@@ -3078,7 +3131,7 @@ function openEnquiryDetailModal(enqId) {
   footer.innerHTML = `
     <button class="quick-action-btn btn-outline" onclick="closeModal()">Close</button>
     ${enq && enq.status === 'Equipment Arrived' ? `
-      <button class="quick-action-btn btn-success" onclick="handoverToWorkshop('${enq.id}'); closeModal();">Handover to Workshop ➔</button>
+      <button class="quick-action-btn btn-success" onclick="handoverToLab('${enq.id}'); closeModal();">Handover to Lab ➔</button>
     ` : ''}
     ${linkedJob ? `
       <button class="quick-action-btn btn-primary" onclick="openJobDetailModal('${linkedJob.id}')">View Job ${linkedJob.id} ➔</button>
@@ -3354,7 +3407,7 @@ function openRegisterAssetModal() {
     <div class="form-grid">
       <div class="form-group"><label>Asset ID</label><input type="text" id="mAssetId" value="${assetId}" readonly></div>
       <div class="form-group"><label>Serial Number</label><input type="text" id="mAssetSerial" value="SN-${Date.now().toString().slice(-5)}"></div>
-      <div class="form-group"><label>Equipment Description</label><input type="text" id="mAssetDesc" placeholder="e.g. Hydraulic Cylinder 350-Bar" value="Hydraulic Cylinder 350-Bar"></div>
+      <div class="form-group"><label>Equipment Description</label><input type="text" id="mAssetDesc" placeholder="e.g. Pressure Gauge 400-Bar" value="Pressure Gauge 400-Bar"></div>
       <div class="form-group"><label>Customer / Owner</label><input type="text" id="mAssetCustomer" placeholder="e.g. Riverside Plant" value="Riverside Plant"></div>
     </div>
   `;
@@ -3404,22 +3457,23 @@ function adjustStockModal(code) {
   });
 }
 
-function handoverToWorkshop(enqId) {
-  enforcePermission('handover_to_workshop', () => {
-    showToast(`Enquiry ${enqId} handed over digitally to Workshop Manager!`, 'success');
+function handoverToLab(enqId) {
+  enforcePermission('handover_to_lab', () => {
+    showToast(`Enquiry ${enqId} handed over digitally to Lab Manager!`, 'success');
     const enq = erpState.enquiries.find(e => e.id === enqId);
-    if (enq) enq.status = 'Handed over to Workshop';
+    if (enq) enq.status = 'Handed over to Lab';
     pushWorkflowEvent({
-      targetRole: 'workshop_manager',
-      title: `New Workshop Handover: ${enqId}`,
-      desc: `${enq ? enq.customer : 'Customer'} (${enq ? enq.equipment : 'Equipment'}) awaiting Workshop Manager acceptance.`,
+      targetRole: 'lab_manager',
+      title: `New Lab Handover: ${enqId}`,
+      desc: `${enq ? enq.customer : 'Customer'} (${enq ? enq.equipment : 'Equipment'}) awaiting Lab Manager acceptance.`,
       type: 'urgent',
       tab: 'dashboard',
       jobRef: enqId,
       todoTitle: `Accept or Reject Handover (${enqId})`,
-      todoSubtitle: `${enq ? enq.customer : 'Client'} • Review in Workshop Dashboard & pass to Lead Tech.`,
+      todoSubtitle: `${enq ? enq.customer : 'Client'} • Review in Lab Dashboard & pass to Lead Tech.`,
       todoPriority: 'Urgent'
     });
+    saveERPData(erpState);
     renderCurrentTab();
   });
 }
@@ -3438,29 +3492,29 @@ function convertQuoteToJob(jobId) {
 function getAllowedEnquiryNextStatuses(currentStatus, roleKey) {
   const st = currentStatus || 'Enquiry Created';
   const salesTransitions = {
-    'Enquiry Created': ['Handed over to Workshop', 'On Hold / Cancelled'],
-    'Equipment Arrived': ['Handed over to Workshop', 'On Hold / Cancelled'],
-    'Workshop Rejected': ['Handed over to Workshop', 'On Hold / Cancelled'],
+    'Enquiry Created': ['Handed over to Lab', 'On Hold / Cancelled'],
+    'Equipment Arrived': ['Handed over to Lab', 'On Hold / Cancelled'],
+    'Lab Rejected': ['Handed over to Lab', 'On Hold / Cancelled'],
     'Under Quotation Review': ['Quotation Sent', 'Converted to Job', 'On Hold / Cancelled'],
     'Costing Sent to Sales': ['Quotation Sent', 'Converted to Job'],
     'Quotation Sent': ['Customer Approved', 'Converted to Job', 'On Hold / Cancelled'],
     'Customer Approved': ['Converted to Job']
   };
-  const workshopMgrTransitions = {
-    'Handed over to Workshop': ['Workshop Accepted', 'Workshop Rejected'],
+  const labMgrTransitions = {
+    'Handed over to Lab': ['Lab Accepted', 'Lab Rejected'],
     'Inspection Submitted to Manager': ['Costing Sent to Sales']
   };
   const techTransitions = {
-    'Workshop Accepted': ['Workshop Inprogress'],
-    'Workshop Inprogress': ['Inspection Submitted to Manager']
+    'Lab Accepted': ['Lab Inprogress'],
+    'Lab Inprogress': ['Inspection Submitted to Manager']
   };
 
-  if (roleKey === 'administrator' || roleKey === 'operations_manager' || roleKey === 'level3' || roleKey === 'country_manager') {
-    return salesTransitions[st] || workshopMgrTransitions[st] || techTransitions[st] || [];
+  if (roleKey === 'admin' || roleKey === 'administrator' || roleKey === 'operations_manager' || roleKey === 'level3' || roleKey === 'country_manager') {
+    return salesTransitions[st] || labMgrTransitions[st] || techTransitions[st] || [];
   }
-  if (roleKey === 'salesperson' || roleKey === 'sales') return salesTransitions[st] || [];
-  if (roleKey === 'workshop_manager') return workshopMgrTransitions[st] || [];
-  if (roleKey === 'level2_inspector' || roleKey === 'level1_tech' || roleKey === 'technician') return techTransitions[st] || [];
+  if (roleKey === 'salesperson' || roleKey === 'sales' || roleKey === 'authorized_person') return salesTransitions[st] || [];
+  if (roleKey === 'lab_manager' || roleKey === 'qa_qc') return labMgrTransitions[st] || [];
+  if (roleKey === 'level2_inspector' || roleKey === 'level1_tech' || roleKey === 'technician' || roleKey === 'inspector') return techTransitions[st] || [];
   return [];
 }
 window.getAllowedEnquiryNextStatuses = getAllowedEnquiryNextStatuses;
@@ -3476,9 +3530,9 @@ function updateEnquiryStatus(enqId, newStatus) {
     return;
   }
 
-  if (newStatus === 'Handed over to Workshop') return handoverToWorkshop(enqId);
-  if (newStatus === 'Workshop Accepted') return workshopAcceptEnquiry(enqId);
-  if (newStatus === 'Workshop Rejected') return workshopRejectEnquiry(enqId);
+  if (newStatus === 'Handed over to Lab') return handoverToLab(enqId);
+  if (newStatus === 'Lab Accepted') return labAcceptEnquiry(enqId);
+  if (newStatus === 'Lab Rejected') return labRejectEnquiry(enqId);
   if (newStatus === 'Quotation Sent') return generateQuoteFromEnquiry(enqId);
   if (newStatus === 'Converted to Job') {
     openConvertEnquiryToJobModal(enqId);
@@ -3501,11 +3555,11 @@ function updateEnquiryStatus(enqId, newStatus) {
   showToast(`Enquiry ${enqId} status updated to "${newStatus}".`, 'success');
 }
 
-function workshopAcceptEnquiry(enqId) {
+function labAcceptEnquiry(enqId) {
   enforcePermission('accept_handover', () => {
     const enq = (erpState.enquiries || []).find(e => e.id === enqId);
     if (!enq) return;
-    enq.status = 'Workshop Accepted';
+    enq.status = 'Lab Accepted';
 
     let assessRec = (erpState.jobs || []).find(j => j.enquiryId === enq.id || j.id === enq.id);
     if (!assessRec) {
@@ -3517,13 +3571,13 @@ function workshopAcceptEnquiry(enqId) {
         contactNumber: enq.phone || enq.contactNumber || '',
         salesPerson: enq.salesPerson || 'Alex Turner',
         priority: enq.priority || 'High',
-        equipment: enq.equipment || 'Hydraulic Equipment',
+        equipment: enq.equipmentName || enq.equipment || 'Calibration Instrument',
         manufacturer: enq.manufacturer || 'Parker Hannifin',
         model: enq.model || 'STD-HYD',
         serialNo: enq.serialNo || enq.serialNumber || 'SN-ASSESS',
         complaint: enq.complaint || enq.problem || 'Technical inspection & assessment',
         targetDate: enq.targetDate || '05-Dec-2026',
-        status: 'Workshop Accepted',
+        status: 'Lab Accepted',
         stage: 'Receiving',
         leadTechnician: 'Raj Kumar',
         date: enq.date || new Date().toISOString().slice(0, 10)
@@ -3531,44 +3585,44 @@ function workshopAcceptEnquiry(enqId) {
       erpState.jobs.unshift(assessRec);
       enq.jobNo = assessRec.id;
     } else {
-      assessRec.status = 'Workshop Accepted';
+      assessRec.status = 'Lab Accepted';
     }
 
     pushWorkflowEvent({
       targetRole: 'technician',
-      title: `Enquiry ${enq.id} Accepted by Workshop Manager`,
+      title: `Enquiry ${enq.id} Accepted by Lab Manager`,
       desc: `Passed to Lead Technician for inspection & assessment in Operations.`,
       type: 'info',
       tab: 'operations',
       jobRef: assessRec.id,
       step: 'receiving',
       todoTitle: `Assess ${enq.id} in Operations`,
-      todoSubtitle: `${enq.customer} • ${enq.equipment}. Set Workshop Inprogress & complete Receiving through Initial Inspection.`,
+      todoSubtitle: `${enq.customer} • ${enq.equipment}. Set Lab Inprogress & complete Receiving through Initial Inspection.`,
       todoPriority: 'Urgent'
     });
     renderCurrentTab();
-    showToast(`Enquiry ${enqId} marked "Workshop Accepted" & passed to Lead Technician for assessment!`, 'success');
+    showToast(`Enquiry ${enqId} marked "Lab Accepted" & passed to Lead Technician for assessment!`, 'success');
   });
 }
 
-function workshopRejectEnquiry(enqId) {
+function labRejectEnquiry(enqId) {
   enforcePermission('accept_handover', () => {
     const enq = (erpState.enquiries || []).find(e => e.id === enqId);
     if (!enq) return;
-    enq.status = 'Workshop Rejected';
+    enq.status = 'Lab Rejected';
     pushWorkflowEvent({
       targetRole: 'sales',
-      title: `Enquiry ${enq.id} Rejected by Workshop Manager`,
+      title: `Enquiry ${enq.id} Rejected by Lab Manager`,
       desc: `Returned to Sales Executive for commercial review.`,
       type: 'warning',
       tab: 'sales',
       jobRef: enq.id,
       todoTitle: `Review Rejected Enquiry ${enq.id}`,
-      todoSubtitle: `${enq.customer} • Workshop Manager rejected handover.`,
+      todoSubtitle: `${enq.customer} • Lab Manager rejected handover.`,
       todoPriority: 'High'
     });
     renderCurrentTab();
-    showToast(`Enquiry ${enqId} marked "Workshop Rejected".`, 'warning');
+    showToast(`Enquiry ${enqId} marked "Lab Rejected".`, 'warning');
   });
 }
 
@@ -3677,7 +3731,7 @@ function handleConvertEnquiryWithPO(enqId) {
       contactNumber: enq.phone || enq.contactNumber || '',
       salesPerson: enq.salesPerson || 'Alex Turner',
       priority: enq.priority || 'High',
-      equipment: enq.equipment || 'Hydraulic Equipment',
+      equipment: enq.equipmentName || enq.equipment || 'Calibration Instrument',
       manufacturer: enq.manufacturer || 'Parker Hannifin',
       model: enq.model || 'STD-HYD',
       serialNo: enq.serialNo || enq.serialNumber || 'SN-NEW',
@@ -3695,9 +3749,9 @@ function handleConvertEnquiryWithPO(enqId) {
   enq.jobNo = jobId;
 
   pushWorkflowEvent({
-    targetRole: 'workshop_manager',
+    targetRole: 'lab_manager',
     title: `Enquiry ${enq.id} Converted to Job ${jobId} (PO: ${poNo})`,
-    desc: `Client PO (${poFile.name}) uploaded by Sales. Ready for Workshop Manager to assign technician.`,
+    desc: `Client PO (${poFile.name}) uploaded by Sales. Ready for Lab Manager to assign technician.`,
     type: 'success',
     tab: 'operations',
     jobRef: jobId,
@@ -3720,8 +3774,8 @@ window.updateEnquiryStatus = updateEnquiryStatus;
 window.convertEnquiryToJob = convertEnquiryToJob;
 window.openConvertEnquiryToJobModal = openConvertEnquiryToJobModal;
 window.handleConvertEnquiryWithPO = handleConvertEnquiryWithPO;
-window.workshopAcceptEnquiry = workshopAcceptEnquiry;
-window.workshopRejectEnquiry = workshopRejectEnquiry;
+window.labAcceptEnquiry = labAcceptEnquiry;
+window.labRejectEnquiry = labRejectEnquiry;
 window.generateQuoteFromEnquiry = generateQuoteFromEnquiry;
 
 function openDiscountRevisionModal(jobId) {

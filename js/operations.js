@@ -38,16 +38,28 @@ function getNdtMethodMeta(stageKey) {
   return NDT_METHOD_STAGES.find(m => m.id === stageKey) || NDT_METHOD_STAGES[0];
 }
 
-const OP_STAGE_GROUPS = NDT_METHOD_STAGES.map(m => ({
-  id: m.id,
-  title: m.title,
-  icon: m.icon,
-  defaultStep: m.id,
-  steps: [m.id],
-  subTabs: [
-    { id: m.id, icon: m.icon, title: m.fullTitle }
-  ]
-}));
+const OP_STAGE_GROUPS = [
+  {
+    id: 'receiving',
+    title: 'Receiving',
+    icon: '📥',
+    defaultStep: 'receiving',
+    steps: ['receiving'],
+    subTabs: [
+      { id: 'receiving', icon: '📥', title: 'Receiving' }
+    ]
+  },
+  {
+    id: 'cal_inspection',
+    title: 'Inspection',
+    icon: '📐',
+    defaultStep: 'cal_inspection',
+    steps: ['cal_inspection'],
+    subTabs: [
+      { id: 'cal_inspection', icon: '📐', title: 'Calibration Inspection' }
+    ]
+  }
+];
 
 function normalizeStageLabel(str) {
   return String(str || '')
@@ -68,7 +80,7 @@ function isRepeatingSubTab(stageTitle, subTabTitle) {
 }
 
 function getActiveStageGroup(stepId) {
-  const step = stepId || 'ut_inspection';
+  const step = stepId || 'receiving';
   return OP_STAGE_GROUPS.find(g => g.steps.includes(step)) || OP_STAGE_GROUPS[0];
 }
 
@@ -134,9 +146,9 @@ function getOperationsModuleHTML() {
         <div style="display: flex; align-items: center; gap: 10px;">
           <span style="font-size: 26px;">⚙️</span>
           <div>
-            <h2 style="margin: 0; font-size: 22px; font-weight: 800; color: var(--text-main);">Operations &amp; Workshop Execution</h2>
+            <h2 style="margin: 0; font-size: 22px; font-weight: 800; color: var(--text-main);">Operations &amp; Lab Execution</h2>
             <p style="margin: 2px 0 0; font-size: 13px; color: var(--text-muted);">
-              NDT Inspection Workflow: Ultrasonic (UT) ➔ Magnetic Particle (MPI) ➔ Liquid Penetrant (LPT) ➔ Hardness (HT) ➔ Radiographic (RT)
+              Calibration Lab Workflow: Receiving ➔ Calibration Inspection ➔ QA/QC Review ➔ Certificate PDF &amp; QR Label
             </p>
           </div>
         </div>
@@ -188,9 +200,9 @@ function getOperationsModuleHTML() {
           <span class="badge ${(job.status || '').includes('Completed') ? 'badge-success' : 'badge-info'}" style="padding: 5px 12px; font-size: 12px;">
             ${job.status || 'In Progress'}
           </span>
-          ${job.status !== 'Workshop Inprogress' ? `
-            <button class="quick-action-btn btn-accent" onclick="startWorkshopInprogress('${job.id}')" style="padding: 5px 10px; font-size: 11.5px;">
-              ▶ Set Workshop Inprogress
+          ${job.status !== 'Lab Inprogress' ? `
+            <button class="quick-action-btn btn-accent" onclick="startLabInprogress('${job.id}')" style="padding: 5px 10px; font-size: 11.5px;">
+              ▶ Set Lab Inprogress
             </button>
           ` : ''}
           <button class="quick-action-btn btn-primary" onclick="openFullJobReportModal('${job.id}')" style="padding: 5px 12px; font-size: 12px;">
@@ -261,7 +273,7 @@ function getOperationsModuleHTML() {
           📱 Service Desk Job Execution Cards
         </h3>
         <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">
-          Live workshop job cards with mechanical dimensions (Bore, Rod, Stroke, Pressure), parts consumed from stock & stage tracking.
+          Live lab job cards with mechanical dimensions (Bore, Rod, Stroke, Pressure), parts consumed from stock & stage tracking.
         </p>
       </div>
 
@@ -377,10 +389,10 @@ function filterJobStage(stageKey) {
 // 2. DISPATCHER FOR THE 10 OPERATIONS STEPS
 // ==========================================
 function getOpStepContentHTML(stepId, job) {
-  if (isNdtInspectionStage(stepId)) {
-    return getOpStepInspectionHTML(job, stepId);
+  if (stepId === 'cal_inspection' && typeof getCalInspectionHTML === 'function') {
+    return getCalInspectionHTML(job);
   }
-  return getOpStepInspectionHTML(job, 'ut_inspection');
+  return getOpStepReceivingHTML(job);
 }
 
 // ==========================================
@@ -404,9 +416,9 @@ function getJobReceivedMaterials(job) {
   if (!job) return [];
   if (!Array.isArray(job.receivedMaterials) || job.receivedMaterials.length === 0) {
     job.receivedMaterials = [
-      { itemId: 'ITEM-1', name: 'Hydraulic Cylinder (Double-acting)', serialNo: job.serialNumber || job.serialNo || '#2026-HC-8912', model: job.model || 'HC-350-D', qty: '1', uom: 'EA', condition: 'Verified & Logged', stageStatuses: {} },
-      { itemId: 'ITEM-2', name: 'Piston Rod Assembly (Dia 80mm x 1200mm)', serialNo: '#PR-8812-B', model: 'ROD-80X1200', qty: '1', uom: 'EA', condition: 'Verified & Logged', stageStatuses: {} },
-      { itemId: 'ITEM-3', name: 'Cylinder Barrel Tube (Bore 180mm x 1400mm)', serialNo: '#BT-9901-C', model: 'BR-180X1400', qty: '1', uom: 'EA', condition: 'Verified & Logged', stageStatuses: {} }
+      { itemId: 'ITEM-1', name: job.equipment || 'Vernier Caliper', serialNo: job.serialNumber || job.serialNo || 'VC-2026-001', model: job.model || 'VC-300', qty: '1', uom: 'EA', condition: 'Verified & Logged', stageStatuses: {} },
+      { itemId: 'ITEM-2', name: 'Pressure Gauge', serialNo: 'PG-2026-002', model: 'PG-400B', qty: '1', uom: 'EA', condition: 'Verified & Logged', stageStatuses: {} },
+      { itemId: 'ITEM-3', name: 'Micrometer', serialNo: 'MIC-2026-003', model: 'MIT-25', qty: '1', uom: 'EA', condition: 'Verified & Logged', stageStatuses: {} }
     ];
   }
   job.receivedMaterials.forEach((m, i) => {
@@ -668,7 +680,7 @@ function getItemChecklist(job, itemIdx, stageKey) {
       ];
     } else {
       st.checklist = [
-        { checked: true, activity: '1. Surface Cleaning & Degreasing', spec: 'Free of workshop dust, grease, moisture, and cutting fluid', observed: 'Ultrasonic washed, solvent wiped & pressurized air dried' },
+        { checked: true, activity: '1. Surface Cleaning & Degreasing', spec: 'Free of lab dust, grease, moisture, and cutting fluid', observed: 'Ultrasonic washed, solvent wiped & pressurized air dried' },
         { checked: true, activity: '2. Industrial Polyurethane Paint Application', spec: 'RAL 5015 Sky Blue topcoat cured (120 ± 10 µm DFT)', observed: 'Smooth gloss finish, no pinholes, DFT gauge verified 124 µm' },
         { checked: true, activity: '3. Hydraulic Port Blanking Plugs Installation', spec: 'Heavy-duty threaded polymer plugs installed on all A/B ports', observed: 'Threaded port plugs installed with O-rings hand-tightened' },
         { checked: true, activity: '4. QA Passed & Warranty Metal Tag Affixation', spec: 'Stainless steel stamped tag affixed to cylinder barrel', observed: 'Serial #2026-HC-8912 & warranty period permanently riveted' },
@@ -1627,7 +1639,7 @@ function renderReportProofingPicturesHTML(job, stageKey) {
     }
             </div>
             <div class="report-proofing-name">${p.name || ('Photo #' + (idx + 1))}</div>
-            <div class="report-proofing-desc">${p.description || 'Verified workshop proofing photo'}</div>
+            <div class="report-proofing-desc">${p.description || 'Verified lab proofing photo'}</div>
             ${p.stageLabel ? `<div style="font-size: 9.5px; color: #0284c7; font-weight: 700; margin-top: 3px;">${p.stageLabel}</div>` : ''}
           </div>
         `).join('')}
@@ -1652,8 +1664,8 @@ function getOpStepReceivingHTML(job) {
           <button class="quick-action-btn btn-outline" onclick="showToast('Inward Receiving Slip printed!', 'info')">
             <span>🖨️</span> Print Slip
           </button>
-          <button class="quick-action-btn btn-success" onclick="handoverToWorkshop('${job.enquiryId || 'ENQ-2026-088'}')">
-            <span>🤝</span> Digital Handover to Workshop
+          <button class="quick-action-btn btn-success" onclick="handoverToLab('${job.enquiryId || 'ENQ-2026-088'}')">
+            <span>🤝</span> Digital Handover to Lab
           </button>
           <button class="quick-action-btn ${isDone ? 'btn-success' : 'btn-outline'}" onclick="markCurrentStageCompleted('receiving')">
             <span>${isDone ? '✓' : '○'}</span> ${isDone ? 'Stage Completed' : 'Mark Complete'}
@@ -1698,10 +1710,6 @@ function getOpStepReceivingHTML(job) {
         <div class="sheet-meta-item">
           <label>Job Completion (Target):</label>
           <div class="val">02-Dec-2026 (Scheduled)</div>
-        </div>
-        <div class="sheet-meta-item">
-          <label>Manpower Details:</label>
-          <div class="val">1 Lead Tech (Raj Kumar), 1 Lathe Machinist, 1 QA Inspector</div>
         </div>
       </div>
 
@@ -1779,7 +1787,7 @@ function getOpStepReceivingHTML(job) {
           <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Approved By:</span>
           <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 6px;">
             <div>
-              <div style="font-size: 14px; font-weight: 700; color: var(--text-main);">David Miller (Workshop Manager)</div>
+              <div style="font-size: 14px; font-weight: 700; color: var(--text-main);">David Miller (Lab Manager)</div>
               <div style="font-size: 11px; color: #94a3b8;">Emp ID: EMP-WM-002 • Approved: 24-Nov-2026 10:30</div>
             </div>
             <span class="badge badge-success">✓ Intake Approved</span>
@@ -1876,8 +1884,8 @@ function getOpStepReceivingHTML(job) {
 
       <!-- Bottom Step Progression -->
       <div style="display: flex; justify-content: flex-end; margin-top: 24px;">
-        <button class="quick-action-btn btn-primary" onclick="markCurrentStageCompleted('receiving', 'dismantling')" style="padding: 10px 20px; font-size: 13.5px;">
-          Proceed to Dismantling ➔
+        <button class="quick-action-btn btn-primary" onclick="markCurrentStageCompleted('receiving', 'cal_inspection')" style="padding: 10px 20px; font-size: 13.5px;">
+          Proceed to Calibration Inspection ➔
         </button>
       </div>
     </div>
@@ -2100,16 +2108,16 @@ function getOpStepInspectionHTML(job, stageKey = 'ut_inspection') {
         </div>
 
         <div class="sign-box">
-          <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Approved By (Workshop Manager):</span>
+          <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Approved By (Lab Manager):</span>
           <div style="margin-top: 6px;">
-            <div style="font-size: 14px; font-weight: 700; color: var(--text-main);">David Miller (Workshop Manager)</div>
+            <div style="font-size: 14px; font-weight: 700; color: var(--text-main);">David Miller (Lab Manager)</div>
             ${isSigned ? `
               <div class="sign-stamp">David Miller</div>
               <div style="font-size: 11px; color: #234e4b; font-family: monospace;">🔒 Cryptographic Sign: WM-002-7718 (SHA-256 Verified)</div>
               <div style="font-size: 11px; color: #94a3b8;">Date: 25-Nov-2026 16:45 UTC</div>
             ` : `
               <div style="margin: 12px 0;">
-                <button class="quick-action-btn btn-primary" onclick="openDigitalSignModal('workshop_manager', 'initial_inspection')">
+                <button class="quick-action-btn btn-primary" onclick="openDigitalSignModal('lab_manager', 'initial_inspection')">
                   <span>✍️</span> Authenticate & Digitally Sign
                 </button>
               </div>
@@ -2170,8 +2178,7 @@ function getCostEstimationData(job) {
       { label: 'Client Reference:', value: safeJob.clientReference || 'PO-REF-2026-991' },
       { label: 'Job Description:', value: safeJob.jobDescription || 'Heavy Duty Hydraulic Cylinder 350-Bar Overhaul' },
       { label: 'Scope:', value: safeJob.scope || 'Overhaul, hard chroming, rod replacement, precision honing & hydro-testing' },
-      { label: 'Job Completion:', value: safeJob.targetDate || '02-Dec-2026' },
-      { label: 'Manpower Details:', value: '18 Tech Hours + 8 Lathe Hours' }
+      { label: 'Job Completion:', value: safeJob.targetDate || '02-Dec-2026' }
     ],
     bomRows: [
       { sno: 1, desc: 'High-Precision Rod Honing & Micro-finishing', qty: '1', uom: 'Lot', unitPrice: '$1,200.00', totalCost: '$1,200.00', margin: '18%', sellingPrice: '$1,463.41', totalSelling: '$1,463.41', remark: 'In-house Bay Lathe 3' },
@@ -2322,10 +2329,6 @@ function getOpStepAssignHTML(job) {
           <div class="val">02-Dec-2026 17:00</div>
         </div>
         <div class="sheet-meta-item">
-          <label>Manpower Details:</label>
-          <div class="val">Lead Technician (18 hrs) + Assembly Assistant (10 hrs)</div>
-        </div>
-        <div class="sheet-meta-item">
           <label>PO Status:</label>
           <div class="val"><span class="badge badge-success">✓ Approved (PO-77189-REV2)</span></div>
         </div>
@@ -2352,7 +2355,7 @@ function getOpStepAssignHTML(job) {
           </div>
 
           <div>
-            <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Workshop Work Bay:</label>
+            <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Lab Work Bay:</label>
             <select class="erp-select" style="width: 100%; margin-top: 6px;">
               <option selected>Bay Lathe #3 (Heavy Rig & Honing)</option>
               <option>Bay Assembly #1 (Cleanroom)</option>
@@ -2735,7 +2738,7 @@ function getOpStepDeliveryNoteHTML(job) {
         <div class="sheet-meta-grid" style="margin-bottom: 0;">
           <div class="sheet-meta-item"><label>Delivery Note No:</label><div class="val" style="color: #234e4b;">DN-2026-0044</div></div>
           <div class="sheet-meta-item"><label>Dispatch Date:</label><div class="val">28-Nov-2026</div></div>
-          <div class="sheet-meta-item"><label>Customer Delivery Address:</label><div class="val">${job.customer} • Central Workshop Gate 4</div></div>
+          <div class="sheet-meta-item"><label>Customer Delivery Address:</label><div class="val">${job.customer} • Central Lab Gate 4</div></div>
           <div class="sheet-meta-item"><label>Carrier Vehicle:</label><div class="val">Flatbed Rig #TRK-8820 (Driver: Michael Green)</div></div>
         </div>
       </div>
@@ -3254,7 +3257,7 @@ function sendCostingEmailToSales(jobId) {
       tab: 'sales',
       jobRef: job.id,
       todoTitle: `Generate Quotation for ${job.id}`,
-      todoSubtitle: `Costing received from Workshop Manager. Prepare & send quote to ${job.customer}.`,
+      todoSubtitle: `Costing received from Lab Manager. Prepare & send quote to ${job.customer}.`,
       todoPriority: 'High'
     });
   } else {
@@ -3324,7 +3327,7 @@ function openNewJobCardModal() {
   const body = document.getElementById('modalBody');
   const footer = document.getElementById('modalFooter');
 
-  title.textContent = `Create New Service Job Card (Workshop Service Desk)`;
+  title.textContent = `Create New Service Job Card (Lab Service Desk)`;
   body.innerHTML = `
     <form id="newJobCardForm" onsubmit="saveNewJobCard(event)" style="font-size: 13px;">
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
@@ -3340,7 +3343,7 @@ function openNewJobCardModal() {
 
         <div>
           <label style="display: block; font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px; margin-bottom: 6px;">Equipment Type & Description:</label>
-          <input type="text" id="newJobEquip" class="erp-input" value="Hydraulic Cylinder Overhaul" style="width: 100%;" required />
+          <input type="text" id="newJobEquip" class="erp-input" value="Calibration Instrument" style="width: 100%;" required />
         </div>
       </div>
 
@@ -3591,7 +3594,7 @@ function openStageReportModal(stageKey, jobId) {
             <td class="val-col">${remarksVal}</td>
           </tr>
           ${showUnitProgress && prog ? `
-          <!-- Issue 9: Completed unit, In progress, Pending unit above Signature (Workshop Activities) -->
+          <!-- Issue 9: Completed unit, In progress, Pending unit above Signature (Lab Activities) -->
           <tr>
             <td class="label-col">Completed unit</td>
             <td class="val-col" style="color: #16a34a;">${prog.completed} <span style="font-size:11px; color:#64748b; font-weight:normal;">(Out of ${job.quantityReceived || '8 Units'} received)</span></td>
@@ -3723,10 +3726,6 @@ function openFullJobReportModal(jobId) {
             <div style="font-size: 10px; color: #64748b; text-transform: uppercase; font-weight: 700;">JOB COMPLETION (TARGET):</div>
             <div style="font-weight: 700; color: #0f172a;">${job.targetDate || '02-Dec-2026 (Scheduled)'}</div>
           </div>
-          <div>
-            <div style="font-size: 10px; color: #64748b; text-transform: uppercase; font-weight: 700;">MANPOWER DETAILS:</div>
-            <div style="font-weight: 700; color: #0f172a;">${job.manpowerDetails || '1 Lead Tech (Raj Kumar), 1 Lathe Machinist, 1 QA Inspector'}</div>
-          </div>
         </div>
       </div>
 
@@ -3808,7 +3807,7 @@ function openFullJobReportModal(jobId) {
       <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 14px; border: 1px solid #cbd5e1;">
         <thead>
           <tr style="background: #f1f5f9;">
-            <th style="padding: 5px; border: 1px solid #cbd5e1; text-align:left;">Workshop Activity</th>
+            <th style="padding: 5px; border: 1px solid #cbd5e1; text-align:left;">Lab Activity</th>
             <th style="padding: 5px; border: 1px solid #cbd5e1; text-align:center;">Completed Unit</th>
             <th style="padding: 5px; border: 1px solid #cbd5e1; text-align:center;">In Progress</th>
             <th style="padding: 5px; border: 1px solid #cbd5e1; text-align:center;">Pending Unit</th>
@@ -3828,7 +3827,7 @@ function openFullJobReportModal(jobId) {
 
       <div style="display: flex; justify-content: space-between; margin-top: 20px; padding-top: 12px; border-top: 1px solid #cbd5e1; font-size: 11px;">
         <div>Signed by Lead Technician: <strong>${job.leadTechnician || 'Raj Kumar'} (Emp #TK-802)</strong></div>
-        <div>Approved by Workshop Manager: <strong>David Miller (Emp #WM-002)</strong></div>
+        <div>Approved by Lab Manager: <strong>David Miller (Emp #WM-002)</strong></div>
       </div>
     </div>
   `;
@@ -3926,13 +3925,11 @@ function openDeviceUserModal() {
         <div>
           <label style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Role:</label>
           <select id="deviceUserRole" class="erp-select" style="width: 100%; margin-top: 4px;">
-            <option value="operations_manager" ${erpState.currentUser && erpState.currentUser.roleKey === 'operations_manager' ? 'selected' : ''}>Operations Manager</option>
-            <option value="level3" ${erpState.currentUser && erpState.currentUser.roleKey === 'level3' ? 'selected' : ''}>Level III</option>
-            <option value="level2_inspector" ${erpState.currentUser && erpState.currentUser.roleKey === 'level2_inspector' ? 'selected' : ''}>Level II Inspector</option>
-            <option value="level1_tech" ${erpState.currentUser && erpState.currentUser.roleKey === 'level1_tech' ? 'selected' : ''}>Level I Technician</option>
-            <option value="salesperson" ${erpState.currentUser && erpState.currentUser.roleKey === 'salesperson' ? 'selected' : ''}>Salesperson</option>
-            <option value="accounts" ${erpState.currentUser && erpState.currentUser.roleKey === 'accounts' ? 'selected' : ''}>Accounts</option>
-            <option value="administrator" ${erpState.currentUser && erpState.currentUser.roleKey === 'administrator' ? 'selected' : ''}>Administrator</option>
+            <option value="inspector" ${erpState.currentUser && erpState.currentUser.roleKey === 'inspector' ? 'selected' : ''}>Inspector</option>
+            <option value="qa_qc" ${erpState.currentUser && erpState.currentUser.roleKey === 'qa_qc' ? 'selected' : ''}>QA/QC</option>
+            <option value="authorized_person" ${erpState.currentUser && erpState.currentUser.roleKey === 'authorized_person' ? 'selected' : ''}>Authorized Person</option>
+            <option value="admin" ${erpState.currentUser && erpState.currentUser.roleKey === 'admin' ? 'selected' : ''}>Admin</option>
+            <option value="client_public" ${erpState.currentUser && erpState.currentUser.roleKey === 'client_public' ? 'selected' : ''}>Client / Public</option>
           </select>
         </div>
       </div>
@@ -3955,7 +3952,7 @@ function confirmDeviceUserSwitch() {
 
   if (erpState.currentUser) {
     erpState.currentUser.name = nameInput;
-    erpState.currentUser.roleKey = roleKey === 'admin' ? 'workshop_manager' : roleKey;
+    erpState.currentUser.roleKey = roleKey === 'admin' ? 'lab_manager' : roleKey;
   }
   saveERPData(erpState);
   closeModal();
@@ -4370,17 +4367,17 @@ function downloadCostEstimationPDF(jobId) {
   showToast(`Downloaded ${fileName}!`, 'success');
 }
 
-function startWorkshopInprogress(jobId) {
+function startLabInprogress(jobId) {
   const job = erpState.jobs.find(j => j.id === jobId) || erpState.jobs[0];
   if (!job) return;
-  job.status = 'Workshop Inprogress';
+  job.status = 'Lab Inprogress';
   if (job.enquiryId && erpState.enquiries) {
     const enq = erpState.enquiries.find(e => e.id === job.enquiryId);
-    if (enq) enq.status = 'Workshop Inprogress';
+    if (enq) enq.status = 'Lab Inprogress';
   }
   saveERPData(erpState);
   renderCurrentTab();
-  showToast(`${job.id} status set to "Workshop Inprogress" by Lead Technician!`, 'success');
+  showToast(`${job.id} status set to "Lab Inprogress" by Lead Technician!`, 'success');
 }
 
 function submitInspectionToManager(jobId) {
@@ -4400,7 +4397,7 @@ function submitInspectionToManager(jobId) {
   }
   if (typeof pushWorkflowEvent === 'function') {
     pushWorkflowEvent({
-      targetRole: 'workshop_manager',
+      targetRole: 'lab_manager',
       title: `Inspection Report Submitted: ${job.id}`,
       desc: `Lead Technician submitted Initial Inspection Report for review, approval & cost estimation.`,
       type: 'urgent',
@@ -4414,10 +4411,10 @@ function submitInspectionToManager(jobId) {
   }
   saveERPData(erpState);
   renderCurrentTab();
-  showToast(`Inspection report for ${job.id} submitted to Workshop Manager for approval & cost estimation!`, 'success');
+  showToast(`Inspection report for ${job.id} submitted to Lab Manager for approval & cost estimation!`, 'success');
 }
 
-window.startWorkshopInprogress = startWorkshopInprogress;
+window.startLabInprogress = startLabInprogress;
 window.submitInspectionToManager = submitInspectionToManager;
 window.openStageReportModal = openStageReportModal;
 window.openCostEstimationReportModal = openCostEstimationReportModal;

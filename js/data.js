@@ -3,249 +3,165 @@
  * Implements strict Role-Based Access Control (RBAC) across 7 distinct personas.
  */
 
-const STORAGE_KEY = 'NEXUS_NDT_FULL_ERP_V3';
+const STORAGE_KEY = 'NEXUS_CAL_ERP_V3';
 
-// 11 Standard Unified ERP Modules (Dashboard to Calibrated Equipment)
+// 11 Standard Unified ERP Modules (Calibration renamed to Asset)
 const COMMON_ERP_MODULES = [
-  { id: 'dashboard', num: '0', label: 'Dashboard', icon: '📊', badge: '', primaryRoles: ['operations_manager', 'administrator'] },
-  { id: 'sales', num: '1', label: '1. Sales', icon: '💼', badge: '3', primaryRoles: ['salesperson'] },
-  { id: 'operations', num: '2', label: '2. Operation', icon: '⚙️', badge: '5', primaryRoles: ['operations_manager', 'level3', 'level2_inspector'] },
+  { id: 'dashboard', num: '0', label: 'Dashboard', icon: '📊', badge: '', primaryRoles: ['admin', 'authorized_person'] },
+  { id: 'sales', num: '1', label: '1. Sales', icon: '💼', badge: '3', primaryRoles: [] },
+  { id: 'operations', num: '2', label: '2. Operation', icon: '⚙️', badge: 'Cal', primaryRoles: ['inspector', 'qa_qc', 'authorized_person'] },
   { id: 'inventory', num: '3', label: '3. Inventory', icon: '📦', badge: 'Stores', primaryRoles: [] },
-  { id: 'purchase', num: '4', label: '4. Purchase', icon: '🛒', badge: '2', primaryRoles: ['accounts'] },
-  { id: 'technician', num: '5', label: '5. Job', icon: '🔧', badge: 'Tech', primaryRoles: ['level1_tech', 'level2_inspector'] },
-  { id: 'reports', num: '6', label: '6. Reports', icon: '📑', badge: '', primaryRoles: ['operations_manager', 'level3', 'accounts'] },
-  { id: 'assets', num: '7', label: '7. Asset', icon: '🏭', badge: '', primaryRoles: [] },
-  { id: 'settings', num: '8', label: '8. Setting', icon: '🛡️', badge: 'IMS', primaryRoles: ['administrator', 'level3'] },
-  { id: 'confidentiality_doc', num: '9', label: '9. DMS', icon: '🔒', badge: 'Doc', primaryRoles: ['administrator', 'operations_manager'] },
-  { id: 'calibration_equipment', num: '10', label: '10. Calibrated Equipment', icon: '📐', badge: 'ISO', primaryRoles: ['level2_inspector', 'level3', 'operations_manager'] }
+  { id: 'purchase', num: '4', label: '4. Purchase', icon: '🛒', badge: '2', primaryRoles: [] },
+  { id: 'technician', num: '5', label: '5. Job', icon: '🔧', badge: 'Tech', primaryRoles: ['inspector'] },
+  { id: 'reports', num: '6', label: '6. Reports', icon: '📑', badge: '', primaryRoles: ['qa_qc', 'authorized_person'] },
+  { id: 'assets', num: '7', label: '7. Asset', icon: '🏭', badge: '', primaryRoles: ['admin'] },
+  { id: 'settings', num: '8', label: '8. Setting', icon: '🛡️', badge: 'IMS', primaryRoles: ['admin'] },
+  { id: 'confidentiality_doc', num: '9', label: '9. DMS', icon: '🔒', badge: 'Doc', primaryRoles: ['admin', 'qa_qc'] },
+  { id: 'calibration_equipment', num: '10', label: '10. Asset', icon: '📐', badge: 'ISO', primaryRoles: ['inspector', 'qa_qc', 'admin'] }
 ];
 
-// NDT Role Configurations & Authorized Modules Matrix
+// Roles from Document.docx
 const RBAC_CONFIG = {
-  operations_manager: {
-    key: 'operations_manager',
-    name: 'S. Patel',
-    title: 'Operations Manager',
-    avatar: '👨‍💼',
-    badge: 'Operations Head',
-    department: 'Operations',
-    allowedTabs: COMMON_ERP_MODULES,
-    defaultTab: 'dashboard',
-    permissions: [
-      'full_system_access',
-      'accept_handover',
-      'assign_technician',
-      'approve_initial_inspection',
-      'approve_tech_assessment',
-      'prepare_costing',
-      'raise_purchase_request',
-      'approve_predispatch_final'
-    ],
-    description: 'Full supervisory authority over NDT operations, technician job allocation, inspection review, and approvals.'
-  },
-  level3: {
-    key: 'level3',
-    name: 'Dr. R. Nair',
-    title: 'Level III',
-    avatar: '🎓',
-    badge: 'Level III Authority',
-    department: 'NDT Engineering',
-    allowedTabs: COMMON_ERP_MODULES,
-    defaultTab: 'operations',
-    permissions: [
-      'full_system_access',
-      'verify_test_readings',
-      'sign_qa_test_cert',
-      'approve_initial_inspection',
-      'approve_tech_assessment',
-      'approve_predispatch_checklist'
-    ],
-    description: 'ASNT/ISO Level III certifying authority for NDT procedures (UT, MPI, LPT, HT, RT), audits, and approvals.'
-  },
-  level2_inspector: {
-    key: 'level2_inspector',
-    name: 'Raj Kumar',
-    title: 'Level II Inspector',
-    avatar: '🔍',
-    badge: 'NDT Inspector',
-    department: 'Inspection',
-    allowedTabs: COMMON_ERP_MODULES,
-    defaultTab: 'operations',
-    permissions: [
-      'accept_assigned_job',
-      'submit_initial_inspection',
-      'submit_tech_assessment',
-      'verify_test_readings',
-      'sign_technician_cert'
-    ],
-    description: 'Certified Level II NDT Inspector executing UT, MPI, LPT, HT, RT inspections and signing material reports.'
-  },
-  level1_tech: {
-    key: 'level1_tech',
-    name: 'A. Chen',
-    title: 'Level I Technician',
-    avatar: '🔧',
-    badge: 'NDT Technician',
-    department: 'Inspection',
-    allowedTabs: COMMON_ERP_MODULES,
-    defaultTab: 'technician',
-    permissions: [
-      'accept_assigned_job',
-      'execute_stage1_dismantling',
-      'execute_stage2_cleaning',
-      'execute_stage3_inspection',
-      'submit_initial_inspection'
-    ],
-    description: 'Level I NDT Technician assisting with surface preparation, thickness readings, and proofing photos.'
-  },
-  salesperson: {
-    key: 'salesperson',
-    name: 'Alex Turner',
-    title: 'Salesperson',
-    avatar: '👔',
-    badge: 'Sales & Commercial',
-    department: 'Sales & Commercial',
-    allowedTabs: COMMON_ERP_MODULES,
-    defaultTab: 'sales',
-    permissions: [
-      'create_enquiry',
-      'handover_to_workshop',
-      'send_quotation',
-      'request_discount',
-      'convert_service_to_job'
-    ],
-    description: 'Authorized for customer enquiries, equipment handover, quote preparation, and commercial coordination.'
-  },
-  accounts: {
-    key: 'accounts',
-    name: 'Maya Lin',
-    title: 'Accounts',
-    avatar: '💵',
-    badge: 'Billing & Finance',
-    department: 'Accounts',
-    allowedTabs: COMMON_ERP_MODULES,
-    defaultTab: 'reports',
-    permissions: [
-      'create_po_from_pr',
-      'view_executive_financials',
-      'export_management_reports'
-    ],
-    description: 'Manages invoicing, payment tracking, purchase order billing, and financial reporting.'
-  },
-  administrator: {
-    key: 'administrator',
-    name: 'Marcus Sterling',
-    title: 'Administrator',
+  admin: {
+    key: 'admin',
+    name: 'Jackson P Sam',
+    title: 'Admin',
     avatar: '⭐',
     badge: 'System Admin',
     department: 'Administration',
     allowedTabs: COMMON_ERP_MODULES,
     defaultTab: 'dashboard',
-    permissions: [
-      'full_system_access',
-      'approve_repair_costing',
-      'approve_quotation_discount',
-      'approve_purchase_orders',
-      'view_executive_financials',
-      'export_management_reports'
-    ],
-    description: 'Full unrestricted system administrator access across all NDT ERP modules, approvals, and settings.'
+    permissions: ['full_system_access', 'manage_users', 'manage_templates', 'approve_calibration', 'generate_certificate', 'print_label'],
+    description: 'Manages users, customers, master equipment, templates, and has full system access.'
+  },
+  inspector: {
+    key: 'inspector',
+    name: 'Shijumon Jolly',
+    title: 'Inspector',
+    avatar: '🔧',
+    badge: 'Calibration Inspector',
+    department: 'Calibration Lab',
+    allowedTabs: COMMON_ERP_MODULES,
+    defaultTab: 'operations',
+    permissions: ['accept_assigned_job', 'enter_readings', 'submit_for_review'],
+    description: 'Enters calibration observations and UUT readings, saves drafts, and submits for QA/QC review.'
+  },
+  qa_qc: {
+    key: 'qa_qc',
+    name: 'Jobin Chacko',
+    title: 'QA/QC',
+    avatar: '🔍',
+    badge: 'QA/QC Engineer',
+    department: 'Quality Assurance',
+    allowedTabs: COMMON_ERP_MODULES,
+    defaultTab: 'operations',
+    permissions: ['review_calibration', 'approve_calibration', 'reject_calibration', 'accept_handover'],
+    description: 'Reviews calibration data and readings; approves or rejects with a mandatory remark.'
+  },
+  authorized_person: {
+    key: 'authorized_person',
+    name: 'S. Patel',
+    title: 'Authorized Person',
+    avatar: '✍️',
+    badge: 'Authorized Signatory',
+    department: 'Calibration Lab',
+    allowedTabs: COMMON_ERP_MODULES,
+    defaultTab: 'operations',
+    permissions: ['generate_certificate', 'print_label', 'create_revision', 'handover_to_lab', 'send_quotation', 'convert_service_to_job'],
+    description: 'Generates official Calibration Certificates (PDF), locks records, and prints QR labels.'
+  },
+  client_public: {
+    key: 'client_public',
+    name: 'Client Viewer',
+    title: 'Client / Public',
+    avatar: '📱',
+    badge: 'QR View-Only',
+    department: 'External Client',
+    allowedTabs: [{ id: 'operations', label: 'QR Certificate Verify', icon: '🔍' }],
+    defaultTab: 'operations',
+    permissions: ['view_qr_certificate'],
+    description: 'Scans QR code to view certificate status, instrument details, due date, and download PDF (view-only).'
   }
 };
 
 const DEFAULT_USERS = [
-  {
-    id: 'USR-001',
-    name: 'S. Patel',
-    email: 'manager@nexus-erp.com',
-    password: 'password123',
-    roleKey: 'operations_manager',
-    role: 'Operations Manager',
-    avatar: '👨‍💼',
-    badge: 'Operations Head',
-    department: 'Operations',
-    lastLogin: '2026-12-12 08:30',
-    empId: 'NDT-EMP-1001'
-  },
-  {
-    id: 'USR-002',
-    name: 'Dr. R. Nair',
-    email: 'level3@nexus-erp.com',
-    password: 'password123',
-    roleKey: 'level3',
-    role: 'Level III',
-    avatar: '🎓',
-    badge: 'Level III Authority',
-    department: 'NDT Engineering',
-    lastLogin: '2026-12-12 09:00',
-    empId: 'NDT-EMP-1002'
-  },
-  {
-    id: 'USR-003',
-    name: 'Raj Kumar',
-    email: 'inspector@nexus-erp.com',
-    password: 'password123',
-    roleKey: 'level2_inspector',
-    role: 'Level II Inspector',
-    avatar: '🔍',
-    badge: 'NDT Inspector',
-    department: 'Inspection',
-    lastLogin: '2026-12-12 08:45',
-    empId: 'NDT-EMP-1003'
-  },
-  {
-    id: 'USR-004',
-    name: 'A. Chen',
-    email: 'tech@nexus-erp.com',
-    password: 'password123',
-    roleKey: 'level1_tech',
-    role: 'Level I Technician',
-    avatar: '🔧',
-    badge: 'NDT Technician',
-    department: 'Inspection',
-    lastLogin: '2026-12-12 07:45',
-    empId: 'NDT-EMP-1004'
-  },
-  {
-    id: 'USR-005',
-    name: 'Alex Turner',
-    email: 'sales@nexus-erp.com',
-    password: 'password123',
-    roleKey: 'salesperson',
-    role: 'Salesperson',
-    avatar: '👔',
-    badge: 'Sales & Commercial',
-    department: 'Sales & Commercial',
-    lastLogin: '2026-12-12 09:15',
-    empId: 'NDT-EMP-1005'
-  },
-  {
-    id: 'USR-006',
-    name: 'Maya Lin',
-    email: 'accounts@nexus-erp.com',
-    password: 'password123',
-    roleKey: 'accounts',
-    role: 'Accounts',
-    avatar: '💵',
-    badge: 'Billing & Finance',
-    department: 'Accounts',
-    lastLogin: '2026-12-12 09:30',
-    empId: 'NDT-EMP-1006'
-  },
-  {
-    id: 'USR-007',
-    name: 'Marcus Sterling',
-    email: 'admin@nexus-erp.com',
-    password: 'password123',
-    roleKey: 'administrator',
-    role: 'Administrator',
-    avatar: '⭐',
-    badge: 'System Admin',
-    department: 'Administration',
-    lastLogin: '2026-12-12 10:00',
-    empId: 'NDT-EMP-0001'
-  }
+  { id: 'USR-001', name: 'Jackson P Sam', email: 'admin@nexus-erp.com', password: 'password123', roleKey: 'admin', role: 'Admin', avatar: '⭐', badge: 'System Admin', department: 'Administration', lastLogin: '2026-12-19 08:30', empId: 'CAL-EMP-0001' },
+  { id: 'USR-002', name: 'Shijumon Jolly', email: 'inspector@nexus-erp.com', password: 'password123', roleKey: 'inspector', role: 'Inspector', avatar: '🔧', badge: 'Calibration Inspector', department: 'Calibration Lab', lastLogin: '2026-12-19 08:45', empId: 'CAL-EMP-1002' },
+  { id: 'USR-003', name: 'Jobin Chacko', email: 'qa@nexus-erp.com', password: 'password123', roleKey: 'qa_qc', role: 'QA/QC', avatar: '🔍', badge: 'QA/QC Engineer', department: 'Quality Assurance', lastLogin: '2026-12-19 09:00', empId: 'CAL-EMP-1003' },
+  { id: 'USR-004', name: 'S. Patel', email: 'authorized@nexus-erp.com', password: 'password123', roleKey: 'authorized_person', role: 'Authorized Person', avatar: '✍️', badge: 'Authorized Signatory', department: 'Calibration Lab', lastLogin: '2026-12-19 09:15', empId: 'CAL-EMP-1004' },
+  { id: 'USR-005', name: 'Client Viewer', email: 'client@nexus-erp.com', password: 'password123', roleKey: 'client_public', role: 'Client / Public', avatar: '📱', badge: 'QR View-Only', department: 'External Client', lastLogin: '2026-12-19 09:30', empId: 'CLIENT-01' }
 ];
+
+const MASTER_STANDARDS = [
+  { id: 'STD-01', name: 'Caliper Checker', serialNo: '9687', certNo: 'KCP/05/26-27/01277', dueDate: '2028-05-20', traceability: 'Accredited By NABL' },
+  { id: 'STD-02', name: 'Surface Plate', serialNo: 'W485', certNo: 'RPL-2026-0813-C-009738', dueDate: '2028-07-17', traceability: 'Accredited By NABL(CC-4178)' },
+  { id: 'STD-03', name: 'Dead Weight Tester', serialNo: 'DWT-402', certNo: 'NABL/P/2026/8812', dueDate: '2027-09-15', traceability: 'Accredited By NABL' },
+  { id: 'STD-04', name: 'Digital Torque Analyzer', serialNo: 'DTA-119', certNo: 'NABL/T/2026/3104', dueDate: '2027-11-30', traceability: 'Accredited By NABL' },
+  { id: 'STD-05', name: 'Reference Gauge Block Set (Expired)', serialNo: 'GB-009', certNo: 'OLD-2024-0012', dueDate: '2025-01-10', traceability: 'Expired - Do Not Use' }
+];
+
+const INSTRUMENT_TEMPLATES = {
+  'Vernier Caliper': {
+    rangeResolution: '0 to 300 mm, Resolution: 0.02 mm',
+    procedure: 'P11/IC/WI-07.01/REV.03',
+    uncertainty: '±0.01 mm',
+    unit: 'mm',
+    points: [
+      { group: 'OUTSIDE', stdVal: '0.0', acceptableError: '0.04' },
+      { group: 'OUTSIDE', stdVal: '50.0', acceptableError: '0.04' },
+      { group: 'OUTSIDE', stdVal: '100.0', acceptableError: '0.04' },
+      { group: 'OUTSIDE', stdVal: '200.0', acceptableError: '0.04' },
+      { group: 'OUTSIDE', stdVal: '300.0', acceptableError: '0.04' },
+      { group: 'INSIDE', stdVal: '50.0', acceptableError: '0.04' },
+      { group: 'INSIDE', stdVal: '100.0', acceptableError: '0.04' },
+      { group: 'DEPTH', stdVal: '0.0', acceptableError: '0.04' },
+      { group: 'DEPTH', stdVal: '50.0', acceptableError: '0.04' },
+      { group: 'DEPTH', stdVal: '100.0', acceptableError: '0.04' }
+    ]
+  },
+  'Pressure Gauge': {
+    rangeResolution: '0 to 400 Bar, Resolution: 2 Bar',
+    procedure: 'P11/IC/WI-04.02/REV.01',
+    uncertainty: '±0.5 Bar',
+    unit: 'Bar',
+    points: [
+      { group: 'ASCENDING', stdVal: '0', acceptableError: '4.0' },
+      { group: 'ASCENDING', stdVal: '100', acceptableError: '4.0' },
+      { group: 'ASCENDING', stdVal: '200', acceptableError: '4.0' },
+      { group: 'ASCENDING', stdVal: '300', acceptableError: '4.0' },
+      { group: 'ASCENDING', stdVal: '400', acceptableError: '4.0' },
+      { group: 'DESCENDING', stdVal: '300', acceptableError: '4.0' },
+      { group: 'DESCENDING', stdVal: '200', acceptableError: '4.0' },
+      { group: 'DESCENDING', stdVal: '100', acceptableError: '4.0' },
+      { group: 'DESCENDING', stdVal: '0', acceptableError: '4.0' }
+    ]
+  },
+  'Micrometer': {
+    rangeResolution: '0 to 25 mm, Resolution: 0.001 mm',
+    procedure: 'P11/IC/WI-07.05/REV.02',
+    uncertainty: '±0.002 mm',
+    unit: 'mm',
+    points: [
+      { group: 'LINEAR', stdVal: '0.000', acceptableError: '0.004' },
+      { group: 'LINEAR', stdVal: '5.120', acceptableError: '0.004' },
+      { group: 'LINEAR', stdVal: '10.280', acceptableError: '0.004' },
+      { group: 'LINEAR', stdVal: '15.500', acceptableError: '0.004' },
+      { group: 'LINEAR', stdVal: '20.000', acceptableError: '0.004' },
+      { group: 'LINEAR', stdVal: '25.000', acceptableError: '0.004' }
+    ]
+  },
+  'Torque Wrench': {
+    rangeResolution: '40 to 200 Nm, Resolution: 1 Nm',
+    procedure: 'P11/IC/WI-09.01/REV.01',
+    uncertainty: '±1.2%',
+    unit: 'Nm',
+    points: [
+      { group: '20% FS', stdVal: '40.0', acceptableError: '1.6' },
+      { group: '60% FS', stdVal: '120.0', acceptableError: '4.8' },
+      { group: '100% FS', stdVal: '200.0', acceptableError: '8.0' }
+    ]
+  }
+};
 
 const DEFAULT_DATA = {
   auth: {
@@ -255,7 +171,7 @@ const DEFAULT_DATA = {
     loginAlertCount: 3,
     activeSessions: [
       { device: 'Desktop Station #1 - Operations Control', ip: '192.168.1.45', time: 'Active Now', current: true },
-      { device: 'Technician Tablet - Workshop Bay #2', ip: '192.168.1.112', time: '2 hours ago', current: false },
+      { device: 'Technician Tablet - Lab Bay #2', ip: '192.168.1.112', time: '2 hours ago', current: false },
       { device: 'Mobile Android - Logistics Gate #1', ip: '10.0.4.88', time: 'Yesterday', current: false }
     ]
   },
@@ -267,364 +183,25 @@ const DEFAULT_DATA = {
 
   enquiries: [
     {
-      id: 'ENQ-2026-089',
-      date: '2026-11-20',
-      customer: 'Riverside Plant',
-      contactPerson: 'Robert Lang',
-      phone: '+1 555-0192',
-      email: 'robert@riverside.com',
-      equipment: 'Hydraulic Pump',
-      model: 'PVP333',
-      serialNo: 'HP778321',
-      complaint: 'Severe pressure loss under 200 bar, unusual noise during operation',
-      status: 'Equipment Arrived',
-      receivedDate: '2026-11-21',
-      receiptNo: 'ER000248'
-    },
-    {
-      id: 'ENQ-2026-090',
-      date: '2026-11-22',
-      customer: 'Summit Mining Corp',
-      contactPerson: 'David Miller',
-      phone: '+1 555-4821',
-      email: 'dmiller@summitmining.com',
-      equipment: 'Hydraulic Cylinder 12"',
-      model: 'CYL-HD400',
-      serialNo: 'HCY-9021',
-      complaint: 'Piston rod scored, gland seal leaking heavily',
-      status: 'Converted to Job',
-      jobNo: 'J000247'
-    },
-    {
       id: 'ENQ-2026-091',
       date: '2026-11-23',
       customer: 'Petro Energy Ltd',
       contactPerson: 'Sarah Jenkins',
       phone: '+1 555-8833',
       email: 'sjenkins@petroenergy.com',
+      equipmentName: 'High Pressure Valve Unit',
+      equipmentType: 'Valve',
       equipment: 'High Pressure Valve Unit',
       model: 'HPV-800',
       serialNo: 'VLV-1187',
-      complaint: 'Internal bypass leakage and actuator sluggishness',
+      remarks: 'Internal bypass leakage and actuator sluggishness',
       status: 'Under Quotation Review'
     }
   ],
 
-  equipmentReceipts: [
-    {
-      receiptNo: 'ER000248',
-      enquiryId: 'ENQ-2026-089',
-      customer: 'Riverside Plant',
-      equipmentType: 'Hydraulic Pump',
-      manufacturer: 'Parker Hannifin',
-      model: 'PVP333',
-      serialNo: 'HP778321',
-      receivedDate: '2026-11-21 09:30',
-      receivedBy: 'Alex Carter',
-      inwardDeliveryNoteNo: 'DN-RIV-8912',
-      inwardDeliveryNoteFile: 'Customer_DN_8912_signed.pdf',
-      photos: [
-        'hydraulic_pump_overview.jpg',
-        'shaft_detail.jpg',
-        'mounting_flange.jpg'
-      ],
-      remarks: 'Delivered with input coupling and wooden pallet. Flange shows heavy oil deposit.',
-      handoverToWorkshop: true,
-      handoverDate: '2026-11-21 11:00',
-      jobNo: 'J000248'
-    }
-  ],
+  equipmentReceipts: [],
 
   jobs: [
-    {
-      id: 'J000248',
-      receiptNo: 'ER000248',
-      enquiryId: 'ENQ-2026-089',
-      customer: 'Riverside Plant',
-      equipment: 'Hydraulic Pump',
-      manufacturer: 'Parker Hannifin',
-      model: 'PVP333',
-      serialNo: 'HP778321',
-      type: 'Service & Overhaul',
-      priority: 'High',
-      createdDate: '2026-11-21',
-      targetDate: '2026-11-28',
-      complaint: 'Low pressure output and overheating',
-      salesperson: 'Alex Turner',
-      workshopManager: 'S. Patel',
-      leadTechnician: 'Raj Kumar',
-      technicianTeam: ['A. Chen', 'M. Tariq'],
-      estimatedHours: 24,
-      actualHours: 18,
-      status: 'Technical Assessment',
-      workflowStep: 4,
-      managerAccepted: true,
-      technicianAccepted: true,
-
-      inspectionStages: {
-        stage1_dismantling: {
-          name: 'Stage 1 – Dismantling',
-          status: 'Completed',
-          completedAt: '2026-11-22 11:30',
-          completedBy: 'Raj Kumar',
-          findings: 'Casing bolts dismantled safely. End cover removed. Internal piston barrel inspected.'
-        },
-        stage2_cleaning: {
-          name: 'Stage 2 – Cleaning',
-          status: 'Completed',
-          completedAt: '2026-11-22 15:45',
-          completedBy: 'A. Chen',
-          findings: 'Ultrasonic solvent cleaning performed on swashplate, valve plate, and cylinder block.'
-        },
-        stage3_inspection: {
-          name: 'Stage 3 – Inspection & Measurements',
-          status: 'Completed',
-          completedAt: '2026-11-23 10:15',
-          completedBy: 'Raj Kumar',
-          findings: 'Micrometer measurements taken. Shaft runout 0.08mm (exceeds 0.03mm limit). Piston slippers severely scored.'
-        }
-      },
-
-      initialInspectionReport: {
-        submittedAt: '2026-11-23 11:30',
-        technician: 'Raj Kumar',
-        technicianSignature: 'Raj Kumar (Auth-eSign #RK-9082)',
-        managerApproval: 'S. Patel',
-        managerApprovalDate: '2026-11-23 14:00',
-        managerSignature: 'S. Patel (Verified Manager #SP-1044)',
-        components: [
-          { component: 'Pump Body & Housing', findings: 'Wear visible on internal housing wall, minor cavitational pitting', decision: 'Repair', condition: 'Fair', priority: 'Medium' },
-          { component: 'Mechanical Seals & O-Rings', findings: 'Perished, hardened, severe oil leakage evident', decision: 'Replace', condition: 'Bad', priority: 'High' },
-          { component: 'Shaft & Bearings', findings: 'Shaft scoring on seal seat; bearing raceway flaking', decision: 'Replace', condition: 'Critical', priority: 'High' },
-          { component: 'Cylinder Barrel & Pistons', findings: 'Slipper retraction plate worn, pistons loose in bore', decision: 'Replace', condition: 'Poor', priority: 'High' },
-          { component: 'Port Plate / End Cap', findings: 'Minor scoring on timing face, suitable for precision lapping', decision: 'Repair', condition: 'Repairable', priority: 'Medium' },
-          { component: 'Fasteners & Flange Bolts', findings: 'Threads intact, cleaned and passed torque test', decision: 'Reuse', condition: 'Good', priority: 'Low' }
-        ],
-        overallObservation: 'Pump suffered from fluid contamination and thermal breakdown. Full rotating group replacement and housing re-machining required.',
-        recommendation: 'Replace rotating group, seal kit, bearings. Lap valve plate and test to 280 bar max rating.'
-      },
-
-      technicalAssessment: {
-        submittedAt: '2026-11-23 16:30',
-        technician: 'Raj Kumar',
-        managerApproved: true,
-        managerApprovalDate: '2026-11-23 17:15',
-        materialsRequired: [
-          { item: 'Rotary Group Kit (PVP333)', qty: 1, uom: 'Set', estUnitCost: 2450.00, inStock: false },
-          { item: 'Shaft Bearing Set (FAG 6208-C3)', qty: 2, uom: 'Pcs', estUnitCost: 180.00, inStock: false },
-          { item: 'FKM Viton Seal Kit Parker PVP', qty: 1, uom: 'Kit', estUnitCost: 320.00, inStock: true },
-          { item: 'Hydraulic Test Fluid ISO VG 46', qty: 25, uom: 'Ltr', estUnitCost: 12.00, inStock: true }
-        ],
-        labourActivities: [
-          { activity: 'Dismantling and chemical cleaning', hours: 4.0, rate: 85.00 },
-          { activity: 'Precision CNC machining / port lapping', hours: 6.0, rate: 120.00 },
-          { activity: 'Assembly, shimming and preload adjustment', hours: 8.0, rate: 85.00 },
-          { activity: 'Full load bench testing & calibration', hours: 4.0, rate: 110.00 }
-        ],
-        outsourcingAndTesting: [
-          { item: 'Dynamic shaft balancing (Specialist lab)', cost: 450.00 },
-          { item: 'High-pressure test bench certification', cost: 350.00 }
-        ]
-      },
-
-      costing: {
-        status: 'Approved by Country Manager',
-        preparedBy: 'S. Patel',
-        preparedDate: '2026-11-24 09:00',
-        approvedBy: 'Marcus Sterling (Country Manager)',
-        approvalDate: '2026-11-24 10:45',
-        materialCost: 3130.00,
-        labourCost: 2000.00,
-        machiningCost: 720.00,
-        outsourcingCost: 800.00,
-        subTotalCost: 6650.00,
-        overheadPct: 10,
-        overheadAmount: 665.00,
-        contingencyPct: 5,
-        contingencyAmount: 332.50,
-        profitMarginPct: 18,
-        profitMarginAmount: 1376.55,
-        finalQuotationPrice: 9024.05
-      },
-
-      quotations: [
-        {
-          version: 'Rev 0 (Initial)',
-          quoteNo: 'QT-2026-0248-R0',
-          date: '2026-11-24',
-          subtotal: 9024.05,
-          discountPct: 0,
-          discountAmount: 0,
-          vatPct: 5,
-          vatAmount: 451.20,
-          total: 9475.25,
-          status: 'Customer Requested Discount',
-          sentDate: '2026-11-24 11:30'
-        },
-        {
-          version: 'Rev 1 (Approved Discount)',
-          quoteNo: 'QT-2026-0248-R1',
-          date: '2026-11-24',
-          subtotal: 9024.05,
-          discountPct: 5,
-          discountAmount: 451.20,
-          approvedByCM: 'Marcus Sterling',
-          vatPct: 5,
-          vatAmount: 428.64,
-          total: 9001.49,
-          status: 'Customer Approved - Job Confirmed',
-          customerPO: 'PO-RIV-2026-9901',
-          approvedDate: '2026-11-24 15:00'
-        }
-      ],
-
-      materialRequest: {
-        reqNo: 'MR-000248',
-        requestedBy: 'Raj Kumar',
-        date: '2026-11-24 15:30',
-        status: 'PO Approved - Ordered',
-        items: [
-          { itemCode: 'PAR-PVP333-ROT', desc: 'Rotary Group Kit PVP333', requestedQty: 1, orderedQty: 1, receivedQty: 1, issuedQty: 1, consumedQty: 1, returnQty: 0, status: 'Issued to Tech' },
-          { itemCode: 'BRG-6208-C3', desc: 'FAG High-Load Shaft Bearing', requestedQty: 2, orderedQty: 2, receivedQty: 2, issuedQty: 2, consumedQty: 2, returnQty: 0, status: 'Issued to Tech' },
-          { itemCode: 'SK-PVP-VITON', desc: 'Parker PVP Viton Seal Kit', requestedQty: 1, orderedQty: 0, receivedQty: 0, issuedQty: 1, consumedQty: 1, returnQty: 0, status: 'Stock Issued' }
-        ],
-        prNo: 'PR-9042',
-        poNo: 'PO-2026-781',
-        supplier: 'Parker Hydraulics Direct UK',
-        poApprovedBy: 'Marcus Sterling',
-        lgrnNo: 'LGRN-4491',
-        lgrnDate: '2026-11-24 17:00'
-      },
-
-      assembly: {
-        startedAt: '2026-11-24 17:30',
-        completedAt: null,
-        isAssemblyInProgress: true,
-        durationMinutes: 180,
-        technicianNotes: 'Bearing press-fit complete. End clearances set to 0.045mm. Awaiting torque verification on through-bolts.',
-        photos: ['assembly_stage1.jpg', 'bearing_press.jpg']
-      },
-
-      testing: {
-        testNo: 'TR-000248-1',
-        status: 'Ready for Testing',
-        parameters: [
-          { param: 'Static Shell Pressure (Bar)', required: '350 Bar ± 5', actual: '350 Bar', tolerance: '345 - 355', result: 'Pass' },
-          { param: 'Dynamic Operating Flow Rate', required: '120 LPM @ 1800 RPM', actual: '119.4 LPM', tolerance: '115 - 125', result: 'Pass' },
-          { param: 'Shaft Vibration (RMS mm/s)', required: '< 2.8 mm/s', actual: '1.4 mm/s', tolerance: '< 2.8', result: 'Pass' },
-          { param: 'Case Drain Leakage', required: '< 1.5 LPM @ 250 Bar', actual: '0.6 LPM', tolerance: '< 1.5', result: 'Pass' },
-          { param: 'Operating Temperature Stabilized', required: '< 65 °C', actual: '52 °C', tolerance: '< 65', result: 'Pass' }
-        ],
-        testResult: 'Pending Run',
-        technicianSignature: null,
-        qaInspectorSignature: null,
-        managerApprovalSignature: null,
-        certificateNo: null
-      },
-
-      preDispatch: {
-        status: 'Pending',
-        checklist: [
-          { item: 'Thorough external steam and solvent degreasing', checked: false },
-          { item: 'Industrial polyurethane priming and top coat painting', checked: false },
-          { item: 'Plastic thread protector plugs and blanking flanges fitted', checked: false },
-          { item: 'Brass identification & test data nameplate riveted', checked: false },
-          { item: 'Calibration certificate and test report attached', checked: false },
-          { item: 'Heavy-duty wooden crating and rust-inhibitor wrapping', checked: false }
-        ],
-        inspectedBy: 'QA Team',
-        approvedByManager: false
-      },
-
-      delivery: {
-        deliveryNoteNo: 'DN-2026-0248',
-        plannedDate: '2026-11-28',
-        status: 'Scheduled',
-        invoiceNo: 'INV-2026-0881',
-        invoiceAmount: 9001.49,
-        paymentTerms: '30 Days Net',
-        customerBalanceUpdated: false
-      }
-    },
-    {
-      id: 'J000247',
-      receiptNo: 'ER000247',
-      enquiryId: 'ENQ-2026-090',
-      customer: 'Summit Mining',
-      equipment: 'Hydraulic Cylinder 12"',
-      manufacturer: 'Caterpillar OEM',
-      model: 'CYL-HD400',
-      serialNo: 'HCY-9021',
-      type: 'Repair & Hard Chrome',
-      priority: 'High',
-      createdDate: '2026-11-19',
-      targetDate: '2026-11-26',
-      complaint: 'Scored rod & gland bypass',
-      salesperson: 'Alex Turner',
-      workshopManager: 'S. Patel',
-      leadTechnician: 'A. Chen',
-      technicianTeam: ['Raj Kumar'],
-      estimatedHours: 32,
-      actualHours: 20,
-      status: 'Awaiting Parts',
-      workflowStep: 7,
-      managerAccepted: true,
-      technicianAccepted: true,
-      costing: {
-        status: 'Approved by Country Manager',
-        preparedBy: 'S. Patel',
-        subTotalCost: 4900.00,
-        overheadAmount: 490.00,
-        profitMarginAmount: 1030.00,
-        finalQuotationPrice: 6420.00
-      },
-      materialRequest: {
-        reqNo: 'MR-000247',
-        status: 'Parts on Order - Supplier Delay Alert',
-        items: [
-          { itemCode: 'ROD-CHROME-120', desc: 'Induction Hardened Chromed Rod 120mm x 2.2m', requestedQty: 1, orderedQty: 1, receivedQty: 0, issuedQty: 0, consumedQty: 0, returnQty: 0, status: 'On Order' }
-        ]
-      },
-      testing: { status: 'Not Started' },
-      preDispatch: { status: 'Pending' },
-      delivery: { status: 'Pending' }
-    },
-    {
-      id: 'J000246',
-      receiptNo: 'ER000246',
-      enquiryId: 'ENQ-2026-085',
-      customer: 'Coastal Equipment',
-      equipment: 'Hydraulic Power Unit (HPU)',
-      manufacturer: 'Rexroth Bosch',
-      model: 'HPU-55KW-Custom',
-      serialNo: 'HPU-45821',
-      type: 'Manufacturing & Assembly',
-      priority: 'Medium',
-      createdDate: '2026-11-15',
-      targetDate: '2026-11-30',
-      complaint: 'Complete custom fabricated skid assembly and commissioning',
-      salesperson: 'Alex Turner',
-      workshopManager: 'S. Patel',
-      leadTechnician: 'M. Tariq',
-      technicianTeam: ['A. Chen', 'Raj Kumar'],
-      estimatedHours: 65,
-      actualHours: 42,
-      status: 'In Production',
-      workflowStep: 8,
-      managerAccepted: true,
-      technicianAccepted: true,
-      costing: {
-        status: 'Approved by Country Manager',
-        preparedBy: 'S. Patel',
-        subTotalCost: 21800.00,
-        overheadAmount: 2180.00,
-        profitMarginAmount: 4520.00,
-        finalQuotationPrice: 28500.00
-      },
-      testing: { status: 'Not Started' },
-      preDispatch: { status: 'Pending' },
-      delivery: { status: 'Pending' }
-    },
     {
       id: 'J000245',
       receiptNo: 'ER000245',
@@ -640,7 +217,7 @@ const DEFAULT_DATA = {
       targetDate: '2026-11-22',
       complaint: 'Spool sticking and excessive pilot drain',
       salesperson: 'Alex Turner',
-      workshopManager: 'S. Patel',
+      labManager: 'S. Patel',
       leadTechnician: 'Raj Kumar',
       technicianTeam: ['A. Chen'],
       estimatedHours: 16,
@@ -673,48 +250,6 @@ const DEFAULT_DATA = {
         invoiceNo: 'INV-2026-0870',
         status: 'Ready for Dispatch'
       }
-    },
-    {
-      id: 'J000244',
-      receiptNo: 'ER000244',
-      enquiryId: 'ENQ-2026-079',
-      customer: 'Highland Resources',
-      equipment: 'Radial Piston Hydraulic Motor',
-      manufacturer: 'Staffa Kawasaki',
-      model: 'HMB-100',
-      serialNo: 'MOT-5524',
-      type: 'Complete Overhaul',
-      priority: 'High',
-      createdDate: '2026-11-08',
-      targetDate: '2026-11-20',
-      complaint: 'Low torque at start-up, heavy casing leakage',
-      salesperson: 'Alex Turner',
-      workshopManager: 'S. Patel',
-      leadTechnician: 'A. Chen',
-      technicianTeam: ['Raj Kumar'],
-      estimatedHours: 28,
-      actualHours: 27,
-      status: 'Completed',
-      workflowStep: 12,
-      managerAccepted: true,
-      technicianAccepted: true,
-      costing: {
-        status: 'Approved by Country Manager',
-        preparedBy: 'S. Patel',
-        subTotalCost: 5650.00,
-        overheadAmount: 565.00,
-        profitMarginAmount: 1153.00,
-        finalQuotationPrice: 7368.00
-      },
-      testing: { status: 'Passed', certificateNo: 'TC-2026-840' },
-      preDispatch: { status: 'Approved' },
-      delivery: {
-        deliveryNoteNo: 'DN-2026-0244',
-        invoiceNo: 'INV-2026-0865',
-        invoiceAmount: 7368.00,
-        status: 'Delivered & Invoiced',
-        customerBalanceUpdated: true
-      }
     }
   ],
 
@@ -722,30 +257,11 @@ const DEFAULT_DATA = {
     { code: 'PAR-PVP333-ROT', name: 'Parker PVP333 Rotary Group Kit', category: 'Pump Parts', stockQty: 2, minQty: 1, unitPrice: 2450.00, uom: 'Set', location: 'Rack A-12' },
     { code: 'SK-PVP-VITON', name: 'Parker PVP Viton Seal Kit', category: 'Seals', stockQty: 8, minQty: 3, unitPrice: 320.00, uom: 'Kit', location: 'Bin S-04' },
     { code: 'BRG-6208-C3', name: 'FAG High-Load Shaft Bearing 6208-C3', category: 'Bearings', stockQty: 4, minQty: 4, unitPrice: 180.00, uom: 'Pcs', location: 'Bin B-18' },
-    { code: 'OIL-VG46-200L', name: 'Hydraulic Test Fluid ISO VG 46 (200L)', category: 'Consumables', stockQty: 3, minQty: 1, unitPrice: 620.00, uom: 'Drum', location: 'Oil Bay 2' },
     { code: 'ROD-CHROME-120', name: 'Hard Chromed Induction Rod 120mm OD', category: 'Raw Material', stockQty: 0, minQty: 1, unitPrice: 1450.00, uom: 'Meter', location: 'Steel Rack C' },
     { code: 'PVG-SEAL-KIT', name: 'Danfoss PVG32 Sectional Seal Kit', category: 'Seals', stockQty: 12, minQty: 5, unitPrice: 145.00, uom: 'Kit', location: 'Bin S-09' }
   ],
 
   assets: [
-    {
-      assetId: 'AST-000124',
-      serialNo: 'HPU-45821',
-      description: 'Hydraulic Power Unit 55kW Skid',
-      customer: 'Coastal Equipment',
-      manufacturer: 'Rexroth Bosch',
-      model: 'HPU-55KW-Custom',
-      capacity: '240 Bar / 160 LPM',
-      commissionDate: '2023-04-12',
-      status: 'Active',
-      lastServiceDate: '2026-11-15',
-      qrCodeData: 'NEXUS-ASSET://AST-000124/HPU-45821',
-      history: [
-        { date: '2026-11-15', jobNo: 'J000246', type: 'Major Overhaul & Cooler Upgrade', technician: 'M. Tariq', result: 'In Production' },
-        { date: '2025-05-10', jobNo: 'J000188', type: 'Annual Preventive Maintenance & Filter change', technician: 'Raj Kumar', result: 'Pass' },
-        { date: '2024-06-02', jobNo: 'J000112', type: 'Relief valve calibration', technician: 'A. Chen', result: 'Pass' }
-      ]
-    },
     {
       assetId: 'AST-000125',
       serialNo: 'VLV-1187',
@@ -803,19 +319,17 @@ const DEFAULT_DATA = {
     { id: 1, title: 'Safety Inspection Due', desc: 'Site A - Test Bench Rig #2 certification due in 3 days', time: '10m ago', unread: true, type: 'urgent', targetRole: 'qa_inspector' },
     { id: 2, title: 'Material Delay Alert', desc: 'Job #J000247 - Chromed Rod 120mm delayed by supplier', time: '1h ago', unread: true, type: 'warning', targetRole: 'purchaser' },
     { id: 3, title: 'Costing Approved by CM', desc: 'Marcus Sterling approved repair costing for Job #J000248 ($9,024.05)', time: '2h ago', unread: false, type: 'success', targetRole: 'sales' },
-    { id: 4, title: 'Equipment Inward Delivery', desc: 'Receipt ER000248 registered by Alex Carter. Handed over to Workshop.', time: '4h ago', unread: false, type: 'info', targetRole: 'workshop_manager' }
+    { id: 4, title: 'Equipment Inward Delivery', desc: 'Receipt ER000248 registered by Alex Carter. Handed over to Lab.', time: '4h ago', unread: false, type: 'info', targetRole: 'lab_manager' }
   ],
 
   purchaseOrders: [
-    { poNo: 'PO-2026-781', jobNo: 'J000248', prNo: 'PR-9042', supplier: 'Parker Hydraulics Direct UK', amount: 2810.00, status: 'Approved & Placed', approvedBy: 'Marcus Sterling' },
     { poNo: 'PO-2026-782', jobNo: 'J000247', prNo: 'PR-9040', supplier: 'Hard Chrome International Ltd', amount: 1450.00, status: 'Pending Delivery', approvedBy: null }
   ],
 
   todoList: [
-    { id: 'TD-01', title: 'Review Inward Delivery Note & Equipment (ER000248)', subtitle: 'Customer: Riverside Plant • Equipment: Hydraulic Cylinder', step: 'receiving', jobRef: 'J000248', priority: 'High', roleKey: 'workshop_manager', due: 'Today, 2:00 PM' },
-    { id: 'TD-02', title: 'Submit & Sign Initial Inspection Report (IIR-2026-088)', subtitle: 'Job #J000248 • Dismantling & micrometer runout observations', step: 'initial_inspection', jobRef: 'J000248', priority: 'Urgent', roleKey: 'workshop_manager', due: 'Today, 4:00 PM' },
-    { id: 'TD-03', title: 'Approve Repair Cost Estimation & Send to Sales', subtitle: 'Job #J000248 • Selling Price $9,024.05 with 18% gross margin', step: 'cost_estimations', jobRef: 'J000248', priority: 'Urgent', roleKey: 'workshop_manager', due: 'Today, 5:30 PM' },
-    { id: 'TD-04', title: 'Assign Lead Technician & Bay Schedule', subtitle: 'Job #J000248 • Allocate to Raj Kumar & Bay Lathe #3', step: 'assign_job', jobRef: 'J000248', priority: 'Medium', roleKey: 'workshop_manager', due: 'Tomorrow, 9:00 AM' },
+    { id: 'TD-02', title: 'Submit & Sign Initial Inspection Report (IIR-2026-088)', subtitle: 'Job #J000248 • Dismantling & micrometer runout observations', step: 'initial_inspection', jobRef: 'J000248', priority: 'Urgent', roleKey: 'lab_manager', due: 'Today, 4:00 PM' },
+    { id: 'TD-03', title: 'Approve Repair Cost Estimation & Send to Sales', subtitle: 'Job #J000248 • Selling Price $9,024.05 with 18% gross margin', step: 'cost_estimations', jobRef: 'J000248', priority: 'Urgent', roleKey: 'lab_manager', due: 'Today, 5:30 PM' },
+    { id: 'TD-04', title: 'Assign Lead Technician & Bay Schedule', subtitle: 'Job #J000248 • Allocate to Raj Kumar & Bay Lathe #3', step: 'assign_job', jobRef: 'J000248', priority: 'Medium', roleKey: 'lab_manager', due: 'Tomorrow, 9:00 AM' },
     { id: 'TD-05', title: 'Approve Hard-Chrome Rod Purchase Order (PO-2026-782)', subtitle: 'Job #J000247 • Supplier: Hard Chrome International ($1,450.00)', step: 'cost_estimations', jobRef: 'J000247', priority: 'High', roleKey: 'country_manager', due: 'Today, 6:00 PM' },
     { id: 'TD-06', title: 'Calibrate & Digitally Sign 350-Bar Test Report', subtitle: 'Job #J000245 • Proof pressure & flow rate certification', step: 'test_report', jobRef: 'J000245', priority: 'High', roleKey: 'qa_inspector', due: 'Tomorrow, 11:00 AM' },
     { id: 'TD-07', title: 'Complete Pre-dispatch Checklist & Generate DN', subtitle: 'Job #J000245 • Cleaning, painting, accessories & packing verify', step: 'pre_dispatch', jobRef: 'J000245', priority: 'Normal', roleKey: 'qa_inspector', due: '28-Nov-2026' }
@@ -833,11 +347,11 @@ const DEFAULT_DATA = {
       {
         number: '1.0',
         title: 'Customer Proprietary Drawings & Equipment Specifications',
-        content: 'All hydraulic cylinder drawings, piston bore tolerances, seal profiles, pump curves, and operational telemetry furnished by clients (including ABC Mining Corp, Petro Energy LLC, Gulf Power) are protected trade secrets. No schematics or dimensions may be photographed or shared externally without written authorization from the Country Manager.'
+        content: 'All instrument calibration drawings, tolerances, certificate templates, and operational telemetry furnished by clients (including ABC Mining Corp, Petro Energy LLC, Gulf Power) are protected trade secrets. No schematics or dimensions may be photographed or shared externally without written authorization from the Country Manager.'
       },
       {
         number: '2.0',
-        title: 'Workshop Engineering Overhaul Methodologies & Formulations',
+        title: 'Lab Engineering Overhaul Methodologies & Formulations',
         content: 'The proprietary dismantling procedures, 3-stage ultrasonic bath chemical formulas, 850 Nm precision torque staging, and 350-Bar hydrostatic proof pressure certification techniques developed by NEXUS are confidential intellectual property.'
       },
       {
@@ -853,8 +367,8 @@ const DEFAULT_DATA = {
     ],
     acknowledgments: [
       { empId: 'NEX-EMP-1001', name: 'Marcus Sterling', role: 'Country Manager', signedDate: '02-Jan-2026 09:15', status: 'Active & Binding', ip: '192.168.1.10' },
-      { empId: 'NEX-EMP-2041', name: 'David Miller (S. Patel)', role: 'Workshop Manager', signedDate: '03-Jan-2026 08:30', status: 'Active & Binding', ip: '192.168.1.45' },
-      { empId: 'NEX-EMP-9082', name: 'Raj Kumar', role: 'Lead Hydraulic Technician', signedDate: '04-Jan-2026 07:45', status: 'Active & Binding', ip: '192.168.1.112' },
+      { empId: 'NEX-EMP-2041', name: 'David Miller (S. Patel)', role: 'Lab Manager', signedDate: '03-Jan-2026 08:30', status: 'Active & Binding', ip: '192.168.1.45' },
+      { empId: 'NEX-EMP-9082', name: 'Raj Kumar', role: 'Lead Calibration Technician', signedDate: '04-Jan-2026 07:45', status: 'Active & Binding', ip: '192.168.1.112' },
       { empId: 'NEX-EMP-4022', name: 'Alex Turner', role: 'Sales Executive', signedDate: '05-Jan-2026 10:10', status: 'Active & Binding', ip: '192.168.1.88' },
       { empId: 'NEX-EMP-5109', name: 'Carter Higgins', role: 'Asset Manager', signedDate: '05-Jan-2026 11:20', status: 'Active & Binding', ip: '192.168.1.64' },
       { empId: 'NEX-EMP-7721', name: 'John Doe', role: 'QA / QC Lead Inspector', signedDate: '06-Jan-2026 08:00', status: 'Active & Binding', ip: '192.168.1.95' }
@@ -931,23 +445,6 @@ const DEFAULT_DATA = {
       traceability: 'NIST Standard DI-5510'
     },
     {
-      id: 'CAL-005',
-      code: 'FLOW-TR-01',
-      name: 'Digital Turbine Flow Meter for Hydraulic Return Line',
-      type: 'Flow Meter',
-      range: '5 - 350 L/min',
-      accuracy: '±0.5% of reading',
-      serialNo: 'KROHNE-FM-4412',
-      manufacturer: 'KROHNE Messtechnik Germany',
-      certNo: 'CERT-2026-CAL-0199',
-      calibratedDate: '12-May-2026',
-      dueDate: '12-May-2027',
-      status: 'Valid',
-      lab: 'National Metrology Accreditation Board',
-      location: 'Test Bay #2 (Flow & Dynamic Rig)',
-      traceability: 'DKD / ISO 17025 Standard'
-    },
-    {
       id: 'CAL-006',
       code: 'TEMP-IR-03',
       name: 'Infrared Thermal Imaging Pyrometer & Sensor',
@@ -961,7 +458,7 @@ const DEFAULT_DATA = {
       dueDate: '18-Dec-2026',
       status: 'Due Soon',
       lab: 'Fluke Certified Calibration Lab',
-      location: 'Hydraulic Power Unit Diagnostics Station',
+      location: 'Diagnostics & Thermal Calibration Station',
       traceability: 'NIST Traceable Radiometric Standard'
     }
   ]
